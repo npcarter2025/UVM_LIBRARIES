@@ -1,0 +1,38 @@
+# Compiled binaries
+*.so
+*.a
+*.o
+*.dylib
+*.dll
+
+# Object files
+*.obj
+
+# Compiled Python
+*.pyc
+*.pyo
+__pycache__/
+
+# Temporary files
+*.tmp
+*.bak
+*.swp
+*~
+
+# Log files
+*.log
+
+# Build artifacts
+*.vdb
+*.vpd
+*.vcd
+*.fsdb
+
+# IDE files
+.vscode/
+.idea/
+*.sublime-*
+
+# OS files
+.DS_Store
+Thumbs.db
