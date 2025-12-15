@@ -1,0 +1,79 @@
+/*
+
+assert_always 
+
+The assert_always checker continuously monitors test_expr at every
+positive edge of clock, clk. It verifies that test_expr will 
+always evaluate TRUE. If test_expr evaluates to FALSE, the 
+assertion will fire. 
+
+SYNTAX 
+
+assert_always [#(severity_level, options, msg, category, coverage_level)] 
+   instance_name (logic clk, logic reset_n, logic test_expr); 
+
+ARGUMENTS
+
+severity_level: Severity of the failure, default 0.
+
+options: Currently, the only supported option is options=1, which
+         defines the assertion as an assumption for formal tools. 
+         The default is 0 (no options specified).
+
+msg: Error message that is printed when the checker fires.
+
+category: Checker type, default 0.
+ 
+clk: sampling clock of the assertion. 
+
+reset_n: Signal indicating completed initialization.
+
+test_expr: Expression being verified at the posedge of clk.
+
+Coverage modes :
+
+Level_1 (bit 0 set in coverage_level) : 
+
+Cover property cover_always indicates the number of times test_expr
+was asserted when enabled by reset_n.
+
+*/
+
+`ifdef OVA_COV_GLOBAL_ENABLE
+`else
+`define OVA_COV_GLOBAL_ENABLE 1
+`endif
+
+unit assert_always #( parameter integer severity_level = 0, options=0; 
+		   parameter string msg="VIOLATION"; parameter integer category=0,
+                   coverage_level= `OVA_COV_GLOBAL_ENABLE)
+                   ( logic clk, logic reset_n, 
+	             logic test_expr);
+
+clock posedge clk {
+
+`ifdef OVA_ASSERT_OFF
+`else
+   event assert_always_e: if (reset_n) then test_expr;
+`endif
+   
+`ifdef OVA_COVER_ON
+   for( g=1; g==coverage_level[0]; g=g+1) {
+      event cover_always_e : reset_n && test_expr;
+   }
+`endif
+}
+
+`ifdef OVA_ASSERT_OFF
+`else
+assert assert_always: check(assert_always_e, msg, severity_level, category);
+`endif
+
+`ifdef OVA_COVER_ON
+for( g=1; g==coverage_level[0]; g=g+1) {
+  cover rvmSEQ__1cover_always : 
+    (  cover_always_e, , severity_level, category);
+}
+`endif
+						   
+endunit

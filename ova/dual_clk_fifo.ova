@@ -1,0 +1,130 @@
+template dual_clk_fifo(reset, depth=2, hi_water_mark=0, elem_sz, 
+                  enq_clk, enq, enq_lat=0, enq_data, 
+				  deq_clk, deq, deq_lat=0, deq_data,
+                  oflow_chk=1, uflow_chk=1, value_chk=1,
+				  msg="assertion triggered" ,
+				severity = %severity%, category = %category% ) : { 
+
+   // Queue tail pointer always points to the next empty item on the queue. 
+   // Queue head pointer always points to the "first" item on the queue 
+   // (the next one to be removed on deq). 
+   // Queue is empty if head == tail 
+   ova_v_dcq_size : (ova_v_dcq_head_ptr <= ova_v_dcq_tail_ptr) ?
+			(ova_v_dcq_tail_ptr - ova_v_dcq_head_ptr) :
+			(depth + 1 + ova_v_dcq_tail_ptr - ova_v_dcq_head_ptr);
+   clock enq_clk { 
+	  for (k=value_chk; k==1;k=k-1) {
+		 var [(elem_sz-1):0] ova_v_dcq [depth:0]; 
+			// one more element than spec
+	  }
+      var [15:0] ova_v_dcq_tail_ptr; init ova_v_dcq_tail_ptr = 0; 
+      var ova_v_hi_water_dcq_failed; init ova_v_hi_water_dcq_failed = 0; 
+      var ova_v_full_chk_dcq_failed; init ova_v_full_chk_dcq_failed = 0; 
+
+	  // Deferred enq and deq events 
+      event ova_e_deferred_dcq_enq : enq #enq_lat any; 
+      bool ova_b_deferred_dcq_enq : ended ova_e_deferred_dcq_enq;
+
+	  // Update tail ptr on enq
+      ova_v_dcq_tail_ptr 
+         <= (reset) ? 
+			0 : 
+			ova_b_deferred_dcq_enq && 
+			(ova_v_dcq_size < depth) ? 
+		 	  ((ova_v_dcq_tail_ptr < depth) ? (ova_v_dcq_tail_ptr + 16'b1) : 16'b0) : 
+				ova_v_dcq_tail_ptr; 
+
+	  // Flag to ensure full check assertion fails only once unless 
+	  // queue is reset 
+      ova_v_full_chk_dcq_failed 
+		<= (reset) ? 
+			0 : 
+			ova_v_full_chk_dcq_failed ?
+			   ova_v_full_chk_dcq_failed :
+			   (ova_b_deferred_dcq_enq) ? 
+				  (ova_v_dcq_size == depth) :
+				  ova_v_full_chk_dcq_failed;
+
+	  // Flag to ensure hi water check assertion fails only 
+	  // once unless q_size falls below te mark
+      ova_v_hi_water_dcq_failed 
+		 <= (reset || (hi_water_mark == 0)) ? 
+			0 : 
+			(ova_v_dcq_size >= hi_water_mark); 
+
+	  // If checking value integrity of the fifo, push data onto local 
+	  // queue when enq operation active 
+	  // Non-blocking update of ova_local_head_ptr ensures previous value 
+	  // of head_ptr used for enqueue. 
+	  for (k=value_chk; k==1; k=k-1) {
+		 ova_v_dcq[ova_v_dcq_tail_ptr] 
+			<= (!reset && 
+			   ova_b_deferred_dcq_enq &&
+			   (ova_v_dcq_size <= depth)) ? 
+				  enq_data : 
+				  ova_v_dcq[ova_v_dcq_tail_ptr]; 
+	  }
+	  // Event: Enqueue did not result in exceeding hi_water 
+      event ova_e_fifo_dcq_hi_water : 
+            (hi_water_mark > 0)
+            && !ova_v_hi_water_dcq_failed && (ova_v_dcq_size >= hi_water_mark); 
+
+	  // Overflow events 
+      event ova_e_fifo_dcq_overflow : 
+            oflow_chk && (ova_v_dcq_size >= depth) 
+            && ova_b_deferred_dcq_enq && !ova_v_full_chk_dcq_failed; 
+
+   }
+
+   clock deq_clk {
+
+      var [15:0] ova_v_dcq_head_ptr; init ova_v_dcq_head_ptr = 0; 
+      var ova_v_empty_chk_dcq_failed;  init ova_v_empty_chk_dcq_failed = 0; 
+
+      event ova_e_deferred_dcq_deq : deq #deq_lat any; 
+	  bool ova_b_deferred_dcq_deq : ended ova_e_deferred_dcq_deq;
+
+	  // Update head pointer on deq
+      ova_v_dcq_head_ptr 
+		 <= (reset) ? 
+			0 : 
+			(ova_b_deferred_dcq_deq && 
+			   (ova_v_dcq_size > 0) ) ? 
+                  ((ova_v_dcq_head_ptr < depth) ? (ova_v_dcq_head_ptr + 16'b1) : 16'b0) : 
+					 ova_v_dcq_head_ptr; 
+
+	  // Flag to ensure empty check assertion fails on deq only 
+	  // once  unless and enq happens
+	  ova_v_empty_chk_dcq_failed 
+		 <= (reset) ?
+			   0 :
+			   ova_b_deferred_dcq_deq  ?
+				  (ova_v_dcq_size == 0) :
+				  ova_v_empty_chk_dcq_failed ;
+
+	  // Event: our head is the same as the design's head data (deq data) 
+	  for (k=value_chk; k==1; k=k-1) {
+		 event ova_e_fifo_dcq_deq_data : 
+			   if !reset then
+				  if (ova_b_deferred_dcq_deq) &&
+					 !(ova_v_dcq_size == 0) then
+						(ova_v_dcq[ova_v_dcq_head_ptr] == deq_data); 
+	  }
+
+      event ova_e_fifo_dcq_underflow : 
+            uflow_chk && (ova_v_dcq_size == 0) 
+            && ova_b_deferred_dcq_deq && !ova_v_empty_chk_dcq_failed; 
+   } 
+
+   // Forbid dc queue underflow and overflow. 
+   assert ova_f_fifo_dcq_overflow : forbid(ova_e_fifo_dcq_overflow, msg,severity, category); 
+   assert ova_f_fifo_dcq_underflow : forbid(ova_e_fifo_dcq_underflow, msg,severity, category); 
+
+   // Ensure integrity of values coming off the dc queue (when enabled). 
+   for (k=value_chk; k==1; k=k-1) {
+	  assert ova_c_fifo_dcq_value_chk : check(ova_e_fifo_dcq_deq_data, msg,severity, category); 
+   }
+
+   // Ensure high water not exceeded 
+   assert ova_f_fifo_dcq_hi_water_chk : forbid(ova_e_fifo_dcq_hi_water, msg,severity, category); 
+}

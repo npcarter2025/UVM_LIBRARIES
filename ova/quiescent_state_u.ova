@@ -1,0 +1,43 @@
+/*
+ ova_quiescent_state
+
+ Ensure that when <eos_exp> evaluates true, <exp> has value of <fstate>.
+ The check is not enabled unless <en> evaluates true.
+ <bw> is the number of bits in <exp> and in <fstate>.
+
+ Failure modes:
+ The assertion ova_c_quiescent will report
+   (exp == fstate)
+ as the failing expression. This means that when <eos_exp> evaluated
+ 1, the two expressions were not equal.
+
+ Example:
+   ova_quiescent_state #(16)(1, clk, in_sig, out_sig, enable);
+ will report 
+   (exp == fstate)
+ meaning that in_sig did not have all bits same as out_sig when 
+ enable was 1.
+ Note that the check uses 2-state equality.
+*/
+
+`include "quiescent_state.ova"
+
+unit ova_quiescent_state   #(
+						parameter integer bw=2, edge_expr=0;
+						parameter string msg = "assertion triggered";
+						parameter integer severity = %severity%, category = %category%  
+						)
+						(
+						logic en, 
+						logic clk, 
+						logic [bw-1:0] exp, 
+						logic [bw-1:0] fstate, 
+						logic eos_exp
+                        );
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+   quiescent_state(en, clk_edge, exp, fstate, eos_exp, msg,severity, category);
+
+endunit

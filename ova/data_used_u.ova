@@ -1,0 +1,61 @@
+/*
+ ova_data_used
+
+ Ensures that data from src[sleft:sright] appears in dest[dleft:dright]
+ within the window specified as <start> cycles from after the time <trigger>  
+ is asserted until <finish> number of cycles after <trigger> is asserted.  
+ The checks are not enabled unless <en> evaluates true.  The checks are 
+ performed on the active <clk> edge specification.
+
+ Valid values of constant parameters:
+ <start> and <finish> must be greater or equal to 1.
+ <start> = m, m>0, and <finish> = 0 means that the open-ended interval
+ [m..] is to be used.
+ <sleft> - <sright> should be equal to <dleft> - <dright> otherwise
+ some bits would be lost or compared with 0
+
+ Default values:
+ <start> = <finish> = 1, meaning that the data must be used on the
+                         next cycle after <trigger> is sampled 1.
+
+ Failure modes:
+ Upon failure the reported failing expression by the assertion
+ ova_c_data_used is
+    #[start..finish] (dest[dleft:dright] === ova_v_src_value)
+ where <ova_v_src_value> is an OVA variable that stores the original
+ <src> value needed for the comparison.
+
+ For example:
+    data_used #(15, 3, 12, 0, 1, 3)(1 , clk, load, data, out_reg );
+ will report 
+   #[1..3] (dest[12:0] == ova_v_src_value)
+ as the failing expression.
+*/
+
+`include "data_used.ova"
+
+unit ova_data_used   #( 
+				  parameter integer sleft=1, sright=0, 
+									dleft=1, dright=0,  
+									start=1, finish=1,
+									edge_expr=0;
+				  parameter string msg = "assertion triggered" ;
+				  parameter integer severity = %severity%, category = %category% 
+				  )
+				  (
+				  logic en, 
+				  logic clk,
+				  logic trigger, 
+				  logic [sleft:sright] src,
+                  logic [dleft:dright] dest
+                  ) ;
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+   data_used(en, clk_edge, trigger, src, sleft, sright,
+                   dest, dleft, dright, start, finish,
+                   msg,severity, category );
+
+endunit
+

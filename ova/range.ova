@@ -1,0 +1,10 @@
+template range(en=1, clk, exp, min, max, 
+               msg = "assertion triggered",severity = %severity%, category = %category%) : {
+
+  clock clk {
+    event ova_e_range :
+       if en then
+         (`b_minimum(exp, min) && `b_maximum(exp, max));
+  }
+  assert ova_c_range : check(ova_e_range, msg,severity, category);
+}

@@ -1,0 +1,35 @@
+/*
+ ova_const
+
+ Ensures that while <en> is true the value of <exp> is always constant.
+
+ Default values: none (other than en, msg, severity, category)
+
+ Failure modes:
+ Upon failure, the reported failing expression by the assertion 
+ ova_c_const is
+   (past(exp) == exp)
+
+*/
+///////////////////////////////////////////////////////////////////////
+
+`include "const.ova"
+
+unit ova_const #(
+			parameter integer bw=1, edge_expr=0;
+			parameter string msg = "assertion triggered" ;
+			parameter integer severity = %severity%, category = %category% 
+			)
+			(
+			logic en, 
+			logic clk,
+			logic [bw-1:0] exp
+			) ;
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+   const(en, clk_edge, exp, msg,severity, category  );
+
+endunit
+

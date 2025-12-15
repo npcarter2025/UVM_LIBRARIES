@@ -1,0 +1,10 @@
+template arith_overflow(en=1, clk, target=0, target_bw, exp, exp_bw,
+                        msg = "assertion triggered",
+                                 severity = %severity%, category = %category%  ) : {
+   clock clk {
+      event ova_e_arith_oflow :
+		 if (en && (target_bw < exp_bw) && (past(exp) !== exp)) then
+			(|exp[(exp_bw-1):(target_bw)] === 0);
+   }
+   assert ova_c_arith_oflow : check(ova_e_arith_oflow, msg,severity, category);
+}

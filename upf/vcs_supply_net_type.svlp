@@ -1,0 +1,316 @@
+(*snps_upf_component, upf_macro_package *) 
+package VCS_SNT_UPF;
+
+import UPF::*;
+
+localparam supply_net_type POWER_FULLON_CONST = {UPF::FULL_ON, 32'd1000000};
+localparam supply_net_type GROUND_FULLON_CONST = {UPF::FULL_ON, 32'b0};
+localparam supply_net_type OFF_CONST = {UPF::OFF, 32'b0};
+localparam logic LOGIC_ONE_PARAM = 1'b1; 
+localparam logic LOGIC_ZERO_PARAM = 1'b0; 
+
+typedef enum bit[2:0] {
+    VOLTAGE_DC,
+    VOLTAGE_A,
+    VOLTAGE_B,
+    VOLTAGE_AB,
+    VOLTAGE_ST,
+    VOLTAGE_WK
+} voltage_resolve_type;
+
+localparam state resolve_parallel_state_lookup[4][4] = '{ 
+                                                         // OFF             UNDETERMINED   PARTIAL_ON    FULL_ON        || 1/2
+                                                           '{OFF,           UNDETERMINED,  PARTIAL_ON,   PARTIAL_ON},     // OFF
+                                                           '{UNDETERMINED,  UNDETERMINED,  UNDETERMINED, UNDETERMINED},   // UNDETERMINED
+                                                           '{PARTIAL_ON,    UNDETERMINED,  PARTIAL_ON,   PARTIAL_ON},     // PARTIAL_ON
+                                                           '{PARTIAL_ON,    UNDETERMINED,  PARTIAL_ON,   FULL_ON}         // FULL_ON
+                                                        };
+localparam voltage_resolve_type resolve_parallel_voltage_lookup[4][4] = '{
+                                                                        // OFF          UNDETERMINED  PARTIAL_ON    FULL_ON        || 1/2
+                                                                          '{VOLTAGE_DC, VOLTAGE_DC,   VOLTAGE_B,    VOLTAGE_B},     // OFF
+                                                                          '{VOLTAGE_DC, VOLTAGE_DC,   VOLTAGE_DC,   VOLTAGE_DC},    // UNDETERMINED
+                                                                          '{VOLTAGE_A,  VOLTAGE_DC,   VOLTAGE_AB,   VOLTAGE_AB},    // PARTIAL_ON
+                                                                          '{VOLTAGE_A,  VOLTAGE_DC,   VOLTAGE_AB,   VOLTAGE_AB}     // FULL_ON
+                                                                       };
+
+localparam state resolve_one_hot_state_lookup[4][4] = '{
+                                                         // OFF             UNDETERMINED   PARTIAL_ON    FULL_ON        || 1/2
+                                                           '{OFF,           UNDETERMINED,  PARTIAL_ON,   FULL_ON},     // OFF
+                                                           '{UNDETERMINED,  UNDETERMINED,  UNDETERMINED, UNDETERMINED},   // UNDETERMINED
+                                                           '{PARTIAL_ON,    UNDETERMINED,  UNDETERMINED, UNDETERMINED},   // PARTIAL_ON
+                                                           '{FULL_ON,       UNDETERMINED,  UNDETERMINED, UNDETERMINED}    // FULL_ON
+                                                        };
+
+localparam voltage_resolve_type resolve_one_hot_voltage_lookup[4][4] = '{
+                                                                        // OFF          UNDETERMINED  PARTIAL_ON   FULL_ON        || 1/2
+                                                                          '{VOLTAGE_DC, VOLTAGE_DC,   VOLTAGE_B,   VOLTAGE_B},     // OFF
+                                                                          '{VOLTAGE_DC, VOLTAGE_DC,   VOLTAGE_DC,  VOLTAGE_DC},    // UNDETERMINED
+                                                                          '{VOLTAGE_A,  VOLTAGE_DC,   VOLTAGE_DC,  VOLTAGE_DC},    // PARTIAL_ON
+                                                                          '{VOLTAGE_A,  VOLTAGE_DC,   VOLTAGE_DC,  VOLTAGE_DC}     // FULL_ON
+                                                                       };
+
+localparam state resolve_strong_state_lookup[4][4] = '{
+                                                         // OFF             UNDETERMINED   PARTIAL_ON    FULL_ON        || 1/2
+                                                           '{OFF,           UNDETERMINED,  PARTIAL_ON,   FULL_ON},     // OFF
+                                                           '{UNDETERMINED,  UNDETERMINED,  UNDETERMINED, UNDETERMINED},   // UNDETERMINED
+                                                           '{PARTIAL_ON,    UNDETERMINED,  PARTIAL_ON,   FULL_ON},   // PARTIAL_ON
+                                                           '{FULL_ON,       UNDETERMINED,  FULL_ON,      FULL_ON}    // FULL_ON
+                                                        };
+
+localparam voltage_resolve_type resolve_strong_voltage_lookup[4][4] = '{
+                                                                        // OFF          UNDETERMINED   PARTIAL_ON    FULL_ON        || 1/2
+                                                                          '{VOLTAGE_B,  VOLTAGE_DC,    VOLTAGE_B,    VOLTAGE_B},     // OFF
+                                                                          '{VOLTAGE_DC, VOLTAGE_DC,    VOLTAGE_DC,   VOLTAGE_DC},    // UNDETERMINED
+                                                                          '{VOLTAGE_A,  VOLTAGE_DC,    VOLTAGE_ST,   VOLTAGE_ST},    // PARTIAL_ON
+                                                                          '{VOLTAGE_A,  VOLTAGE_DC,    VOLTAGE_ST,   VOLTAGE_ST}     // FULL_ON
+                                                                       };
+
+localparam state resolve_weak_state_lookup[4][4] = '{
+                                                         // OFF             UNDETERMINED   PARTIAL_ON    FULL_ON        || 1/2
+                                                           '{OFF,           UNDETERMINED,  PARTIAL_ON,   FULL_ON},     // OFF
+                                                           '{UNDETERMINED,  UNDETERMINED,  PARTIAL_ON,   FULL_ON},   // UNDETERMINED
+                                                           '{PARTIAL_ON,    PARTIAL_ON,    PARTIAL_ON,   FULL_ON},   // PARTIAL_ON
+                                                           '{FULL_ON,       FULL_ON,       FULL_ON,      FULL_ON}    // FULL_ON
+                                                        };
+
+localparam voltage_resolve_type resolve_weak_voltage_lookup[4][4] = '{
+                                                                        // OFF          UNDETERMINED   PARTIAL_ON    FULL_ON        || 1/2
+                                                                          '{VOLTAGE_B,  VOLTAGE_B,     VOLTAGE_B,    VOLTAGE_B},     // OFF
+                                                                          '{VOLTAGE_A,  VOLTAGE_B,     VOLTAGE_B,    VOLTAGE_B},    // UNDETERMINED
+                                                                          '{VOLTAGE_A,  VOLTAGE_A,     VOLTAGE_WK,   VOLTAGE_WK},    // PARTIAL_ON
+                                                                          '{VOLTAGE_A,  VOLTAGE_A,     VOLTAGE_WK,   VOLTAGE_WK}     // FULL_ON
+                                                                       };
+
+localparam state resolve_either_state_lookup[4][4] = '{
+                                                         // OFF             UNDETERMINED     PARTIAL_ON      FULL_ON        || 1/2
+                                                           '{OFF,           UNDETERMINED,    PARTIAL_ON,     FULL_ON},     // OFF
+                                                           '{UNDETERMINED,  UNDETERMINED,    UNDETERMINED,   UNDETERMINED},   // UNDETERMINED
+                                                           '{PARTIAL_ON,    UNDETERMINED,    PARTIAL_ON,     FULL_ON},   // PARTIAL_ON
+                                                           '{FULL_ON,       UNDETERMINED,    FULL_ON,        FULL_ON}    // FULL_ON
+                                                        };
+
+localparam voltage_resolve_type resolve_either_voltage_lookup[4][4] = '{
+                                                                        // OFF           UNDETERMINED   PARTIAL_ON   FULL_ON        || 1/2
+                                                                          '{VOLTAGE_B,   VOLTAGE_DC,    VOLTAGE_B,   VOLTAGE_B},     // OFF
+                                                                          '{VOLTAGE_DC,  VOLTAGE_DC,    VOLTAGE_DC,  VOLTAGE_DC},    // UNDETERMINED
+                                                                          '{VOLTAGE_A,   VOLTAGE_DC,    VOLTAGE_AB,  VOLTAGE_AB},    // PARTIAL_ON
+                                                                          '{VOLTAGE_A,   VOLTAGE_DC,    VOLTAGE_AB,  VOLTAGE_AB}     // FULL_ON
+                                                                       };
+
+function automatic supply_net_type resolve_net(input voltage_resolve_type vr, input state sr, input supply_net_type a, input supply_net_type b);
+   resolve_net = '{sr, 0};
+   case (sr)
+     PARTIAL_ON, FULL_ON:
+       case (vr)
+           VOLTAGE_A:
+                 resolve_net.voltage = a.voltage;
+           VOLTAGE_B:
+                 resolve_net.voltage = b.voltage;
+           VOLTAGE_AB:
+                 if (a.voltage == b.voltage) 
+                    resolve_net.voltage = a.voltage;
+                 else 
+                    resolve_net = '{UNDETERMINED, 0};
+           VOLTAGE_ST:
+                 resolve_net.voltage = (a.voltage > b.voltage) ? a.voltage : b.voltage; 
+           VOLTAGE_WK:
+                 resolve_net.voltage = (a.voltage > b.voltage) ? b.voltage : a.voltage; 
+           VOLTAGE_DC:
+                 resolve_net = '{UNDETERMINED, 0};
+       endcase
+      default:
+         resolve_net.voltage = 0;
+    endcase
+endfunction
+            
+function automatic supply_net_type unit_resolve_parallel(input supply_net_type a, input supply_net_type b);
+  int stateA = int'(a.state);
+  int stateB = int'(b.state);
+  state resolved_state =  resolve_parallel_state_lookup[stateA][stateB];
+  voltage_resolve_type resolved_voltage = resolve_parallel_voltage_lookup[stateA][stateB];
+  unit_resolve_parallel = resolve_net(resolved_voltage, resolved_state, a, b);
+endfunction
+
+function automatic supply_net_type resolve_parallel(input supply_net_type dr[]);
+  if(dr.size()) begin
+    resolve_parallel = dr[0];
+  end
+  else begin
+    resolve_parallel = '{OFF,0};
+  end
+
+  for (int i = 1; i < dr.size(); i++) begin
+     resolve_parallel = unit_resolve_parallel(resolve_parallel, dr[i]);
+  end
+endfunction
+
+function automatic supply_net_type unit_resolve_one_hot(input supply_net_type a, input supply_net_type b);
+  int stateA = int'(a.state);
+  int stateB = int'(b.state);
+  state resolved_state =  resolve_one_hot_state_lookup[stateA][stateB];
+  voltage_resolve_type resolved_voltage = resolve_one_hot_voltage_lookup[stateA][stateB];
+  unit_resolve_one_hot = resolve_net(resolved_voltage, resolved_state, a, b);
+endfunction
+
+function automatic supply_net_type resolve_one_hot(input supply_net_type dr[]);
+  if(dr.size()) begin
+    resolve_one_hot = dr[0];
+  end
+  else begin
+    resolve_one_hot = '{OFF,0};
+  end
+  for (int i = 1; i < dr.size(); i++) begin
+     resolve_one_hot = unit_resolve_one_hot(resolve_one_hot, dr[i]);
+  end
+endfunction
+
+function automatic state FullOrPartialOn(state a, state b);
+  FullOrPartialOn = ((a == FULL_ON) || (b == FULL_ON)) ? FULL_ON : PARTIAL_ON;
+endfunction
+
+function automatic supply_net_type unit_resolve_either(input supply_net_type a, input supply_net_type b);
+    int stateA = int'(a.state);
+    int stateB = int'(b.state);
+    state resolved_state =  resolve_either_state_lookup[stateA][stateB];
+    voltage_resolve_type resolved_voltage = resolve_either_voltage_lookup[stateA][stateB];
+    unit_resolve_either = resolve_net(resolved_voltage, resolved_state, a, b);
+endfunction
+
+function automatic supply_net_type resolve_either(input supply_net_type dr[]);
+  if(dr.size()) begin
+    resolve_either = dr[0];
+  end
+  else begin
+    resolve_either = '{OFF,0};
+  end
+  for (int i = 1; i < dr.size(); i++) begin
+     resolve_either = unit_resolve_either(resolve_either, dr[i]);
+  end
+endfunction
+
+function automatic supply_net_type unit_resolve_strong(input supply_net_type a, input supply_net_type b);
+    int stateA = int'(a.state);
+    int stateB = int'(b.state);
+    state resolved_state =  resolve_strong_state_lookup[stateA][stateB];
+    voltage_resolve_type resolved_voltage = resolve_strong_voltage_lookup[stateA][stateB];
+    unit_resolve_strong = resolve_net(resolved_voltage, resolved_state, a, b);
+endfunction
+
+function automatic supply_net_type resolve_strong(input supply_net_type dr[]);
+  if(dr.size()) begin
+    resolve_strong = dr[0];
+  end
+  else begin
+    resolve_strong = '{OFF,0};
+  end
+  for (int i = 1; i < dr.size(); i++) begin
+     resolve_strong = unit_resolve_strong(resolve_strong, dr[i]);
+  end
+endfunction
+
+function automatic supply_net_type unit_resolve_weak(input supply_net_type a, input supply_net_type b);
+    int stateA = int'(a.state);
+    int stateB = int'(b.state);
+    state resolved_state =  resolve_weak_state_lookup[stateA][stateB];
+    voltage_resolve_type resolved_voltage = resolve_weak_voltage_lookup[stateA][stateB];
+    unit_resolve_weak = resolve_net(resolved_voltage, resolved_state, a, b);
+endfunction
+
+function automatic supply_net_type resolve_weak(input supply_net_type dr[]);
+  if(dr.size()) begin
+    resolve_weak = dr[0];
+  end
+  else begin
+    resolve_weak = '{OFF,0};
+  end
+  for (int i = 1; i < dr.size(); i++) begin
+     resolve_weak = unit_resolve_weak(resolve_weak, dr[i]);
+  end
+endfunction
+
+function automatic supply_net_type snps_fanin(input supply_net_type dr[]);
+  int activeIndex = 0;
+  int activeCount = 0;
+  foreach(dr[i])
+     if (!((dr[i].state == PARTIAL_ON) && (dr[i].voltage == 32'h0eadbeef))) begin
+         activeIndex = i;
+         activeCount += 1;
+     end
+
+  if (activeCount == 1)
+      snps_fanin = dr[activeIndex];
+  else if (activeCount == 0)
+      snps_fanin = '{OFF, 0};
+  else
+      snps_fanin = '{UNDETERMINED, 0};
+endfunction
+
+function automatic supply_net_type power_switch_resolve(input supply_net_type dr[]);
+  supply_net_type temp = '{OFF, 0};
+  foreach(dr[i]) begin
+     if (dr[i].state == UNDETERMINED) begin
+         temp = '{UNDETERMINED, 0};
+         break;
+     end else if (dr[i].state == FULL_ON)
+         if ((temp.state == FULL_ON) || (temp.state == PARTIAL_ON)) begin
+             if (temp.voltage != dr[i].voltage) begin
+                 temp = '{UNDETERMINED, 0};
+                 break;
+             end else
+                 temp.state = FULL_ON;
+         end        
+         else if ((temp.state == OFF) && (temp.voltage == 1))
+             temp = '{UNDETERMINED, 0};
+         else
+             temp = dr[i];
+     else if (dr[i].state == PARTIAL_ON) 
+         if ((temp.state == FULL_ON) || (temp.state == PARTIAL_ON)) begin
+             if (temp.voltage != dr[i].voltage) begin
+                 temp = '{UNDETERMINED, 0};
+                 break;
+             end 
+         end    
+         else if ((temp.state == OFF) && (temp.voltage == 1))
+             temp = '{UNDETERMINED, 0};
+         else
+             temp = dr[i];
+     else if (dr[i].state == OFF) 
+         if ((temp.state == FULL_ON) || (temp.state == PARTIAL_ON)) begin
+             if (dr[i].voltage == 1) begin
+                 temp = '{UNDETERMINED, 0};
+                 break;
+             end
+         end
+         else
+             temp = dr[i];
+  end
+  // Final Value
+  if ((temp.state == OFF) && (temp.voltage == 1)) 
+      power_switch_resolve = '{OFF, 0};
+  else 
+      power_switch_resolve = temp;
+endfunction
+
+(* vcs_dont_call_for_single_driver *)
+function automatic supply_net_type generic_resolution_function(input supply_net_type dr[]);
+  if(dr.size()) begin
+    generic_resolution_function = dr[0];
+  end
+  else begin
+    generic_resolution_function = '{OFF,0};
+  end
+    generic_resolution_function = resolve_parallel(dr);
+    //A1:assert (0) $info("Not Possible!"); else $error("Generic Resolution Function Should Never Get Called!");
+endfunction
+
+nettype supply_net_type supply_net_unresolved;
+nettype supply_net_type supply_net_parallel with resolve_parallel;
+nettype supply_net_type supply_net_one_hot with resolve_one_hot;
+nettype supply_net_type supply_net_either with resolve_either;
+nettype supply_net_type supply_net_strong with resolve_strong;
+nettype supply_net_type supply_net_weak with resolve_weak;
+nettype supply_net_type supply_net_snps_fanin with snps_fanin;
+nettype supply_net_type power_switch_supply with power_switch_resolve;
+nettype supply_net_type generic_supply_net_type with generic_resolution_function;
+
+endpackage : VCS_SNT_UPF

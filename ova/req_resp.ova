@@ -1,0 +1,71 @@
+template req_resp(en=1, clk, req, resp, no_chnl=1, min_lat=1, max_lat=1, 
+                      resp_cycles=0, no_req4resp=0, req_till_resp=0, 
+                      req_drop_after_resp=0, 
+            msg="assertion triggered", severity = %severity%, category = %category% ) : { 
+
+   clock clk { 
+      for (i=0; i<no_chnl; i=i+1) {
+         for (k=min_lat; k>0; k=k-min_lat) {
+            event ova_e_req_gets_resp[i] : 
+               if en then 
+                  if posedge req[i] then 
+                     #[min_lat .. max_lat] posedge resp[i]; 
+         }
+         for (k=min_lat; k==0; k=k+1) {
+            event ova_e_req_gets_resp[i] : 
+               if en then 
+                  if posedge req[i] then 
+                     (posedge resp[i] ||
+                     #[1 .. max_lat] posedge resp[i]);
+         }
+
+         for (k=req_till_resp; k>0; k=k-req_till_resp){
+            event ova_e_req_until_resp[i] :
+               if en then
+                  if posedge req[i] then 
+                     req[i]*[1..] #0 posedge resp[i];
+         }
+
+         for (k=resp_cycles; k>0; k=k-resp_cycles) {
+            event ova_e_resp_cycles[i]:
+               if en then
+                  if posedge resp[i] then 
+                        resp[i]*[resp_cycles] #1 !resp[i];
+         }
+
+         for (k=req_drop_after_resp; k>0; k=k-req_drop_after_resp) {
+            event ova_e_drop_after_resp[i] :
+               if  en then
+                  if negedge resp[i] then 
+                        (req[i]*[req_drop_after_resp] #1 !req[i]);
+         }
+         for (k=req_drop_after_resp; k==0; k=k+1) {
+            event ova_e_drop_after_resp[i]:
+               if  en then
+                  if negedge resp[i] then  !req[i];
+         }
+               
+         for (k=no_req4resp; k==1; k=k+1) {
+            event ova_e_no_req4resp[i] : 
+                  (en && ((istrue !req[i] in
+                     posedge resp[i] #1 any*[1..])#1 posedge resp[i])) 
+                  ||
+                  (istrue !req[i] in
+                     posedge en #[1..] resp[i]);
+         }
+      }
+   } 
+   for (i=0; i<no_chnl; i=i+1) {
+      assert ova_c_req_gets_resp[i] : check(ova_e_req_gets_resp[i], msg, severity, category); 
+      for (k=req_till_resp; k>0; k=k-req_till_resp){
+         assert ova_c_req_until_resp[i] : check(ova_e_req_until_resp[i], msg, severity, category);
+      }
+      for (k=resp_cycles; k>0; k=k-resp_cycles) {
+         assert ova_c_resp_cycles[i] : check(ova_e_resp_cycles[i], msg, severity, category);
+      }
+      assert ova_c_drop_after_resp[i] : check(ova_e_drop_after_resp[i], msg, severity, category);
+      for (k=no_req4resp; k==1; k=k+1) {
+         assert ova_f_no_req4resp[i] : forbid(ova_e_no_req4resp[i], msg, severity, category);
+      }
+   }
+}

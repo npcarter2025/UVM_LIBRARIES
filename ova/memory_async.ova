@@ -1,0 +1,162 @@
+template memory_async( data_bits, addr_bits, 
+					 start_addr, end_addr, mem_sz, 
+					 ren, raddr, rdata, 
+					 wen, waddr, wdata, 
+					 addr_chk=1, init_chk=1, 
+					 read1_chk=0, write1_chk=0, value_chk=0,
+					 msg="assertion triggered",
+					 severity = %severity%, category = %category% ) : { 
+
+// Flag variables to track information for ensuring read1 and write1 checks 
+// Here's how the flags work: 
+//  There's one flag pair for each memory address.  
+// A read flag and a write flag. 
+// Initially, all flags are 0. 
+// On a write operation, read_flag != write_flag indicates that 
+// the data was not read before it was overwritten. 
+
+// The write flag is toggled only if read_flag == write_flag.  
+// Otherwise, the data was never read. 
+// On a read operation, read_flag == write_flag indicates that 
+// the data was already read once. 
+// The read_flag is toggled only if read_flag != write_flag 
+// (we only care about the 1st read). 
+// 
+// When combined with the mem_async_addr_init flag, we can detect reads 
+// on uninitialized memory. 
+// We also ensure we handle the corner case of 
+// read_flag == write_flag == mem_async_addr_init flag 
+// as the case where the memory has not yet been written to.  
+// (Therefore, the write1_chk and read1_chk 
+// are satisfied as long as the memory has not been written yet.  
+// A separate check is done for reading uninitialized memory.) 
+
+   bool ova_b_addr_chk(addr, start, end) : 
+				  ((start <= addr) && (addr <= end)); 
+   bool wen_ok : ova_b_addr_chk(waddr, start_addr, end_addr);
+   bool ren_ok : ova_b_addr_chk(raddr, start_addr, end_addr);
+
+	  temp_waddr : ova_b_addr_chk(waddr, start_addr, end_addr) ?
+						waddr : start_addr;
+	  temp_raddr : ova_b_addr_chk(raddr, start_addr, end_addr) ?
+						raddr : start_addr;
+   clock posedge wen {
+	  var w_start; init w_start=0;
+	  w_start <= 1'b1;
+   }
+   clock posedge ren {
+	  var r_start; init r_start=0;
+	  r_start <= 1'b1;
+   }
+
+   clock negedge wen { 
+   // We need conditional generation of the mem_async_mirror var, until then, 
+   // make size minimal if no value_chks 
+	  for (k=value_chk; k==1; k=k-1) {
+		 var [(data_bits-1)  : 0] ova_v_mem_async_mirror [(mem_sz-1) : 0]; 
+	  }
+      var  [(mem_sz-1):0] ova_v_mem_async_addr_init; 
+	  init ova_v_mem_async_addr_init = 0; 
+      var  [(mem_sz-1):0] ova_v_mem_async_write1_flags; 
+	  init ova_v_mem_async_write1_flags =  0; 
+
+   // Write data to memory with negedge wen  
+ 	  for (k=value_chk; k==1; k=k-1) {
+		 ova_v_mem_async_mirror[temp_waddr] <= w_start && wen_ok ? wdata :  
+										  ova_v_mem_async_mirror[temp_waddr]; 
+	  }
+
+   // Flag the memory address as having been written 
+      ova_v_mem_async_addr_init[temp_waddr]  <=  w_start && wen_ok ? 1'b1 :
+									ova_v_mem_async_addr_init[temp_waddr]; 
+
+   // Toggle the write bit if needed 
+      ova_v_mem_async_write1_flags[temp_waddr] <= w_start && wen_ok ? (
+                   (ova_v_mem_async_write1_flags[temp_waddr] == 
+                 ova_v_mem_async_read1_flags[temp_waddr]) ? 
+                    // Read at least once, toggle 
+                    ~ova_v_mem_async_write1_flags[temp_waddr] :
+                    // Don't toggle, previous data not read
+                    ova_v_mem_async_write1_flags[temp_waddr] ) :
+					 ova_v_mem_async_write1_flags[temp_waddr];
+ 
+   // Event to ensure write address is within start and end address range 
+      event ova_e_waddr_chk : if (addr_chk && w_start) then 
+                                 ova_b_addr_chk(waddr, start_addr, end_addr); 
+
+   // Ensure memory location is read at least once before being overwritten. 
+      bool ova_b_mem_async_not_init : 
+						  (ova_v_mem_async_addr_init[temp_waddr] == 0); 
+      bool ova_b_mem_async_read : (ova_v_mem_async_read1_flags[temp_waddr] == 
+                                   ova_v_mem_async_write1_flags[temp_waddr]); 
+      event ova_e_write1_chk :  if (write1_chk && w_start && wen_ok) then 
+                          (ova_b_mem_async_not_init || ova_b_mem_async_read); 
+   } 
+
+   clock negedge ren { 
+      var [(mem_sz-1):0] ova_v_mem_async_read1_flags;
+         init ova_v_mem_async_read1_flags = 0; 
+
+   // Toggle the read bit, if needed 
+      ova_v_mem_async_read1_flags[temp_raddr] <= r_start && ren_ok ? (
+             (ova_v_mem_async_read1_flags[temp_raddr] 
+				  == ova_v_mem_async_write1_flags[temp_raddr]) ? 
+                // Already read once before (or not initialized)
+                ova_v_mem_async_read1_flags[temp_raddr] :
+                // Toggle the read bit if not read
+                ~ova_v_mem_async_read1_flags[temp_raddr] ) :
+					 ova_v_mem_async_read1_flags[temp_raddr];
+
+   // Event to ensure value integrity 
+	  for (k=value_chk; k==1; k=k-1) {
+		 event ova_e_mem_async_val_integrity : 
+                         if (r_start && ren_ok) then 
+						   (ova_v_mem_async_mirror[temp_raddr] == rdata); 
+	  }
+
+   // Event to ensure memory address was initialized before read 
+      event ova_e_mem_async_init : if init_chk && r_start && ren_ok then
+                                    (ova_v_mem_async_addr_init[temp_raddr]); 
+
+   // Event to ensure read address is within the start and end range 
+      event ova_e_raddr_chk : 
+				  if addr_chk && r_start then 
+						ova_b_addr_chk(raddr, start_addr, end_addr); 
+
+   // Event to ensure memory address is read only once before 
+   // being overwritten 
+      bool ova_b_mem_async_read1 : 
+			(ova_v_mem_async_read1_flags[temp_raddr] != 
+						ova_v_mem_async_write1_flags[temp_raddr]); 
+      event ova_e_read1_chk : if read1_chk && r_start && ren_ok then 
+                                       ova_b_mem_async_read1; 
+   } 
+
+// Assertions 
+// Value integrity check 
+   for (k=value_chk; k==1; k=k-1) {
+	  assert ova_c_mem_async_val_chk : 
+		 check(ova_e_mem_async_val_integrity, msg,severity, category); 
+   }
+
+// Mem address initialized before read check 
+   for (k=init_chk; k==1; k=k-1) {
+	 assert ova_c_mem_async_init : check(ova_e_mem_async_init, msg,severity, category); 
+   }
+
+// Address validity checks 
+   for (k=addr_chk; k==1; k=k-1) {
+      assert ova_c_mem_async_waddr_chk : check(ova_e_waddr_chk, msg,severity, category); 
+      assert ova_c_mem_async_raddr_chk  : check(ova_e_raddr_chk, msg,severity, category); 
+   }
+
+// Read once check 
+   for (k=read1_chk; k==1; k=k-1) {
+      assert ova_c_mem_async_read1_chk : check(ova_e_read1_chk, msg,severity, category); 
+   }
+
+// Read at least once check 
+   for (k=write1_chk; k==1; k=k-1) {
+      assert ova_c_mem_async_write1_chk : check(ova_e_write1_chk, msg,severity, category); 
+   }
+}

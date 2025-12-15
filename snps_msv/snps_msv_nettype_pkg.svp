@@ -1,0 +1,1594 @@
+package snps_msv_nettype_pkg;
+
+`define SNPS_MSV_NETTYPE_IS_REAL_X(v) ((v) ===`wrealXState)
+`define SNPS_MSV_NETTYPE_IS_REAL_Z(v) ((v) ===`wrealZState)
+
+`ifdef SNPS_MSV_NETTYPE_PKG_DBG 
+`define DIAG_RES_FUNC_NAME(name,num_driver) \
+  if(snps_msv_debug) begin \
+    $display("%0t: calling name (#drivers=%0d)", $time, num_driver); \
+  end else begin end 
+
+`define DIAG_DRIVER_1(index, val1) \
+  if(snps_msv_debug) begin \
+    $display("\tDriver[%0d]: (", index, val1, ")"); \
+  end else begin end 
+
+`define DIAG_DRIVER_2(index, val1, val2) \
+  if(snps_msv_debug) begin \
+    $display("\tDriver[%0d]: (", index, val1, ", ", val2, ")"); \
+  end else begin end 
+
+`define DIAG_DRIVER_3(index, val1, val2, val3) \
+  if(snps_msv_debug) begin \
+    $display("\tDriver[%0d]: (", index, val1, ", ", val2, ", ", val3, ")"); \
+  end else begin end 
+
+`define DIAG_RESOLVED_1(val) \
+  if(snps_msv_debug) begin \
+    $display("\tResolved Valule: (", val, ")"); \
+  end else begin end 
+
+`define DIAG_RESOLVED_2(val1, val2) \
+  if(snps_msv_debug) begin \
+    $display("\tResolved Valule: (", val1, ", ", val2, ")"); \
+  end else begin end 
+
+`define DIAG_RESOLVED_3(val1, val2, val3) \
+  if(snps_msv_debug) begin \
+    $display("\tResolved Valule: (", val1, ", ", val2, ", ", val3, ")"); \
+  end else begin end 
+
+`define DIAG_DEFAULT_VALUE_1(val) \
+  if(snps_msv_debug) begin \
+    $display("\tDefault Nettype Valule: ", val); \
+  end else begin end 
+
+`define DIAG_DEFAULT_VALUE_2(val1, val2) \
+  if(snps_msv_debug) begin \
+    $display("\tDefault Nettype Valule: (", val1, ", ", val2, ")"); \
+  end else begin end 
+
+`define DIAG_DEFAULT_VALUE_3(val1, val2, val3) \
+  if(snps_msv_debug) begin \
+    $display("\tDefault Nettype Valule: (", val1, ", ", val2, ", ", val3, ")");\
+  end else begin end 
+
+`else
+`define DIAG_RES_FUNC_NAME(name,num_driver)
+`define DIAG_DRIVER_1(index, val1) 
+`define DIAG_DRIVER_2(index, val1, val2) 
+`define DIAG_DRIVER_3(index, val1, val2, val3) 
+`define DIAG_RESOLVED_1(val) 
+`define DIAG_RESOLVED_2(val1, val2) 
+`define DIAG_RESOLVED_3(val1, val2, val3) 
+`define DIAG_DEFAULT_VALUE_1(val) 
+`define DIAG_DEFAULT_VALUE_2(val1, val2) 
+`define DIAG_DEFAULT_VALUE_3(val1, val2, val3) 
+
+`endif
+
+
+`ifdef SNPS_MSV_NETTYPE_PKG_DBG
+  bit snps_msv_debug; //Set to one to get resolution function debug information
+`endif
+
+
+  /********************************************************************
+  *
+  * This section contains declarations and resolution functions for 
+  * the following predefined nettypes. 
+  *
+  *    nettype real wreal1driver with wreal_rf_def;
+  *    nettype real wreal4state  with wreal_rf_4state;
+  *    nettype real wrealsum     with wreal_rf_sum;
+  *    nettype real wrealavg     with wreal_rf_avg;
+  *    nettype real wrealmin     with wreal_rf_min;
+  *    nettype real wrealmax     with wreal_rf_max;
+  *
+  * The nettype resolution functions are equivalent to Verilog-AMS 
+  * wreal resolution functions meaning they can be used as replacements
+  * for wreal.
+  *
+  ********************************************************************/
+
+  /********************************************************************
+  *
+  * Resolution function wreal_rf_def
+  * Input: Drivers of type real
+  * Resolution:
+  *
+  * If there is more than one driver that is not Z, the result is X.
+  * Otherwise, the result is the value that is not Z
+  *
+  *******************************************************************/
+  function automatic real wreal_rf_def(input real driver[]);
+    bit  has_drv=1'b0;
+
+    `DIAG_RES_FUNC_NAME(wreal_rf_def, driver.size);
+
+    // most common case first: only one driver
+    if (driver.size == 1) begin
+      `DIAG_DRIVER_1 (0, driver[0]);
+      `DIAG_RESOLVED_1 (driver[0]);
+      return driver[0]; 
+    end
+
+    // Used to determine the default nettype value when there's no driver
+    if (driver.size == 0) begin
+      `DIAG_DEFAULT_VALUE_1(0.0);
+      return 0.0;  
+    end
+
+    // General case: scan each driver in the loop
+    wreal_rf_def = `wrealZState;
+    foreach (driver[i])  begin
+      `DIAG_DRIVER_1(i, driver[i]);
+
+      if (`SNPS_MSV_NETTYPE_IS_REAL_X(driver[i])) begin
+        wreal_rf_def=`wrealXState;
+        break;
+      end
+
+      if (!`SNPS_MSV_NETTYPE_IS_REAL_Z(driver[i])) begin
+        if (has_drv==1'b0) begin
+          wreal_rf_def=driver[i];
+          has_drv=1'b1;
+        end else begin
+          wreal_rf_def=`wrealXState;
+          break;
+        end
+      end
+    end
+
+    `DIAG_RESOLVED_1(wreal_rf_def);
+  endfunction
+
+  /********************************************************************
+  *
+  * Resolution function wreal_rf_4state
+  * Input: Drivers of type real
+  * Resolution:
+  *
+  * If there is more than one driver that is not Z, the result is X
+  * unless all drivers have the same value.
+  * Otherwise, the result is the value that is not Z
+  * We allow a user-configurable tolerance when comparing driving 
+  * values. The default is 2%, but can be changed by setting the value 
+  * of wreal4state_tol. If 2 values are identical within the tolerance, 
+  * we will assume they're equal.
+  *
+  * An API is provided to modify the tolerance. It must be used.
+  * 
+  *******************************************************************/
+  real wreal4state_tol = 0.02;       //tolerance
+
+  task set_tolerance_for_wreal4state(input real tol);
+    if (tol < 0.0) begin
+      $display("Negative tolerances (%3.3g) are invalid. ", tol);
+      $display("The current tolerance %g is not changed", wreal4state_tol);
+    end 
+    else begin
+      $display("Changing tolerance for wreal4state from %g to %g.",
+          wreal4state_tol, tol);
+      $display("Changing tolarance during simuation may cause inconsistencies."); 
+      wreal4state_tol=tol;
+    end
+  endtask
+        
+  function automatic bit equal_within_tol(real x, real y, real tol) ;
+    real absx = (x>=0)?x:-x;
+    real absy = (y>=0)?y:-y;
+    real d = (absx>absy)?absx:absy;  
+    real absx_minus_y = x-y; 
+    if (d == 0.0) return 1'b1;
+    if (absx_minus_y<0)  absx_minus_y = - absx_minus_y;
+    if (absx_minus_y < tol*d)  //default tolerance of 2% allowed
+      return 1'b1;
+    else
+      return 1'b0;
+  endfunction
+
+  function automatic real wreal_rf_4state(input real driver[]);
+    bit  has_drv=1'b0;
+
+    `DIAG_RES_FUNC_NAME(wreal_rf_4state, driver.size);
+
+    // most common case first: only one driver
+    if (driver.size == 1) begin
+      `DIAG_DRIVER_1 (0, driver[0]);
+      `DIAG_RESOLVED_1 (driver[0]);
+      return driver[0]; 
+    end
+
+    // Used to determine the default nettype value when there's no driver
+    if (driver.size == 0) begin
+      `DIAG_DEFAULT_VALUE_1(0.0);
+      return 0.0;  
+    end
+
+    // General case: scan each driver in the loop
+    wreal_rf_4state = `wrealZState;
+    foreach (driver[i])  begin
+      `DIAG_DRIVER_1(i, driver[i]);
+
+      if (`SNPS_MSV_NETTYPE_IS_REAL_X(driver[i])) begin
+        wreal_rf_4state=`wrealXState;
+        break;
+      end
+
+      if (!`SNPS_MSV_NETTYPE_IS_REAL_Z(driver[i])) begin
+        if (has_drv==1'b0) begin
+          wreal_rf_4state=driver[i];
+          has_drv=1'b1;
+        end if (equal_within_tol(wreal_rf_4state,driver[i],wreal4state_tol)==1'b0) begin
+          wreal_rf_4state=`wrealXState;
+          break;
+        end
+      end
+    end
+
+    `DIAG_RESOLVED_1(wreal_rf_4state);
+  endfunction
+
+  /********************************************************************
+  *
+  * Resolution function wreal_rf_sum
+  * Input: Drivers of type real
+  * Resolution:
+  *
+  * If there is one driver driving X the overall result will be X
+  * Otherwise, the result is the sum of all drivers that are not Z
+  *
+  *******************************************************************/
+  function automatic real wreal_rf_sum(input real driver[]);
+    bit  has_drv=1'b0;
+
+    `DIAG_RES_FUNC_NAME(wreal_rf_sum, driver.size);
+
+    // most common case first: only one driver
+    if (driver.size == 1) begin
+      `DIAG_DRIVER_1(0, driver[0]);
+      `DIAG_RESOLVED_1(driver[0]);
+      return driver[0]; 
+    end
+
+    // Used to determine the default nettype value when there's no driver
+    if (driver.size == 0) begin
+      `DIAG_DEFAULT_VALUE_1 (0.0);
+      return 0.0;  
+    end
+
+    // General case: scan each driver in the loop
+    wreal_rf_sum = `wrealZState;
+    foreach (driver[i])  begin
+      `DIAG_DRIVER_1(i, driver[i]);
+
+      if (`SNPS_MSV_NETTYPE_IS_REAL_X(driver[i])) begin
+        wreal_rf_sum=`wrealXState;
+        break;
+      end
+      if (!`SNPS_MSV_NETTYPE_IS_REAL_Z(driver[i])) begin
+        if (has_drv == 1'b0) begin
+          has_drv = 1'b1;
+          wreal_rf_sum = driver[i];
+        end 
+        else begin
+          wreal_rf_sum += driver[i];
+        end
+      end
+    end
+
+    `DIAG_RESOLVED_1(wreal_rf_sum);
+  endfunction
+
+  /********************************************************************
+  *
+  * Resolution function wreal_rf_avg
+  * Input: Drivers of type real
+  * Resolution:
+  *
+  * If there is one driver driving X the overall result will be X
+  * Otherwise, the result is the average of all drivers that are not Z
+  *
+  *******************************************************************/
+  function automatic real wreal_rf_avg(input real driver[]);
+    real drvrs;
+
+    `DIAG_RES_FUNC_NAME(wreal_rf_avg, driver.size);
+
+    // most common case first: only one driver
+    if (driver.size == 1) begin
+      `DIAG_DRIVER_1 (0, driver[0]);
+      `DIAG_RESOLVED_1 (driver[0]);
+      return driver[0];
+    end
+
+    // Used to determine the default nettype value when there's no driver
+    if (driver.size == 0) begin
+      `DIAG_DEFAULT_VALUE_1 (0.0);
+      return 0.0;  
+    end
+    
+
+    // General case: scan each driver in the loop
+    drvrs = 0.0;
+    wreal_rf_avg = 0.0;
+    foreach (driver[i])  begin
+      `DIAG_DRIVER_1 (i, driver[i]);
+
+      if (`SNPS_MSV_NETTYPE_IS_REAL_X(driver[i])) begin
+        wreal_rf_avg=`wrealXState;
+        `DIAG_RESOLVED_1 (wreal_rf_avg);
+        return wreal_rf_avg;
+      end
+      if (!`SNPS_MSV_NETTYPE_IS_REAL_Z(driver[i])) begin
+        wreal_rf_avg+=driver[i];
+        drvrs += 1.0;
+      end
+    end
+
+    if (drvrs == 0.0) begin
+      wreal_rf_avg = `wrealZState;
+    end
+    else begin
+      wreal_rf_avg = wreal_rf_avg/drvrs;
+    end
+
+    `DIAG_RESOLVED_1 (wreal_rf_avg);
+  endfunction
+
+  /********************************************************************
+  *
+  * Resolution function wreal_rf_min
+  * Input: Drivers of type real
+  * Resolution:
+  *
+  * If there is one driver driving X the overall result will be X
+  * Otherwise, the result is the minimum of all drivers that are not Z
+  *
+  *******************************************************************/
+  function automatic real wreal_rf_min(input real driver[]);
+    bit first_driver=1'b1;
+
+    `DIAG_RES_FUNC_NAME(wreal_rf_min, driver.size);
+
+    // most common case first: only one driver
+    if (driver.size == 1) begin
+      `DIAG_DRIVER_1 (0, driver[0]);
+      `DIAG_RESOLVED_1 (driver[0]);
+      return driver[0]; 
+    end
+
+    // Used to determine the default nettype value when there's no driver
+    if (driver.size == 0) begin
+      `DIAG_DEFAULT_VALUE_1 (0.0);
+      return 0.0;  
+    end
+
+    // General case: scan each driver in the loop
+    wreal_rf_min = `wrealZState;
+    foreach (driver[i])  begin
+      `DIAG_DRIVER_1 (i, driver[i]);
+
+      if (`SNPS_MSV_NETTYPE_IS_REAL_X(driver[i])) begin
+        wreal_rf_min=`wrealXState;
+        break;
+      end
+      if (!`SNPS_MSV_NETTYPE_IS_REAL_Z(driver[i])) begin
+        if (first_driver) begin
+          wreal_rf_min=driver[i];
+          first_driver=1'b0;
+        end else if (wreal_rf_min>driver[i]) begin
+          wreal_rf_min=driver[i];
+        end
+      end
+    end
+
+    `DIAG_RESOLVED_1 (wreal_rf_min);
+  endfunction
+
+  /********************************************************************
+  *
+  * Resolution function wreal_rf_max
+  * Input: Drivers of type real
+  * Resolution:
+  *
+  * If there is one driver driving X the overall result will be X
+  * Otherwise, the result is the maximum of all drivers that are not Z
+  *
+  *******************************************************************/
+  function automatic real wreal_rf_max(input real driver[]);
+    bit first_driver=1'b1;
+
+    `DIAG_RES_FUNC_NAME(wreal_rf_max, driver.size);
+
+    // most common case first: only one driver
+    if (driver.size == 1) begin
+      `DIAG_DRIVER_1 (0, driver[0]);
+      `DIAG_RESOLVED_1 (driver[0]);
+      return driver[0]; 
+    end
+
+    // Used to determine the default nettype value when there's no driver
+    if (driver.size == 0) begin
+      `DIAG_DEFAULT_VALUE_1 (0.0);
+      return 0.0;  
+    end
+
+    // General case: scan each driver in the loop
+    wreal_rf_max = `wrealZState; 
+    foreach (driver[i])  begin
+      `DIAG_DRIVER_1 (i, driver[i]);
+
+      if (`SNPS_MSV_NETTYPE_IS_REAL_X(driver[i])) begin
+        wreal_rf_max=`wrealXState;
+        break;
+      end
+      if (!`SNPS_MSV_NETTYPE_IS_REAL_Z(driver[i])) begin
+        if (first_driver) begin
+          wreal_rf_max=driver[i];
+          first_driver=1'b0;
+        end else if (wreal_rf_max<driver[i]) begin
+          wreal_rf_max=driver[i];
+        end
+      end
+    end
+
+    `DIAG_RESOLVED_1 (wreal_rf_max);
+  endfunction
+
+`protected
+97X,^<g5[=3P;XSZ#GZ#T.bBS_L4-SbD>Y2-#PJVCX9B5U8&XgR60)_Y)1>JQgDE
+-a[18:-56_<;-MZe,D1L)&0&/e&aMbe&cXEb:W+&Y3^<B8]XAS67>Y.1PgF2&C[b
+g?bOQYf:Y(T[,SJe8@WTcR62MA^O;GNRHO2cg;OM;Y^=/]E\)dXJ66.U?9TYD]bZ
+O2)LCa:QTT15UH.SSI:)O+_Ve7D\d\N7:)cC3TGIfFT6PU0W0#__QWDN>/C-<P^d
+-e7]Pb1XDQf>?M:HcGZ,JN>&.;)+#Vd9&Z<CU<e.-V=^RQ&SC6aY#OS(G/Gf6TNF
+V\QO\7QI]GD>YH(0;Tb[]GQ55SH9#1DJ3T[+^3,BGB2(G#,Wga9,1IKE-REM(OO+
+WKEL^Mg-;#F;BU,FLb<UfFK3=[6gY_K;6,?WAH5a6@aPG6XO]/#/Yd=&]55I9]Z@
+E/RI90UH8Z-0<U411eAO7E.fT0Q8.WK2AbBf>cdgU#D6)dWB4W&H405<145)POM:
+YTRLN1-Q.[P\Cg<E\,gK2IG:3[3U9+e&cW&(A#I@,=T,#(,23/E4G6b_g1JbfV2(
+Fc45I;Ed3P?T9IN7S&@8YIM((UKSM=2fbbLI-eU-TC1F(&KTCR;46Q?^eC#@gTN&
+0Q6HUE4B/.+3^123=+Y9N#bV\dZ7;cGX?$
+`endprotected
+
+
+  const real realX = `wrealXState;
+  const real realZ = `wrealZState;
+
+  nettype real wreal1driver with wreal_rf_def;
+  nettype real wreal4state  with wreal_rf_4state;
+  nettype real wrealsum     with wreal_rf_sum;
+
+  // The following nettypes are for RNM only and have no dedicated interface element.
+  // Connecting these to a Spice port will result in an error.
+  nettype real wrealavg     with wreal_rf_avg;
+  nettype real wrealmin     with wreal_rf_min;
+  nettype real wrealmax     with wreal_rf_max;
+
+  
+ /*###################################################################*/
+ /*###################################################################*/
+
+ /********************************************************************
+  *
+  * This section contains declarations and resolution functions for 
+  * basic voltage and current resoloved nettypes. 
+  *
+  *    nettype real voltage_r with rf_1_driver;
+  *    nettype real current_r with rf_sum_of_drivers;
+  *
+  * We will use predefined constants realX and realZ to represent
+  * undefined and not driving state.
+  *
+  ********************************************************************/
+
+
+  /********************************************************************
+  *
+  * Resolution function rf_1_driver
+  * Input: Drivers of type real
+  * Resolution:
+  *
+  * If there is more than one driver that is not realZ, 
+  * the result is realX.
+  * Otherwise, the result is the value that is not realZ
+  *
+  *******************************************************************/
+  function automatic real rf_1_driver(input real driver[]);
+    bit  has_drv=1'b0;
+
+    `DIAG_RES_FUNC_NAME(rf_1_driver, driver.size);
+
+    // most common case first: only one driver
+    if (driver.size == 1) begin
+      `DIAG_DRIVER_1 (0, driver[0]);
+      `DIAG_RESOLVED_1 (driver[0]);
+      return driver[0]; 
+    end
+
+    // Used to determine the default nettype value when there's no driver
+    if (driver.size == 0) begin
+      `DIAG_DEFAULT_VALUE_1(0.0);
+      return 0.0;  
+    end
+
+    // General case: scan each driver in the loop
+    rf_1_driver = realZ;
+    foreach (driver[i])  begin
+      `DIAG_DRIVER_1(i, driver[i]);
+
+      if (`SNPS_MSV_NETTYPE_IS_REAL_X(driver[i])) begin
+        rf_1_driver=realX;
+        break;
+      end
+
+      if (!`SNPS_MSV_NETTYPE_IS_REAL_Z(driver[i])) begin
+        if (has_drv==1'b0) begin
+          rf_1_driver=driver[i];
+          has_drv=1'b1;
+        end else begin
+          rf_1_driver=realX;
+          break;
+        end
+      end
+    end
+
+    `DIAG_RESOLVED_1(rf_1_driver);
+  endfunction
+
+  /********************************************************************
+  *
+  * Resolution function rf_sum_of_drivers
+  * Input: Drivers of type real
+  * Resolution:
+  *
+  * If there is one driver driving realX the overall result will be realX
+  * Otherwise, the result is the sum of all drivers that are not realZ
+  *
+  *******************************************************************/
+  function automatic real rf_sum_of_drivers(input real driver[]);
+    bit  has_drv=1'b0;
+
+    `DIAG_RES_FUNC_NAME(rf_sum_of_drivers, driver.size);
+
+    // most common case first: only one driver
+    if (driver.size == 1) begin
+      `DIAG_DRIVER_1(0, driver[0]);
+      `DIAG_RESOLVED_1(driver[0]);
+      return driver[0]; 
+    end
+
+    // Used to determine the default nettype value when there's no driver
+    if (driver.size == 0) begin
+      `DIAG_DEFAULT_VALUE_1 (0.0);
+      return 0.0;  
+    end
+
+    // General case: scan each driver in the loop
+    rf_sum_of_drivers = realZ;
+    foreach (driver[i])  begin
+      `DIAG_DRIVER_1(i, driver[i]);
+
+      if (`SNPS_MSV_NETTYPE_IS_REAL_X(driver[i])) begin
+        rf_sum_of_drivers=realX;
+        break;
+      end
+      if (!`SNPS_MSV_NETTYPE_IS_REAL_Z(driver[i])) begin
+        if (has_drv == 1'b0) begin
+          has_drv = 1'b1;
+          rf_sum_of_drivers = driver[i];
+        end 
+        else begin
+          rf_sum_of_drivers += driver[i];
+        end
+      end
+    end
+
+    `DIAG_RESOLVED_1(rf_sum_of_drivers);
+  endfunction
+
+  nettype real voltage_r with rf_1_driver;
+  nettype real current_r with rf_sum_of_drivers;
+
+  /*###################################################################*/
+  /*###################################################################*/
+
+  
+  /********************************************************************
+  *
+  * Struct v_wiret
+  * --------------
+  * This struct is the base type for the nettypes declared just below.
+  * The v field contains the value and the active field contains the
+  * state. The resolution functions for the nettypes based on this
+  * struct all follow the same rules for active/inactive:
+  * 
+  *  active=1'b1: Driving
+  *  active=1'bx: Unknown 
+  *  active=1'bz: Inactive/not driving
+  *  active=1'b0: Inactive/not driving
+  *
+  ********************************************************************/
+
+  typedef struct {
+    real v;
+    logic active;
+  } v_wiret;
+
+  /********************************************************************
+  *
+  * Resolution function v_wire_rf_avg
+  * Input: Drivers of nettype v_wiret
+  * Resolution:
+  *
+  *  The resolved value is a function ofthe input states and values. 
+  *  In the table below we give inputs in the form {value, state}. 
+  *  The state can be 1(driving), x(unknown) or z(inactive, active=0|z). 
+  *  We use * to indicate don't care.
+  *
+  *  The resulting value is the average of all active inputs.
+  *  If one of the inputs is unknown, the result is unknown.
+  * 
+  *   In1    |  In2   | Resolved Value
+  *  ------------------------------------ 
+  *   --     |  --    |    {0.0,z}  // no driver
+  *  (*,*)   |  --    |    {*, *}   // 1 driver
+  *  {*,x}   | {*,*}  |    {0.0,x}  // any driver has unknown active field
+  *  {v1,z}  | (v2,1} |    {v2,1}   // active driver overrides inactive ones
+  *  {v1,z}  | (v2,z} |    {0.0,z}  
+  *  {v1,1}  | (v2,1} |    {avg(v1,v2),1}
+  *  ------------------------------------ 
+  *
+  * Note: in the table above, In1 and In2 are interchangeable
+  *
+  *******************************************************************/
+  function automatic v_wiret v_wire_rf_avg(input v_wiret driver[]); 
+    int count = 0;
+
+    `DIAG_RES_FUNC_NAME(v_wire_rf_avg, driver.size);
+
+    // most common case first: only one driver
+    if (driver.size == 1) begin
+      if (driver[0].active===1'b1) begin
+        v_wire_rf_avg = driver[0];
+      end
+      else begin
+        v_wire_rf_avg.v = 0.0;
+        v_wire_rf_avg.active = driver[0].active;
+      end
+
+      `DIAG_DRIVER_2 (0, driver[0].v, driver[0].active);
+      `DIAG_RESOLVED_2 (v_wire_rf_avg.v ,v_wire_rf_avg.active);
+      return v_wire_rf_avg; 
+    end
+
+    v_wire_rf_avg = '{0.0,1'bz}; 
+
+    // Used to determine the default nettype value when there's no driver
+    if (driver.size == 0) begin
+      `DIAG_DEFAULT_VALUE_2(v_wire_rf_avg.v ,v_wire_rf_avg.active);
+      return v_wire_rf_avg;  
+    end
+
+    // General case: scan each driver in the loop
+    foreach (driver[i]) begin
+     `DIAG_DRIVER_2 (i, driver[i].v, driver[i].active);
+
+     if (driver[i].active===1'bx) begin
+        v_wire_rf_avg.v=0.0;
+        v_wire_rf_avg.active=1'bx;
+        count=0;
+        break;
+      end
+      if (driver[i].active==1'b1) begin //drives when active=1
+        v_wire_rf_avg.v += driver[i].v;
+        count++; 
+      end
+    end
+
+    if (count > 0) begin
+      v_wire_rf_avg = '{(v_wire_rf_avg.v / count), 1'b1}; 
+    end
+      
+    `DIAG_RESOLVED_2 (v_wire_rf_avg.v, v_wire_rf_avg.active);
+
+    return v_wire_rf_avg;
+  endfunction   
+
+  /********************************************************************
+  *
+  * Resolution function v_wire_rf_sum
+  * Input: Drivers of nettype v_wiret
+  * Resolution:
+  *
+  *  The resolved value is a function of the input states and values. 
+  *  In the table below we give inputs in the form {value, state}. 
+  *  The state can be 1(driving), x(unknown) or z(inactive, active=0|z). 
+  *  We use * to indicate don't care.
+  *
+  *  The resulting value is the sum of all active inputs.
+  *  If one of the inputs is unknown, the result is unknown.
+  * 
+  *   In1    |  In2   | Resolved Value
+  *  ------------------------------------ 
+  *   --     |  --    |    {0.0,z}  // no driver
+  *  (*,*)   |  --    |    {*, *}   // 1 driver
+  *  {*,x}   | {*,*}  |    {0.0,x}  // any driver has unknown active field
+  *  {v1,z}  | (v2,1} |    {v2,1}   // active driver overrides inactive ones
+  *  {v1,z}  | (v2,z} |    {0.0,z}  
+  *  {v1,1}  | (v2,1} |    {sum(v1,v2),1}
+  *  ------------------------------------ 
+  *
+  * Note: in the table above, In1 and In2 are interchangeable
+  *
+  *******************************************************************/
+  function automatic v_wiret v_wire_rf_sum(input v_wiret driver[]); 
+    `DIAG_RES_FUNC_NAME(v_wire_rf_sum, driver.size);
+
+    // most common case first: only one driver
+    if (driver.size == 1) begin
+      if (driver[0].active===1'b1) begin
+        v_wire_rf_sum = driver[0];
+      end
+      else begin
+        v_wire_rf_sum.v = 0.0;
+        v_wire_rf_sum.active = driver[0].active;
+      end
+
+      `DIAG_DRIVER_2 (0, driver[0].v, driver[0].active);
+      `DIAG_RESOLVED_2 (v_wire_rf_sum.v ,v_wire_rf_sum.active);
+
+      return v_wire_rf_sum;
+    end
+
+    v_wire_rf_sum = '{0.0,1'bz};
+
+    // Used to determine the default nettype value when there's no driver
+    if (driver.size == 0) begin
+      `DIAG_DEFAULT_VALUE_2(v_wire_rf_sum.v, v_wire_rf_sum.active);
+      return v_wire_rf_sum;  
+    end
+
+    // General case: scan each driver in the loop
+    foreach (driver[i]) begin
+     `DIAG_DRIVER_2 (i, driver[i].v, driver[i].active);
+
+     if (driver[i].active===1'bx) begin
+        v_wire_rf_sum.v=0.0;
+        v_wire_rf_sum.active=1'bx;
+        break;
+      end
+      if (driver[i].active==1'b1) begin //drives when active=1
+        v_wire_rf_sum.active = 1'b1;
+        v_wire_rf_sum.v += driver[i].v;
+      end
+    end
+
+    `DIAG_RESOLVED_2 (v_wire_rf_sum.v ,v_wire_rf_sum.active);
+  endfunction   
+ 
+  /********************************************************************
+  *
+  * Resolution function v_wire_rf_one
+  * Input: Drivers of nettype v_wiret
+  * Resolution:
+  *
+  *  The resolved value is a function ofthe input states and values. 
+  *  In the table below we give inputs in the form {value, state}. 
+  *  The state can be 1(driving), x(unknown) or z(inactive, active=0|z). 
+  *  We use * to indicate don't care.
+  *
+  *  If there is more than one active driver, the result is unknown.
+  * 
+  *   In1    |  In2   | Resolved Value
+  *  ------------------------------------ 
+  *   --     |  --    |    {0.0,z}  // no driver
+  *  (*,*)   |  --    |    {*, *}   // 1 driver
+  *  {*,x}   | {*,*}  |    {0.0,x}  // any driver has unknown active field
+  *  {v1,z}  | (v2,1} |    {v2,1}   // active driver overrides inactive ones
+  *  {v1,z}  | (v2,z} |    {0.0,z}  
+  *  {v1,1}  | (v2,1} |    {0.0,x}
+  *  ------------------------------------ 
+  *
+  * Note: in the table above, In1 and In2 are interchangeable
+  *
+  *******************************************************************/
+  function automatic v_wiret v_wire_rf_one(input v_wiret driver[]); 
+    int count = 0;
+
+    `DIAG_RES_FUNC_NAME(v_wire_rf_one, driver.size);
+
+    // most common case first: only one driver
+    if (driver.size == 1) begin
+      if (driver[0].active === 1'b1) begin
+        v_wire_rf_one = driver[0];
+      end
+      else begin
+        v_wire_rf_one.v = 0.0;
+        v_wire_rf_one.active  = driver[0].active;
+      end
+
+      `DIAG_DRIVER_2 (0, driver[0].v, driver[0].active);
+      `DIAG_RESOLVED_2 (v_wire_rf_one.v ,v_wire_rf_one.active);
+
+      return v_wire_rf_one;
+    end
+
+    v_wire_rf_one = '{0.0,1'bz};
+
+    // Used to determine the default nettype value when there's no driver
+    if (driver.size == 0) begin
+      `DIAG_DEFAULT_VALUE_2(v_wire_rf_one.v ,v_wire_rf_one.active);
+      return v_wire_rf_one;  
+    end
+
+    // General case: scan each driver in the loop
+    foreach (driver[i]) begin
+      `DIAG_DRIVER_2 (i, driver[i].v, driver[i].active);
+
+      if (driver[i].active===1'bx) begin
+        v_wire_rf_one.v=0.0;
+        v_wire_rf_one.active=1'bx;
+        break;
+      end
+
+      if (driver[i].active===1'b1) begin //drives when active=1
+        count++;
+        if (count > 1)  begin // too many drivers, set v=0.0
+          v_wire_rf_one.active = 1'bx;
+          v_wire_rf_one.v = 0.0;
+          break;
+        end 
+
+        v_wire_rf_one.active = 1'b1;
+        v_wire_rf_one.v = driver[i].v;
+      end
+    end
+    
+    `DIAG_RESOLVED_2 (v_wire_rf_one.v ,v_wire_rf_one.active);
+  endfunction
+
+ /********************************************************************
+  *
+  * Resolution function v_wire_rf_4state
+  * Input: Drivers of nettype v_wiret
+  * Resolution:
+  *
+  *  The resolved value is a function ofthe input states and values. 
+  *  In the table below we give inputs in the form {value, state}. 
+  *  The state can be 1(driving), x(unknown) or z(inactive, active=0|z). 
+  *  We use * to indicate don't care.
+  *
+  *  If there is more than one active driver, the result is unknown, unless
+  *  the all the values of the active drivers are identical.
+  * 
+  *   In1    |  In2   | Resolved Value
+  *  ------------------------------------ 
+  *   --     |  --    |    {0.0,z}  // no driver
+  *  (*,*)   |  --    |    {*, *}   // 1 driver
+  *  {*,x}   | {*,*}  |    {0.0,x}  // any driver has unknown active field
+  *  {v1,z}  | (v2,1} |    {v2,1}   // active driver overrides inactive ones
+  *  {v1,z}  | (v2,z} |    {0.0,z}  
+  *  {v1,1}  | (v2,1} |    {v1,1} if v1=v2, else {0.0,x}
+  *  ------------------------------------ 
+  *
+  * Note: in the table above, In1 and In2 are interchangeable
+  *
+  *******************************************************************/
+  function automatic v_wiret v_wire_rf_4state(input v_wiret driver[]); 
+    int count = 0;
+
+    `DIAG_RES_FUNC_NAME(v_wire_rf_4state, driver.size);
+
+    // most common case first: only one driver
+    if (driver.size == 1) begin
+      if (driver[0].active===1'b1) begin
+        v_wire_rf_4state = driver[0];
+      end
+      else begin
+        v_wire_rf_4state.v = 0.0;
+        v_wire_rf_4state.active = driver[0].active;
+      end
+
+      `DIAG_DRIVER_2 (0, driver[0].v, driver[0].active);
+      `DIAG_RESOLVED_2 (v_wire_rf_4state.v, v_wire_rf_4state.active);
+
+      return v_wire_rf_4state;
+    end
+
+    v_wire_rf_4state = '{0.0,1'bz};
+
+    // Used to determine the default nettype value when there's no driver
+    if (driver.size == 0) begin
+      `DIAG_DEFAULT_VALUE_2 (v_wire_rf_4state.v ,v_wire_rf_4state.active);
+      return v_wire_rf_4state;  
+    end
+
+    // General case: scan each driver in the loop
+    foreach (driver[i]) begin
+     `DIAG_DRIVER_2 (i, driver[i].v, driver[i].active);
+
+     if (driver[i].active===1'bx) begin
+        v_wire_rf_4state.v=0.0;
+        v_wire_rf_4state.active=1'bx;
+        break;
+      end
+      if (driver[i].active==1'b1) begin //drives when active=1
+        count++;
+        if (count > 1)  begin // too many drivers, set v=0.0
+          if (driver[i].v != v_wire_rf_4state.v ) begin
+            v_wire_rf_4state.active = 1'bx;
+            v_wire_rf_4state.v = 0.0;
+            break;
+          end 
+        end
+        else begin
+          v_wire_rf_4state.active = 1'b1;
+          v_wire_rf_4state.v = driver[i].v;
+        end
+      end
+    end
+
+    `DIAG_RESOLVED_2 (v_wire_rf_4state.v ,v_wire_rf_4state.active);
+  endfunction
+
+ /********************************************************************
+  *
+  * Resolution function v_wire_rf_min
+  * Input: Drivers of nettype v_wiret
+  * Resolution:
+  *
+  *  The resolved value is a function ofthe input states and values. 
+  *  In the table below we give inputs in the form {value, state}. 
+  *  The state can be 1(driving), x(unknown) or z(inactive, active=0|z). 
+  *  We use * to indicate don't care.
+  *
+  *  If there is more than one active driver, the result is unknown, unless
+  *  the all the values of the active drivers are identical.
+  * 
+  *   In1    |  In2   | Resolved Value
+  *  ------------------------------------ 
+  *   --     |  --    |    {0.0,z}  // no driver
+  *  (*,*)   |  --    |    {*, *}   // 1 driver
+  *  {*,x}   | {*,*}  |    {0.0,x}  // any driver has unknown active field
+  *  {v1,z}  | (v2,1} |    {v2,1}   // active driver overrides inactive ones
+  *  {v1,z}  | (v2,z} |    {0.0,z}  
+  *  {v1,1}  | (v2,1} |    {min(v1,v2),1} 
+  *  ------------------------------------ 
+  *
+  * Note: in the table above, In1 and In2 are interchangeable
+  *
+  *******************************************************************/
+  function automatic v_wiret v_wire_rf_min(input v_wiret driver[]); 
+    int count = 0;
+
+    `DIAG_RES_FUNC_NAME(v_wire_rf_min, driver.size);
+
+    // most common case first: only one driver
+    if (driver.size == 1) begin
+      if (driver[0].active === 1'b1) begin
+        v_wire_rf_min = driver[0];
+      end
+      else begin
+        v_wire_rf_min.v = 0.0;
+        v_wire_rf_min.active = driver[0].active;
+      end
+
+      `DIAG_DRIVER_2 (0, driver[0].v, driver[0].active);
+      `DIAG_RESOLVED_2 (v_wire_rf_min.v ,v_wire_rf_min.active);
+
+      return v_wire_rf_min;
+    end
+
+    v_wire_rf_min = '{0.0,1'bz};
+
+    // Used to determine the default nettype value when there's no driver
+    if (driver.size == 0) begin
+      `DIAG_DEFAULT_VALUE_2 ( v_wire_rf_min.v ,v_wire_rf_min.active);
+      return v_wire_rf_min;  
+    end
+
+    // General case: scan each driver in the loop
+    foreach (driver[i]) begin
+      `DIAG_DRIVER_2 (i, driver[i].v, driver[i].active);
+
+      if (driver[i].active===1'bx) begin
+        v_wire_rf_min.v=0.0;
+        v_wire_rf_min.active=1'bx;
+        break;
+      end
+
+      if (driver[i].active===1'b1) begin //drives when active=1
+        count++;
+        if (count > 1)  begin //result already initialized
+          if (driver[i].v < v_wire_rf_min.v ) begin
+            v_wire_rf_min.v = driver[i].v;
+          end
+        end else begin //first driver
+          v_wire_rf_min.v = driver[i].v;
+          v_wire_rf_min.active = 1'b1;
+        end
+      end
+    end
+
+    `DIAG_RESOLVED_2 (v_wire_rf_min.v ,v_wire_rf_min.active);
+  endfunction
+
+ /********************************************************************
+  *
+  * Resolution function v_wire_rf_max
+  * Input: Drivers of nettype v_wiret
+  * Resolution:
+  *
+  *  The resolved value is a function ofthe input states and values. 
+  *  In the table below we give inputs in the form {value, state}. 
+  *  The state can be 1(driving), x(unknown) or z(inactive, active=0|z). 
+  *  We use * to indicate don't care.
+  *
+  *  If there is more than one active driver, the result is unknown, unless
+  *  the all the values of the active drivers are identical.
+  * 
+  *   In1    |  In2   | Resolved Value
+  *  ------------------------------------ 
+  *   --     |  --    |    {0.0,z}  // no driver
+  *  (*,*)   |  --    |    {*, *}   // 1 driver
+  *  {*,x}   | {*,*}  |    {0.0,x}  // any driver has unknown active field
+  *  {v1,z}  | (v2,1} |    {v2,1}   // active driver overrides inactive ones
+  *  {v1,z}  | (v2,z} |    {0.0,z}  
+  *  {v1,1}  | (v2,1} |    {max(v1,v2),1} 
+  *  ------------------------------------ 
+  *
+  * Note: in the table above, In1 and In2 are interchangeable
+  *
+  *******************************************************************/
+  function automatic v_wiret v_wire_rf_max(input v_wiret driver[]); 
+    int count = 0;
+
+    `DIAG_RES_FUNC_NAME(v_wire_rf_max, driver.size);
+
+    // most common case first: only one driver
+    if (driver.size == 1) begin
+      if (driver[0].active===1'b1) begin
+        v_wire_rf_max = driver[0];
+      end
+      else begin
+        v_wire_rf_max.v = 0.0;
+        v_wire_rf_max.active = driver[0].active;
+      end
+
+      `DIAG_DRIVER_2 (0, driver[0].v, driver[0].active);
+      `DIAG_RESOLVED_2 (v_wire_rf_max.v ,v_wire_rf_max.active);
+
+      return v_wire_rf_max;
+    end
+
+    v_wire_rf_max = '{0.0,1'bz};
+
+    // Used to determine the default nettype value when there's no driver
+    if (driver.size == 0) begin
+      `DIAG_DEFAULT_VALUE_2 (v_wire_rf_max.v ,v_wire_rf_max.active);
+      return v_wire_rf_max;  
+    end
+
+    // General case: scan each driver in the loop
+    foreach (driver[i]) begin
+     `DIAG_DRIVER_2 (i, driver[i].v, driver[i].active);
+
+     if (driver[i].active===1'bx) begin
+        v_wire_rf_max.v=0.0;
+        v_wire_rf_max.active=1'bx;
+        break;
+      end
+      if (driver[i].active===1'b1) begin //drives when active=1
+        count++;
+        if (count > 1)  begin //result already initialized
+          if (driver[i].v > v_wire_rf_max.v ) begin
+            v_wire_rf_max.v = driver[i].v;
+          end
+        end else begin //first driver
+          v_wire_rf_max.v = driver[i].v;
+          v_wire_rf_max.active = 1'b1;
+        end
+      end
+    end
+
+    `DIAG_RESOLVED_2 (v_wire_rf_max.v ,v_wire_rf_max.active);
+  endfunction
+
+  nettype v_wiret  v_wire_one  with v_wire_rf_one;
+  nettype v_wiret  v_wire_4state  with v_wire_rf_4state;
+  nettype v_wiret  v_wire_sum  with v_wire_rf_sum;
+
+  // The following nettypes are for RNM only and have no dedicated interface element.
+  // Connecting these to a Spice port will result in an error.
+  nettype v_wiret  v_wire_avg  with v_wire_rf_avg;
+  nettype v_wiret  v_wire_min  with v_wire_rf_min;
+  nettype v_wiret  v_wire_max  with v_wire_rf_max;
+
+  /********************************************************************
+  *
+  * Struct i_wiret :  Nettype for current
+  * -------------------------------------
+  * This struct is the base type for the nettypes declared just below.
+  * The i field contains the value and the active field contains the
+  * state. The resolution functions for the nettypes based on this
+  * struct all follow the same rules for active/inactive:
+  * 
+  *  active=1'b1: Driving
+  *  active=1'bx: Unknown 
+  *  active=1'bz: Inactive/not driving
+  *  active=1'b0: Inactive/not driving
+  *
+  ********************************************************************/
+  typedef struct {
+    real i;
+    logic active;
+  } i_wiret;
+
+  /********************************************************************
+  *
+  * Resolution function i_wire_rf
+  * Input: Drivers of nettype i_wiret
+  * Resolution:
+  *
+  *  The resolved value is a function ofthe input states and values. 
+  *  In the table below we give inputs in the form {value, state}. 
+  *  The state can be 1(driving), x(unknown) or z(inactive, active=0|z). 
+  *  We use * to indicate don't care.
+  *
+  *  The resulting value is the sum of all active inputs.
+  *  If one of the inputs is unknown, the result is unknown.
+  *
+  *   In1    |  In2   | Resolved Value
+  *  ------------------------------------ 
+  *   --     |  --    |    {0.0,z}  // no driver
+  *  (*,*)   |  --    |    {*, *}   // 1 driver
+  *  {*,x}   | {*,*}  |    {0.0,x}  // any driver has unknown active field
+  *  {v1,z}  | (v2,1} |    {v2,1}   // active driver overrides inactive ones
+  *  {v1,z}  | (v2,z} |    {0.0,z}  
+  *  {v1,1}  | (v2,1} |    {sum(v1,v2),1}
+  *  ------------------------------------ 
+  *
+  * Note: in the table above, In1 and In2 are interchangeable
+  *
+  *******************************************************************/
+  function automatic i_wiret i_wire_rf(input i_wiret driver[]); 
+
+    `DIAG_RES_FUNC_NAME(i_wire_rf, driver.size);
+
+    // most common case first: only one driver
+    if (driver.size == 1) begin
+      if (driver[0].active === 1'b1) begin
+          i_wire_rf = driver[0];
+      end
+      else begin
+          i_wire_rf.i = 0.0;
+          i_wire_rf.active = driver[0].active;
+      end
+
+      `DIAG_DRIVER_2 (0, driver[0].i, driver[0].active);
+      `DIAG_RESOLVED_2 (i_wire_rf.i ,i_wire_rf.active);
+
+      return i_wire_rf; 
+    end
+
+    i_wire_rf = '{0.0,1'bz}; // resolved value when there's no active driver
+
+    // Used to determine the default nettype value when there's no driver
+    if (driver.size == 0) begin
+      `DIAG_DEFAULT_VALUE_2 (i_wire_rf.i ,i_wire_rf.active);
+      return i_wire_rf;  
+    end
+
+    // General case: scan each driver in the loop
+    foreach (driver[i]) begin
+      `DIAG_DRIVER_2 (i, driver[i].i, driver[i].active);
+
+      if (driver[i].active===1'bx) begin
+        i_wire_rf.i=0.0;
+        i_wire_rf.active=1'bx;
+        break;
+      end
+      if (driver[i].active===1'b1) begin
+        i_wire_rf.active = 1'b1;
+        i_wire_rf.i += driver[i].i; 
+      end
+    end
+
+    `DIAG_RESOLVED_2 (i_wire_rf.i ,i_wire_rf.active);
+  endfunction
+
+  nettype i_wiret  i_wire      with i_wire_rf;
+
+  /********************************************************************
+  *
+  *  Nettype for Thevenin resistance and voltage
+  *  This nettype has three members, 
+  *      vth   : real type that holds the voltage value 
+  *      rth   : real type that holds the resistance value  
+  *      active: logic type to turn on/off the driver
+  *
+  ********************************************************************/
+  typedef struct {
+    real vth;
+    real rth;
+    logic active;
+  } th_wiret;
+
+  /********************************************************************
+  *
+  * Resolution function th_wire_rf
+  * Input: Drivers of nettype th_wiret
+  * Resolution:
+  *
+  *  In this nettype the active field contains the state and the v & r 
+  *  fields contain the voltage and resistance values respectively. 
+  *  The resolved value is a function ofthe input states and values. 
+  *  In the table below we give inputs in the form {v, r, state}. 
+  *  The state can be 1(active), x(unknown) or z(inactive, 1'b0 or 1'bz). 
+  *   We use * to indicate don't care.
+  * 
+  *    In1     |   In2     | Resolved Value
+  *  ------------------------------------ 
+  *  {*,*,x}   | {*,*,*}   | {0.0,-1.0,x}
+  *  {v1,0,1}  | (v2,r2,1} | {v1,0,1}        Note: r2!=0
+  *  {v1,r1,z} | (v2,r2,1} | {v2,r2,1}
+  *  {v1,r1,1} | (v2,r2,1} | th(In1,In2)     Note: r1,r2!=0
+  *  ------------------------------------ 
+  *
+  * Note: in the table above, In1 and In2 are interchangeable
+  *
+  *******************************************************************/
+function automatic th_wiret th_wire_rf(input th_wiret driver[]);
+    int count = 0;
+    real geq = 0.0;
+    real ieq =0.0;
+    int count_zero_rth = 0; // number of drivers with rth=0
+
+    `DIAG_RES_FUNC_NAME(th_wire_rf, driver.size);
+
+    // most common case first: only one driver
+    if (driver.size == 1) begin
+      if (driver[0].active === 1'b1) begin
+        th_wire_rf = driver[0];
+      end
+      else begin
+        th_wire_rf.vth = 0.0;
+        th_wire_rf.rth = 0.0;
+        th_wire_rf.active = driver[0].active;
+      end
+
+      `DIAG_DRIVER_3 (0, driver[0].vth,  driver[0].rth, driver[0].active);
+      `DIAG_RESOLVED_3 (driver[0].vth,  driver[0].rth, driver[0].active);
+      return th_wire_rf; 
+    end
+
+    th_wire_rf = '{0.0, 0.0, 1'bz}; 
+
+    // Used to determine the default nettype value when there's no driver
+    if (driver.size == 0) begin
+      `DIAG_DEFAULT_VALUE_3(th_wire_rf.vth, th_wire_rf.rth, th_wire_rf.active);
+      return th_wire_rf;  
+    end
+
+    // General case: scan each driver in the loop
+    foreach (driver[i]) begin
+      `DIAG_DRIVER_3 (i, driver[i].vth,  driver[i].rth, driver[i].active);
+
+      if (driver[i].active === 1'bx) begin
+        th_wire_rf = '{0.0, 0.0, 1'bx}; 
+        `DIAG_RESOLVED_3 (th_wire_rf.vth, th_wire_rf.rth, th_wire_rf.active);
+        return th_wire_rf;
+      end
+
+      if (driver[i].active === 1'b1) begin
+        if (driver[i].rth == 0.0) begin
+          count_zero_rth++;
+          if (count_zero_rth > 1) begin
+            // if there is more than one active driver whose resistance
+            // is zero, then the final resolved value is undefined
+            th_wire_rf.vth=0.0;  
+            th_wire_rf.rth=-1.0;     // set a marker for undefined value
+            th_wire_rf.active = 1'bx;
+
+            `DIAG_RESOLVED_3(th_wire_rf.vth,th_wire_rf.rth,th_wire_rf.active);
+            return th_wire_rf;
+          end
+
+          // If there is only one active driver whose resistance
+          // is zero, then the final resolved value is this driver itself.
+          // So copy the driver value to the return value
+          th_wire_rf.vth = driver[i].vth;
+          th_wire_rf.rth = 0.0;
+          th_wire_rf.active = 1'b1;
+        end
+        else if (count_zero_rth == 0)
+        begin
+          geq += 1/driver[i].rth;
+          ieq += driver[i].vth/driver[i].rth;
+        end
+        count++;
+      end
+    end
+    if (count == 0) begin //no active drivers
+      th_wire_rf.vth = 0.0;
+      th_wire_rf.rth = 0.0;
+      th_wire_rf.active = 1'bz;
+    end
+    else if (count_zero_rth == 0) begin
+      th_wire_rf.rth=1.0/geq;
+      th_wire_rf.vth=ieq/geq;
+      th_wire_rf.active = 1'b1;
+    end
+
+    `DIAG_RESOLVED_3 (th_wire_rf.vth, th_wire_rf.rth, th_wire_rf.active);
+  endfunction
+
+  nettype th_wiret th_wire     with th_wire_rf;
+
+  /********************************************************************
+  *
+  * Unresolved struct nettype
+  *
+  ********************************************************************/
+  typedef struct {
+    real r;
+  } r_wiret;
+
+  nettype r_wiret  r_wire;
+
+  /*###################################################################*/
+  /*###################################################################*/
+
+
+`protected
+,FV\X1#:3O],U,>N/Z.e-aaFbbOMK(eC/X.YP:,58W(4I-B5Z00C()/J3=_OU9XH
+GbIBd)b9+9LX4CD_F;Y>e>CP7.)@P,F?Y67RPD^(g=J#]:=RfYE.>X=CWRKHF6+[
+NS\.P6U/MF@0=JQ1GW@DY0g=BLQ.DF3=eM#[9#ZA;PS>.^74P6gL,1.f.^4>1LBU
+>);XaN6EEe^1;#9#5I5[G\\WU[b@])V))e?B-M^[A+[69K;I[=EQ,Q#f^[MTg&1>
+CUe>O^Q&dKP1C4\)B6VI0e^R9UA6@a#=U_I0eJ&(_ND4EZ;01H5bPaKUIX=2&)fU
+KLCUcb.4bSUV8U=WG[C,CNaAHdI/1CMSZ[;e3X#1;<G44;WTF><#P,3KfXB\(L9c
+L+2g0a&(FFKccFYVQQYf\ZbS+#S(PW>1PBDEc];]K7bA[\@M[4b5BWUR<R)?3GB/
+4;^a(H@J)L]f9:)V12M9efd=[941/LcJ7Z6P.??PN#JLMcQ;a_E_.@N;D(^:QZ4Q
+0^(.9.T5VIBH/LH:\UAg[457TFg5d6Z>JF\a&b&22NagZ6g<AD<)N0<FY/F?)+Xa
+b+D:geRbQ>13TEFRXP-a9P<QKWT<8.?2a>:K&b\gZ#/5X_8(/7&TZ=3BN?[>]S7^
+R<.<=44NPL/#;SB\fUT@LOXL6=@HW63+9a42V@CW>JR7b+DbY7>AEO\IG<eMQKP;
+/;Ub>T?SX<-:&EO_G=Qc#+_BR4^_<H/GE3HTN[gZ\_07P]9\ZVUM06>7>AJ\\OT-
+Nd)g500/N907gLK8eBPSH/FP=)D:FdGf+\VDaOAW4Nb;7@1HBT5DM1R1DV59T6?R
+6PXOJJ:6eB,2Ib@H/\/:B_^_^H=/9S)>\fAJ^Ac<OE.SV3+\+W<S4I3eQ:7EFBV8
+1YGUgabff)U,HV3U8VTK)+J:dZ[.1(+A/>QL,9NXA/3+9==/7>0Z[PP<Z43)><SN
+ER).aD,-&/E1BOO+X@#a4P,F7:N<41[^ZRB]2cO0+OGeEV0:-CUUI?5NaeEf2Lg2
+^Md0,43gW_I[BPF9LO_77CcL_./[QN;,A.@-:M?EKG(HL-?MKb4b4.4^<ReD@ZU+
+B49W0[X9c_J[&/Vgd53-7@/A=W,bgg9T\3K.2.3-0E><:/Xe)ddaVG/@bgO>GT)e
+?9NYf9++/W,1C\OBKe]c5&?5#M4?VR4;c?AA6c:He78<7J81T/dU<9QUW.eFMSQ.
+XcYW@?=X)D0\g].8UJeV@KJL2\5MR)QL,F6TaAH[\K()+@QC(fcIbXX8G7OQF7I[
+3O/ga5HH4+eM<5FR(WQX>@.;N<ZYIaUg3GTQN&gVDRJGO@?[18_#YNTa-\3f^):3
+B]&V243#\ESN/D:NEM_ZECf#9@Q>b98[&PFFL3]E3<>+GgBJ-19#\PZ8H.1>.ZbY
+8^Uf+.2Oe(^S&c2(L?TIIGg,O2M49&\).G+W\7Q(E\O^QQO(aKW,<d&-LH85\LL@
+M<S0)DG-X/3)=fb?D:NCb<PU0F<=V<VQ+AZ,J0&_FI/DaW/Q<KW_N1B?.Q6,7-&d
+CZP^D^E\FWOWQXNZW/V&&QM&ZIL<1RTMF7O_\LJ_8B=/)WW&/(<?E13Oc-,^WA2J
++,KS-HN84MRSKCJ91@@UcU4PGZ[]1GSH=.<)f>WIMbF?d<@K>3+\[JY\@]TX=K5.
+/CL+cd&MG[]ZJCWIT.9<Z4P02-b97D<T2SO3G_,B:M2,XCS&SN/EO27eY5-/f8ec
+.d_;KX)(H\DJD^Mb)1]5\6W:_\CMb7X>CP8Hb8O]B;P;?Z8O5O/B-1R2B:e@#(^M
+.F7M5bDD)0XOUVA]<0A<K).,fSO)#35[6_@b(ReWHU[IM[gX[e1B]:Q<Z5#U])c6
+1LK&4M9(5U7daBD]0B]W.fLHN#dK@WB9/PF;Dd+KZYF01eL//Q@3&U:J&W8bZ>11
+ZG7]Y:_cO7-H_:[)^I.4A>@ONUC4Z=ZKM@:X01:gZe<G#8^#O6.EYHSO.ZJ4.6g&
+=QF[-4FDe]WP;RKT@>]G.)AWLSMR89g,39(B@+<>0E/aFT32C&6=aIEHQ#NCLT[^
+.WaQ]cSIEYIa4R?)NWeK8YPVB5,D=K]VISO>77D4,&UC5eSL/,\-H\RcBA3?E@Db
+<68YBR?b1G;bf=,B4RdW6:gK&dO6M(30U(4IUJ;;X=#KY6;cE&\R0)VAC/aeD7ZX
++77-LNY..T0/C,5:FF+=6>?MLUc-1a@+QY+M-.#QJMcfE=?R@^&0I0)P.IS/F_G7
+4<gfgLf+03[K@Ne8bS<=C:7J<HfKf96=fVcG4XMX1H5bT(V8d?0HO#Pc66^+_UOG
+(-/3EBF)7HJH,5^S\CG>M/#FLRR<b32/-)D]gG;N2?YA7CR9d2&.(\TTC-?L\O1&
+X;CI-6IW6>?D/8BW)g2d(PRK.CHBKN:UY48DcTPaE.Kd;>:c;M\TH>G8N:(X,5@c
+YRKX][I1AOe\>eB.C7&8;#L=]@UY<W@?RD@#1>TL0@R=b<Jf3OK;SU@YO4M^95MB
+\#)aY-IV_;?EY@M&Y9U6RZ7(JU/H:4fY.O@X08RM_>27[FM0ZRKM8B@OAR.57B74
+T0b,WK?1[bO1\N;9IJWfZKE+)e(I)2aNe2O7XMBTUC86DGcRLBE^e2X?(^Y1:SH1
+HXY>e2aH#0)QdG_a1e56HEcB626#D2=bZ;N7^d=Y:K_aX4Ob5EH&#ef/H,GAHVH:
+-geQG>VK8c_?g8\SB5O1XI?3D-6Z=R#+>E3=VR8]A0N?Ec3>eC[>6Ef9&3>7946Z
++fPGJS-)gO9#C.)XJX7LAL00eWcf)S3TbL(I/a&Xa+ZWX+?F2=QWOY_54>12C:ad
+46eGKeXQIW#+-T5;O55TAZG/^ZF/9a#__3C\1P-&2>CF6)gXH/5>88R9JEX_;Y,J
+&LIdD\C1CKG/#W-W@S?FHEA/O(I0_e8_G@(ZcQF=7aS&FF<Ja@L\?b8F+,#fHD<d
+64Y^C7QgL<7<.aC47TF>#6-gZ=WXZ:YB]f_EDR3G3UBL+OfdcA+ZTEYJC]_dDPQC
+>OG]YBMZOY8PVgd-QM(@YW]^D_5&7^LGY89+L)dK,SF@d^aE:9:P3O4]X/@;ICLE
+:0F?cP@U;@N.E-?[W69CY)E[.ZJR1W367[^5@?\:E\]Q+ZDfI_YI0<]_CM^d=N.2
+?A<+\9RCICeDd#6fgfgU:ZO2dY2#3BI-9U;RcM9Qa&(5aAI0?<GOQfA&M579^KF@
+.Y^5P(7D1Nf\UIQNT9c]UJCZNK#EDNc<0_F?cg<]#R/S^2dg(5:A9@6K@39(57X4
+,-_,eC]B@&c3\=C5[&H0f<39eA,d(:#VV\X928FY2JG0efV.EA=ZLNF7XCH1P29(
+]bW.63E:>&JZ(a=W:9_]T<(BP(eEM(U259H[F0aISB?&O8_g36TM[G](/&&-;BX3
+gBaGRG[#NZXVc3V]#=O/bS;bZ14NF&IAR6O\\O-8<?f-aFZ[A#M7@Q[<SJ1:YS#<
+I&V8EUZ4)UJ@XI=4B-F0E;B6SGL25RS;Ebf/G-C0>>Hd9#gH^R\,g?^NcE#4da[,
+P9dT^?6?)D&IWdZa_7cIZU&;@AFHBT]SVZ?MdKfE6,;E+0785ON+fT39<Z-8cXP[
+#bb2b(0Z9V0:_4&Lg?eFe)\ZELMAD&L_L3Y(BB__/6IXYS=@,E2OIZKJ2U\+IK;4
+Q/Bdd/MO8_(0DB9(0960<2U:,3CLa97EJ4&JeV>g2+ZX8G,0/(2FT&VMaM[g4D_[
+U\#MFQd.KY323&;_S81)3(F^R2\dA/\OacgB=5#<RE/aZX[TBTf#R8DGKWZRVK7<
+[BH+fK9TJa:T:QPT?>,RB4(/Z.EI2A_&+f\3/bIbLM+X41AZ&(XFAW8Z>+DR<dBd
+LF5WU?R@5T\S\:;3=cN5KIVA,MSGf946R7MJDEZ?/>>IBDIb114>4f5^4>(O3a9=
+V5fMff/0?aMVS6&NYM@8LDQbE6OY^FP:QOEJfP]gB]EEIYTRO0@_+RaN(]B3._a@
+RD<EF/MT4\W4BR><M#\d>3[Iag(V>WB1TO-8g:RN6bZ;=]CVOU1N;a=ZaB9H^C[6
+b+2Te[[6SC]2[<,bZ_ESB02)G_H4@&3G[G5baB=])1RRABT/>bA]@V.MDKb1E7Q.
+,CWM0Wb4^5WJ0D[M(_JE#G4g532;16J2=Z4^QI,7>GD_OK7\a#DP;IQbAPWTTAOS
+3L[^S]JY5<.#-<&;Y6<,;JAXMaJPCcZ4<(3HO\)YQ9&;3&F1COf)f=GKJbBM0#<c
+ZWIASRfL1(-b3=)F+9Mb4K,e(<,/_^37Vf[Q=QRgY/e3e^fVg\C,QR134D[:E[U9
+e+FCY9d32g,W/EbKXAR6:>9/=gG-92]\&ZN)/PV@K+F3MR2F+[P-OS/@+KW;0SH5
+eLX\fQ0?2XbafD3CJ=B0]#EbEWcEe_\#Sf-1P7M>&L.1@8.a#QI/bb3^7QcZ1&7c
+I+P::La=2E9H;<C=_5c9L0>C9FeM;g/NaBLYN9@&4+^6V&e2D)M7131O10QZ^.@N
+^9P;BOZN_2-@>c=70/Q.\Ae?b7HGAbCS>?4I=T\P:ZTWAe9#73G@55:dg8Se3Z/3
+7BfOLd55bcDIdRVZ>?g_A&29&c#\MW9E?E3UPQ6FF]@63)f&XSSJ3#HJ/#Z.?f&&
+<VHgM?@Ee2R(E]?Q+fG<YI>CFZTYC2EH[XF)@G+TOHPg<]8HgC(REAUOg-.D7RE,
+SbfKB8JRc5E?6@:ZZeX8UGd#L.2/[=Z>HJT^8(KTQDUZ/08GDSWB^)OW]A1f4aIL
+4PH,(>L_BfOR]&Q0?.gVH]BCF_I,5+\+YT&]&]33)24_8B,M>/Z+24a6^M979(Y[
+YWHRYOU\:P2Bd9.Jag=/M[HH9,Vg5JLQH-\Q-DZ+<6gW.FYJI8@7g;gAIc-Ya8JP
+P]3ca.XQVR=JKYX>5gb#4P)M<JJ&UN9:<69)eWF+U<.VCQ\Wa,@HDW]@X.eC,/6?
+&K(-E#\TLa5IR]3>QS,#QG.c,[>;DQ1S6?O..:C[WO]<RD]QVHI6&.a>&CT3C&f@
+b#/MSZF7:3J&Z(dJd1(HIf+^K1bV<bVX5<=87Kae8ae:c]WD<(,7^-=5.UF<9YEc
+Gbc:PgYQR-N-0\]/,5]01+LF8dY2I=1AS#(Z-e4ZH3dUe5-^G7fc7FE;MSILKMB/
++@PO)a<=B&0XSDLbIYgW5?P-6aB]OA1NdW4eIfG8\9DK9VdE[VO.+/0LdKabOfg5
+^TG<0bH)P1a-0AdF0JR,SAdg7;)5bB3P0.HIM@+?)Ed7SVHJ2S@4ES><6SS)?]P1
+#U0L-#)I(E@N1J>=B_NRS[M9+B0d_4&KfJbVcM-]c:,(eD/;2T-eE47d8M3DKbB/
+QZWO1;>RWG[AITPcEI>^Y:(W]8CKN==T8M6^5UHdSKW6QIHe&FQ34YfG/E1F7CKC
+RTTZ?R]U3C(1\.H)<^ZIZ/1@bU/IZ9DWfLOZ7aZ&d:L)Nb)0<12DcG1SHM]]N#[R
+7A8)dB[E1eZ#HL&gY#@8eBNX9DRAe[NVPXPg2Jc9G2f2#I9J:gU]YR.Y85C#3=A>
+LBcT+LY9&3?Na@-AUU:XYgZKCN8I^<?6KIX1UC+AH@NUS#3-/eL_9=8#NP9OO75O
+FK2N^RgTJ3I(M(67e;+)>995I_F6\W6PFR,af14A+S0P0NQ=7&8(Sa^,0FC.X8NX
+b<-e(Y,9Vg5+;XL--d@C9\b8;D67>.?K==Y3/.:-R(W\,,Y+11V6U4JfXGJEW>Ma
+,JbRQb@W7XOBY06,;NMDY3##cQCWWF;2Rd>\O^]AAK7]HdBV+cR3eJOd(4,&b4_1
+Kg)S#.Z6)]Y^P;&L]4.dJf/O#F)D9XP,?_M1b&XF?/T+JRYf55(G(HU8YJd.OX]G
+-0-_a7\/78TW-9aTYf7a\(7\DV0/#aYfZ[)JA=4B4>.gL2dBLA9=@MA?>Y^6D,OR
+/EbggDT0XJD^[dMHa_cU>F/3a;[DU#.XB_8X0,:D6JDeb]0dd#HZ.=D/?V,@9Yc.
+0>aZ&Gbe).OE73J.(g\LRF6DOS:^f\)3-T0RF[DQMKS3e-^:&/:2-676=_ZeD\P^
+7cX3Ae)Zb?(<SX0.QN/_=I_BTF5#>D&];]ACbC;B7O\68bQA2,M9@EYI@/J]-g[C
+L=6HKF@=/c(&d#BKE4a_CW.HUA[>RPTb24/>+)b0AdN>]OaB:J5YC:+1HL3;(cE?
+PGe6W7T)0GeAY@22.&aQD,U),b;2B<g]=L=WSHbLa]DF.I=:e7SD^31L.KW7K<>d
+UXJa0feXM#YNa8>L\bE2dG_d8dfYWc5JZG6)Ld@RRMV?Iac\1V_8&ac:[)ZCL(RP
+.Cga<PQ>d=(BTIF/g5/1)(IT47-?,QLWX<acK9g:H7RXAMJ4;WeF#-dBIYNccQ].
+AC/eICEZF8_,MT)OQf]e/MeNM<<^:Ra./Nbc+4W9&KN8);cKc)eE6W5.0N@O,G/b
+R;T(71CAcD9M6dHWD=>2P3^)5@9LD@)]2ggADNAAaP1P,B]Y>WKTD4+#Hc;PDMdO
+?Z_e3&?<<.;+<D,A)3O8]PcK=acQ?e7#c68<V9UCS_Kb>G(HABf.VR7g-e)N]dO@
+<?RYH2&\Q_PA<Xg(5ZKc_c[&a_#U;821eB)09d=;>#dULZJKOT3U\MA4?L&)8aU7
+abQD-D9\fZ(])^+MOc)QVVQY==]IXGc.J/,T#g.\Sf.)1S1KeYF1TQW:TJJX_,0:
+2X>,8]H&;S/Wd,V)=/L,D:.-Zg,SK;UI+6@I:U)N@JBM=>LWE&TU\8&@Aa/M)[QB
+^gXB0C1DR8\UPd@]SW\MB3d3KP/YER@Q7W,BZJ69f_>XeK>Da8MWDCSb1#E;\(H6
+)^9>I.YPAg<dPd+,((<W[UeI\6T(7-C9b.(6H,cYB\MD2E/<A]-b?-&@3WZN4QM&
+A5a;IW00<W=?]5L6@-ZDF?J<VK?(e8WT:F[,2-U.E4ZA_EEEgWQ?>T[DX2H^_e;.
+9C[eQY&)J\KM_;-d0fWL@TPT?98aBE6Sf.ZSUe^4BeZ1.=):7]9I_b(c8JM,aXF=
+97OP=S0[=N=JSMg;ZDf;&gd,ACgg3CY62a9[EN\0E2WQ\3fa0/efO7.PaeVbZ]K=
+1,R.\=5Zc\WOg[AB2e<HLMf9\?23]O0d0WJL>BJ4VK_.AVG1+-8412K#bP=bfG#d
+[(FZ@?9=YFgUcTG)5Y#RR57K&UCU5([L;JSY1Y@8S]QdM>/da+R^)@Yf/;7UdIW+
+2<?K:.5GH<MbVDY@fD_[U+bW&4Q(V@^)GI0N4HC=8>L07cN=Y-@0V0EQ7=NgQS_G
+eQG=FdD)O(;Ye/MA_QG3)XgH]V\,K/UALbBI<dJ+GQ+aIYC&c@KY64Bd@3]O+^e)
+O1J0dT3WbHg-47T@<R,ARbP)[22]?XU5KC&#_6g9c5N6NcB^\Sd3NE:FA64E.&KN
+d3,CQS-#H9V.[JMP1PRUf7T]3.ABI8@?RKJ9cDO91[JYC[#^KD^5gaJOXV)8+E1I
+1Y93\[aeE##5K;W/NRKMCKN1bQ5g1XDQ6@]BN;JD5L6N1??4)TTa-V/D&A_T>_-K
+7929;B;5SW6KUEE^dO/>cG#_6RGc]KK8?:.&./4,;=)OgDH^9G;?f?#7RWHC_NX,
+0&ffR=;CX-H]&;SBI7.F;(Sf;7#3(1R2H.6VH@DCeTOJZ=aadVD\M,J3^[&f7XBg
+QAAATg;^/;MM;Z/-:XLfD^WBd^P?813eBUDR/#+5^7AJCg.5e_U@Ae6addV,gF:g
+&6X=M2N#HFCg7cKe[eK,_3KXESMcDgA-<d45667gU^bJ/aFP4WCcR.?&(8LXYQ9S
+@3[D4((S]K@.,/LdVI+(715ad)D0_#LTbR&8PKN^TcS5JH9fRT?,G;3=AD4b[X)T
+fcEX&&0.Y.5O7@;W8L2g>5:;H^G?5>PAAU>(I1#f?7^3XLSLVc<<M0f8TMeKKL7M
+/^Y\5R6:Hec+@Y=.EL>HfG^<d7]\AfgWKD0F&X3C1;TPQ8cN&5c/^4TKW_I7S@P4
+_LAXS+gQXXI)4::?N3OF,E/8;ZRS[.\L>YF3LK\C:O>,2g,g[f&C24\d9dHPQBBP
+a@=GH6T:62[)=d3d>3Af,d^:.^L9:UB>Wec\8184N3041WZ<&]fV])4Yd.]-\0\f
+37;1OfKY0=+fO+SPZ5&-bH5_@ML3<5=7OZ/f(CPeFZIO;4QB?[8>?>J97R=H/=^G
+9MI;T2?490(U=MJ.O@Z@#,\L;?GD^CSgAdVN/.Y,Q07JcSV<E<#MVH<R,;VY;Ug2
+RM_eNZL?VEX=Be_NQER::40&c99]]OMAXNf/Yef,S=2KT>KeL3(3Ze<IO>7D46(;
+SbW<c+O1g:W5_G0WI2N46AW?H7Z4](JM=6MSLIJ6JgK;HJ_<+3W?E\<7--dIX2Y+
+8QM_P\J;C)]@L@]NTB3.c_JbO/S@&Qd;P,7V5W:R)]6V)UEBLbXaB04-?_HJAMD9
+Y_LMT[Hc@/[=I_RT&K=(D_7D]__)T]caF@g-EG<;PB(,[#M,(]e@QNdb+AM?K;RF
+1QJ0PL_2;GF,NYFec?)4;ARA^2R,&)&EL#c/DN9aJCbaC:^J+gI09CDa+S0;Y-1Q
+TLd:V8H2WKc/^9AZf)I9dD?[\4TB:Q.N8OgMNL<Z7G6;@7HK^IeP20[>V)K\gBM1
+&493;NU58PAOUdC>=&\cSe?1X2eZHgA(R9CPX]ZKJ#Qd<Y]ULeNHTFXK/T3CJC63
+BF/U+Va8W59Q2J.d^[JD0aV9L-6/L=,(45cGF]T5C<W/7:&4BaX5[YF^R@OFR?=>
+g)dc#g;Ke&.11RT2OY4b2NQ,LSN>^Y+HcWg.F^)HRL]LbDdc,VaT/-K4FUHQ3@9D
+V:d0&c81^Z-D=1]0GM^V4&6(CAM2L=S86;QC]^@AHIW@R+6\d96>D?d?B?6,##A0
+YKCQN;3Na6\O&d^#M9--Y#LZHM;^Ycd=&8ESdJbHP0FK;4.f/&9YI21Y&V[[9/1M
+RUV<G&<+a\02@C#_4\Kge@9-g>V(XJ>c-^P>Y295VJ,;V;^6O_&#G:>KgbCe[A8L
+Ce\=-@Q(X-]c3OeYB/BE07UL5&3\C\fTH_G]MF(KQW0^IeE_UR-RXCD]/T).<IKT
+I&gd?b<H\E]P\^&8QM+H;M15]C@-/\4H(CJX;HHNWSP1R8K/[Y?]bX88IcX5>#g3
+TeJNJNHT,TQQ4AZFa6b_I]<cFJY-630e.]g:<<^c^\PB95Ob5B-RXOT&\KgR8[.Q
+B6TWCP&+b8eff6RM(5FWIId?c,=AFV>Y3W<C9E2[L\<LEPV).?V>CL822G?&GCe_
+/20Q:>f:0OYP^8G:AK^XPVCG4+L15A>28Z5Rd3S).Y/9(J0696;CV3f1?A22R9X:
+K]CeF>:S^(aT[-Y>e=+7_b9MEGE,0C/KIACW]HBTRaP?D,2I(K0d3_A0b#@C^A@d
+&>U_C[8P>NWgXZ1,4_^Z_4@-[NZ(HJI)6@g0EO6:TW;7@B8W#UJU:]\4,C:e^HK-
+g,/a,#U+=LV9(f1B4VW6JC7<b@8>?O;.^\TJ^3=5=XFQ^2A;5J?:dJZFF<2Q@.0V
+VC2dZc#YP[Y8#a8?:3E,/:Z:^1FXVa.\Z2P7/1QZ[[-=T3/HX?f#.b7/b)X&AXU_
+Pe(c>#@=R,\5eM,5QNHGS\0fgNK8fe#PKf4W<#>_RcY&--3;eI4bEQZ0<&[fSb7+
+7.98cKZPT@2-4=]#4e:ccG;DbJb_WH94:Eb>dUI7_H\K\P3Dd]@96BZ<U/>ALP,5
+D(Jg,W<).=>818](28S;R>PEFPXWT&IX1-&>>.bU(PV04:?RSKf1BeCE/82D7&Ue
+B9Pf/e\D+B28eLHY&TK;]S0+_:KTO2fGb=13^5)#DDY<=482e2=I(,7=#7#aH5(P
+0-^/(LH8I+5,I=GBYe[e]bY7g_dHA8_WRJKL\(=S@?;JU^IT0YR+^KVG35YL)M4N
+a_-/\M1YaQ\&G0W^Z:)ba2&@0-]FK93+I_gD&Y-VCU^1,(XfX?.N+J9,a;f(gD^)
+Ib0[B#[)8X8+4-B/CWI6MdcGZ)<N:I\QT5GC+ZRQL/S/BV7#EMASSfd&4f(<ECB@
+C.^.KK=VTR4YaODS>J84Z<ARAb)Q[6,.]>-HONX-/@c;.#RIbIcYQfAF(@bKR:WO
+S5d\S992BL>^L;Q\4[V.#VTaTWU/6=OR?]:>=DN[V4=B7,Rd162SLg6VNd&Rb=^5
+MQM2G6NW((#74#UA2d>DKba?-,Y5]RFJY5g?+H;YgdT(<9&X#=5f:9?<8JQZ+EJ+
+V8cb_G(3V87.3gZd-31^HK&EfNV2[VS>8aCbQR[8cbMB?d=^B[\R=1.[)^<U:Y5>
+6JD@OVXURH2bSM&]]@H5J,a@L&d=8:?/IT#^fabPC/gcQ-RJXZH&:&f)0T?bOY_-
+I)g-dIPA.J+];e@#<JLD>=e;P=,&7T]O\IcZ]HCZ1:(4=cPSPbH,gK;)S;C1A3=7
+I;K)P2B61[82#e)]5aFY@AM_I1]PHE9eZQ#caC@2#B=+7g(63)G2d?55@,#1?./T
+dRHQY(:dM4TgFA:[)UO;Lg[\]V&AEd7d#^FR8dHY5:\VT[&(^6?5YZB8R)S)(;ge
+7GcT6O]O1U]AM8U@WG0:\Z9Q\#A88J7U)<:.R1MGH6bE9TI-F,3gZ[D2Mf7,A,72
+e>[LWQ.TD<55&TT\2AQ;&QWMEG15#4_M(T?U2_M8:6B29Qa3SVO+:OD#KRT8J+ZF
+T4f5664>T=758>.^RRf?J,AD[T^NA-IRN\fcN,cg-OgIf?;>F/@_5OBF;0Z^&3ZK
+ZH:N1C:.[cK^CBgAcYDJ(CLU_3N123QN>6?Z4>Pg@V/d<Za=/KfB=[?56R2>e<16
+E<=.XUgZ-3AVOOHL+W?QGWa47OTLKeS24g7/dR/L]R.6[3JZ3QNMfH_-U?I>3cR.
+e2&?((R?V<:J,1(\,_BQ._Q7+?UIKA@aXWf/(P_N>]<<.<(82eK6X2EY<2,QW\DT
+;2>6W\C)FHKCD?cKGM:;(#XdX5b]_TZ4g5D2WCK37E\8LP;9/PB2B/0KG[RH@J(H
+e<-GQ(U32YWUY3C]B;ce#JHGA2D(3aKPXT>QPT,0ISBSE,(5:C:Z3,;)Q1/P5K\F
+8(Ag+[N.YY8fRRda:2F/CEa.f\/MC030(HJ]F1V_O],\:dAVV1e79^9dX&_.8bcU
+c0:QKdCZ^0^fd.WJ[<La#TAOWPe-;UJJL7fR6fRCG&#-D3N=N4&eRRA5@#2/]WT-
+RGS<X)-E>/(7<1=J[^)Gaf>2D5&]D(R2Z.IB=4GHRO,:D7=[__1gH<PLb\IT3-29
+VfB_+XMD1-Y-/##RP\CJIPcP34>Y4R^\+eSE_ZedN(E/V\2+J;(50_TT_+\H>CFC
+W5EQY-H;XLMPI^,7TKf.)KSUf2\N-HU\6F>G6N1+U5f+_98L[b0@9L_E9Z]/H04\
+1A1=F4\_PdY,9L[98\-\?0;&KH]#_SDfQV/()YHbJN5U6:W9XZ^<L6P\K)VGPc:4
+KEE?=Y&W^@9,<^(;d#a(>>XI,bO=b3)Ha8I:;F1H-^,N6)6OH40d]LLXebORVPD&
+7b5]@R?8\U+QW[E)-USA+Qa&:2+.Yf=4^Ab9YO.76MXC<L<(DIbUZ(DC9B(LF<58
+?[#6K-D.VQbG:;ZD-]bT2D.8\-R\KaAc:BbaW;X[b9T2NJOK69\\H;c?M+.^B(P&
+W?I;#PL[ZIT^dHYaf_EM>#&_\9Xf&KWNUYeF=N+9X#)ead;F\^_EYPb<V1C]]/I6
+P+DWFZYb8/.#GZBD&)OWS]NF+g84:4=VWeB+P[9F9^S&&[S9KR_+CV>6F<:?AS6Q
+abTeY?Q6-;3V>3SReYX^X16:G9^()5U=++b@eN/)/.40AAf:efMDZ1F@8QbXBYD#
+ZN9J:B^Y,9&C219K6VK8_bd[.\f=S6AR-LA+8UdF;5OC9TMZ2+?&O,09/P1\3R>E
+7DFG(^##W7RFP^d]DN9b>cM#3&RV&CGCNf23>Q)>dHVBHGBSOT2B.P#4]8aV:JIQ
+<_<4N(^7MDcXIC=4MG_3H0P<_^/-@HeBK;=PVAD-=SB,WW^2^KJL/0_Q?V_(.R;=
+b&e-@,5;WJDXM:5Y??bJ3RXZ;MV4B7I23>RI(g92CRM<W@9LR6S5(^1V;-G&74Q;
+8/MWdT4X4/3@HD[L1FHZDHML8=M7XbSG5T57ST;T,#)GP;[+-gV(cF/&IA:3HFY/
+AWKUY<JF;:-d#0Z4KY[H+eMaLCQH#I<b4Mc:/(M9F.WDdb@\/Q[5V;K7@;O:Qa/7
+cI-BCQ;2MUZW.2I+f]0;eL&ga75JKJAaZ8#P056.::)WV+e?M=DfEAb[XKBd5I.4
+X\,_IQ+8KIKJ^]05#8_\-P>gYc,(\fF\3ELT50C5A_\CX71>6a^>[#:+d+c2C6<^
+C?[V14MQQEe[(K<JM5:8;DNZ@UEA03)B19;g>=_KVOBBEK](6cg-]aQ^/.W/g&F;
+[A0_.CP\T,GDGObFOG@NCOEG+-]UO192g,A)C,:O\_8+7SOW@Z:aDR+gccT2;;SP
+L_TMdcU]A2/<-664NOZbbX(]gESU#GT61c:=8B@VRg84YX67VA^\1NBU8YK.LeYN
+<[,ZXY^-Fe=348&EI6Y]d2;_d[C=gM2-f>C^+[3<<Ke&PLD[F9faIMda66]XF_Zc
+@\daV@AfaY=7Ud#1EL)\=@YII[da:dG?(?]_8)PWg:-D.?P:7?fMY4aO;,-V1+B\
+LBV<f8P;PJE<2,UR-e6ZgU8SG?21:_0;d+8K8aFR?NfD\^dM/OOA].2A0H?^D]M.
+(SU9ZN?#7bR=<EdHbX.O@NcV9DFWK;-0^d+f5+R)6M4IE11UHT]fIHb[;[)82OC_
+^P0RQ9(dTcI)bJ5A7LDFN1#)^9\Gc\VJ/KS-/&P@:CegEXH0>[a>R@;ZWcUFZ:S2
+:OU_[5dMRO?T]ODF?RRRP_P8@1J0]6L/FU_=F9bMHO3<NJ<Y:>?1:711eK&gFCB9
+JS_N8NbU=S\(Y4<b8dOO[XS;1\5dA9cLXODeQ-^JKe73-Xb3@\4Vd]S^fU5;@^S@
+P=9O&0HRS&@310Q31<0STY3d:?Lf,a@57ZVZ(AK4_MYSOHCLJ,IB<)Y?B\Rd[?[S
+VORGe+,QW)Aa=]fLHAHNeA)9I-/L2O&0<?[,g5.XJV1b40^e\T,/g74EbXIE/X/7
+dDH.P[FKcVfZa;#YH(69Ha7V<FC_YC9EeU1M]@JU=\B(4.<-/7)L6.=;@^/df3]S
+]1g0>V+\D-R-8T6L&-VAEC>)<CMUQ8242)KY_5[0E@f;F(X/e^<X7(9>CTE91=_0
+I>O8IIdA/;<X(S0P(W<F@afWG^K3eP)/W+C\b.^C?ZLXIE6]269:@AIa9RX>EcPQ
+51;a?.9YJ_?X6cV1REUNX4KWa=fCa;+/)K(RE[8DBRdW?ZW:/V.>?&1Z_3UG3<T3
+5]@1BdHL^IY4C;C_f0gN.6V/PXL1bb@Kg4\5+d0IWgbC-@;#M&#&c8B5B24&gGa\
+^4=+_&Ygc(]X/.c,306@\3T4E-?D\;F6Jd:V1b&?K_1VD];f;/F?F957.?+95C:b
+1[aGb:K0Z[(7UH\Z]aT@DR>(4.fR3LK@MH+Qd[J8D4b,5QMG-5ZB;F-80>WVR6V\
+W7K839383<W59>a)S\3\Md;/KZcA5XXF]f@[e4:RX:BSBV@I[9MT9FObP3I[<60O
+UZKMAMSJ6Ve<H#K#P8W:;MBLNC^[8APK.@#6bYNe((2f1[+E/gb/4X])]7Y]]JI=
+,HQ7_5&BD2SUCId>C7=26UEYY&=64MXJ28RTf6IY@\PMbUI+/33[[fWSc.H5eD\a
+KXZKe>abFN-[F))+Q,CW:3F[CFA=)X(S_RF&e=@(14\]g]:eXRIT(:AYb^:.a><4
+07PK9>AU^@K>c>2[@,?g1DR?,=54e^/D(eXDG1B6[^6ZM4>\ILYNQfd)1&dg-I/U
+-f77+E81JaM,Tg-X.cH.bM_<_&RO,XgGJ>25K-FH3&[aRfPETfN+NK_&);WYeS.;
+J8g_6_&UP_X(:XS8cAH4?)D@96@a4M/509H5PU[Xa<U#O>D+L4I9<.I(?46P)]HS
+cPE:O3L03SSCN683GDFf\+0G4&)27_ccR6dFJ+@YG&A21^RKDWaUB(A^:N32-bF=
+60H90SgFYG+=c?,=X<MTQc:+CD)d3]>EI5^9KbPU?WRIc[Ka05NLgad[CFTD.fD.
+g5Y_GPE#e2+]WQG_4g;)e3V/U[_c25<#;UQ:b>037:]+8N0e_^WST^S=VM>BOYRS
+PfFYe;+D45;37I.f)J31YU15dP-e9/+\[72C;Bd]D.8@5XEbRNSXXX/C?Ed/SBXS
+ZD+?21S=V\H?86(S=?AYTJ]+=+\70DF__Md0a=+NA/BCMF0\d:C40L,g(A]<4V+@
+DQ6&M&[B_UDUM6U_NVdKXg>e]^RKJFBCc#_\V6RU-G8&GG[;B6dHSGgcge.H1@Ic
+Pcc#UQSKX52ZDL6;E3\^?ZW233@WWV]>&3fY79(fE<S1Q5U[>E-c=TU#D5[NcV],
+-AWc>FEU+4.@UK3^9.@b?DX8#)&+g2W<H#?PV7Xff<8ORaPD#(W8-)Na&E@gUOVK
+cU20HGS&VR;O-MKU2@UagPMSOcW=8K<6#[MF-3/3Z#;(,;9SY^a]Pb\Da,Z51=;:
+L\:P1fI4OFD=,I.88#WAS3KLb@-]2^9,;Tc>gP:][BfBO#bRc/LK9MMG6M^LVT14
+Q4U^(3W;4-[V8@bBXJgL<0b_6(F-6B\?#KBCZ=#N9:bdCNSZ5[>-DS0K]7UOTH-.
+8JgAV5?d:PQcINf3)VRYP9LV(:._P:R^5FVWfc-\eAT<AQP)V@7_cW+7#M&;)d?^
+E3Hb<OX^1\a]\(HH@[S4#@.fJOS;M]S,W9VV^4GH;;S#K[XRNZ]RST&&EL+)BceO
+]?46-ZXC_R\=6C^cWEUc>\7W7D):aOgeZBC1XdWXQKET&5,]b6TM#JD>4XZgN@fI
+\HU-,9EO\I/J0&V+FL4aV6CTdBYYRA+BSQC0.:K]YY0&5\9[ePER7,0LB5e9IZD^
+#2/:C6UZ;BQa9O&&4,J715[B?KK6F0GC0Se-NWf6SS;3I/b&:;0/W^E1[?@QM)c>
+c9I?V)65PfHK_f2K]:/II[ffG45/OFXRO.-KQY/NMKTSR#7:CA]@78TS(B4De)W<
+9C=;\LDgd7]c1F&^a^N^4N,3Q9];M0EC&be&8GICc[ZGEC52g7Gge6N@F9K;^Gd^
+&&O1_(7(Cd:ZT:a+2S^/e]N8#4fbC04/D^:7//ZUO_6/>YZO<fQ=#CR/-U2(S.e1
+e/-INY(2S]b:5##?;dO>X8EA^83eQ#[KOT(K<UD[EEfaILJR?K<25a06DO(LT^8Q
+II?X^VM9gVU3R/C+5\,[,dIXeNE,.06eE<ML&E5MZbM)R)=[0EdD@I]O]W_K?BMf
+Ud9QbD5M9(2BPZW;D[[#@2=27N-?<(C&/(K8U2[&0]?=Q(>^NX8:Aa+QaO<bg)N@
+(D.EMD,F@F:-4Y#VR]BSg+LPMFJ/JBc(;#8YN?#Z@<+,)d@LIJ6.-.-T9AFAJ;:9
+2aH@>/Ub#_37g.1D7=9d:&@;Z[_&P=#K5UPGF;&:=>)3aL^]K,X>NCgZTQ7W(NN[
+_eV0&W6AD7)=@#<.(0ebZ46JSJ)Sd,g(a])2;SA0_^:62:?LY1-XH4QG,83JL1aL
+P3VD[13FEeQ49YHg4O1M\,XPQD]=fN@=?^FQ_,9>c;[GH?9LbK7,_dLIEFIAd^#O
+cJe<bPdYa4F(UUX@OP_&;OM(cT>^M&bH8Y23/D^FZ.-V&W]_IFZFX\4bE:?(O6DV
+1Y.3bZHP7#M;V[]G:bLT+&M(2$
+`endprotected
+
+endpackage : snps_msv_nettype_pkg

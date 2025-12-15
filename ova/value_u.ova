@@ -1,0 +1,143 @@
+/*
+
+ova_value
+
+Ensure that <exp> can only be one of the specified values.  <vals> is
+bitvector of concatenated values of <bw> bits each that <exp> must
+evaluate to.  <no_vals> is the number of values in the <vals>
+bitvector.  <bw> is the number of bits in <exp> and in all bitvectors
+of <vals>. 
+
+For example, if bw = 3, no_vals = 2, and the values are 3'b000 and
+3'b110 then the value bound to the <vals> port is 6'b000_110 .
+
+<clk> is the
+clock edge specification that the check is made at.  The check is not
+enabled unless <en> evaluates true. 
+
+If <disallow> evaluates true, then <exp> is forbidden to take on any
+of the specified <vals>.  Otherwise, the check is normal (ensures
+<exp> takes on only the specified <vals>).
+
+Assumptions:
+
+<no_vals> > 0 (and the <vals> array should have the correct number of elements.)
+
+Defaults:
+
+<en> = 1 always enabled
+<disallow> = 0 normal check
+<bw> = 2
+
+Failure modes:
+
+When <disallow> = 0, the assertion ova_c_value will report as the
+failing expression
+	  ova_e_value
+where ova_e_value is an expression of the form
+   (exp == vals[bw*0+:bw]) || (exp == vals[bw*1+:bw]) || ... 
+		 			 	   || (exp == vals[bw*(no_vals-1)+:bw])
+This means that <exp> was not one of the expected values at the time
+when <en> = 1.
+
+When <disallow> = 1, the failure of the assertion ova_f_value means
+that at the time when <en> = 1, the value of <exp> was one of the
+values in the array <vals> (which was disallowed).
+
+Coverage modes :
+
+Level_1 (bit 0 set in coverage_level) : 
+
+ Cover cover_exp_change indicates how many times exp changed value.
+
+ When disallow == 0:
+
+ Cover cover_value indicates how many times a valid value occurred.
+
+ When disallow == 1:
+
+ Cover cover_exp_state_transitions indicates how many times a value
+ other than those in vals occurred.
+
+Level_3 (bit 2 set in coverage_level) : Exists only when disallow == 0
+
+ Cover cover_exp_changes_to_value[i] indicates how many times exp was
+ equal to the value vals[i].
+
+Example:
+
+ova_value #(4, 0, 8, , , , , 5)(load, clk, control_reg, 
+           16h0_1_3_5);
+
+This means that when load is 1 and reset is 0 then at posedge clk
+(default) the variable control_reg must have one of the four values 0,
+1, 3 or 5 (since <disallow> is 0). Coverage Levels 1 and 3 are enabled
+in the unit instance (coverage_level = 5).
+
+*/
+
+
+
+`ifdef OVA_COV_GLOBAL_ENABLE
+`else
+`define OVA_COV_GLOBAL_ENABLE 1
+`endif
+`include "value.ova"
+
+unit ova_value #( parameter integer no_vals=1,  disallow=0, bw=2, edge_expr=0; 
+                  parameter string msg="assertion triggered";
+		  parameter integer severity = %severity%, 
+                  category = %category%, coverage_level=`OVA_COV_GLOBAL_ENABLE)
+		( logic en, logic clk, logic [bw-1:0] exp, logic [no_vals*bw-1:0] vals);
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+
+
+   value(en, clk_edge, exp, 
+    no_vals, 
+    vals, disallow, bw, msg,severity, category );
+
+ 
+`ifdef OVA_COVER_ON
+   clock clk_edge {
+      for( g=1; g== coverage_level[0]; g=g+1) {
+        event ova_e_cover_exp_change : 
+          en && ( past( exp) != exp); 
+        for (k=disallow; k==0; k=k+1) {
+          event ova_e_cover_value: en && ova_e_value; 
+        }
+        for (k=disallow; k==1; k=k-1) {
+          bool ova_b_value : ended ova_e_value;
+          event ova_e_cover_value: en && !ova_b_value; 
+        }
+      }
+      for( i = 0; i==disallow; i=i-1) {
+        for( g=1; g== coverage_level[2]; g=g+1) {
+          for( i = 0; i< no_vals; i=i+1) {
+// This gives the number of  times each values in the "vals"array 
+// got hit after a value change.
+             event ova_e_exp_changes_to_value[i]: 
+               en && (exp != past(exp)) && (exp == vals[bw*(i+1)-1 : bw*i]);
+          }
+        }
+      }
+   }
+   for( g=1; g== coverage_level[0]; g=g+1) {
+     cover rvmSEQ__1cover_exp_change :
+       ( ova_e_cover_exp_change, , severity, category); 
+     cover rvmSEQ__1cover_value:
+       ( ova_e_cover_value, , severity, category); 
+   }
+     for( i = 0; i==disallow; i=i-1) {
+       for( g=1; g== coverage_level[2]; g=g+1) {
+         for( i = 0; i< no_vals; i=i+1) {
+            cover rvmLIMIT3cover_exp_changes_to_value[i] :
+              ( ova_e_exp_changes_to_value[i], , severity, category); 
+          }
+       }
+    }
+`endif
+
+endunit

@@ -1,0 +1,13 @@
+(* snps_upf_component *)
+package SNPS_LP_MSG;
+
+    import "DPI-C" context function void set_lp_msg_severity(input string msgIds, input string sev);
+    import "DPI-C" context function void set_lp_msg_onoff(input string msgIds, input string value);
+    import "DPI-C" context function void set_lp_msg_log_severity(input string sev);
+
+    import "DPI-C" context function void lp_msg_register(input string msgId, input string severity, input string onOff, input string msgText);
+    import "DPI-C" context function void lp_msg_print(input string msgId, input string text);
+    import "DPI-C" context function string lp_msg_get_format(input string msgId);
+    import "DPI-C" context function bit lp_msg_is_enabled(input string msgId);
+
+endpackage : SNPS_LP_MSG

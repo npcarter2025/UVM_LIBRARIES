@@ -1,0 +1,91 @@
+/*
+
+assert_cycle_sequence
+
+This checker verifies the following conditions:
+
+a) When necessary_condition = 0, if all num_cks-1 first events of a 
+   sequence (event_sequence[num_cks-1:1]) are TRUE, the last sequence 
+   (event_sequence[0]) should follow.   
+
+b) When necessary condition = 1, if the first event of a sequence 
+   (event_sequence[num_cks-1]) is TRUE, then all the remaining 
+   event_sequence[num_cks-2:0] events should follow.
+
+SYNTAX
+
+assert_cycle_sequence 
+  [#(severity_level, num_cks, necessary_condition, options, msg, category)] 
+  instance_name (clk, reset_n, event_sequence);
+
+ARGUMENTS
+
+severity_level: Severity of the failure, default 0.
+
+num_cks: The length of the event_sequence (number of clock cycles of the
+         event _sequence) that must be valid. Otherwise, the checker
+         will fire.
+
+necessary_condition: Either 1 or 0, default 0.
+
+options: Currently, the only supported option is options=1, which
+         defines the assertion is an assumption for formal tools.
+
+msg: Error messag ethat will be printed when the assertion fires.
+
+category: Checker type, default 0.
+
+clk: Sampling clock of the checker.
+
+reset_n: Signal indicating completed initialization.
+
+event_sequence: A verilog concatenation expression, where each bit
+                represents an event.
+*/
+
+unit assert_cycle_sequence #(parameter integer severity_level=0, 
+					    num_cks=1, 
+					    necessary_condition=1, 
+					    options=0; 
+			            parameter string msg="VIOLATION";
+                        parameter integer category=0)
+				       (logic clk, 
+					    logic reset_n, 
+					    logic [num_cks-1:0] event_sequence);
+
+clock posedge clk {
+
+//Disabling the checker if num_cks value is < 2.
+for (i=num_cks; i>=2; i=i-num_cks) {
+
+for (k=necessary_condition; k==0; k=k+1) {
+   // if first num_cks events are true then the last one must occur
+	  temp_expr[num_cks-1]: event_sequence[num_cks-1];
+	  for (i=num_cks-2; i > 0; i=i-1) {
+		 temp_expr[i]: temp_expr[i+1] #1 event_sequence[i];
+	  }
+	  event trigger_sequence: any #0 temp_expr[1];
+	  event assert_cycle_sequence_e: 
+            if (ended trigger_sequence) then #1 event_sequence[0];
+} 
+
+for (k=necessary_condition; k==1; k=k-1) {
+   // if the first event happens then the remaining ones must follow
+	  bool trigger_bool: event_sequence[num_cks-1];
+	  temp_expr[num_cks-2] : event_sequence[num_cks-2];
+	  for (i=num_cks-3; i >= 0; i = i-1) {
+		 temp_expr[i]: temp_expr[i+1] #1 event_sequence[i];
+	  }
+	  event assert_cycle_sequence_e:
+		 if (trigger_bool) then #1 temp_expr[0];
+} 
+
+} //for (i=num_cks; i>=2; i=i-num_cks) {
+
+} //clock posedge clk {
+
+for (i=num_cks; i>=2; i=i-num_cks)  { assert assert_cycle_sequence : 
+           check(assert_cycle_sequence_e, msg, severity_level, category);}
+
+endunit
+

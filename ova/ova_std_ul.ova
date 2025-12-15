@@ -1,0 +1,518 @@
+///////////////////////////////////////////////////////////////////////
+//
+// Copyright (c) 2002 by Synopsys, Inc.  All rights reserved.
+//
+// This source file may be used and distributed without restriction
+// provided that this copyright statement is not removed from the file
+// and that any derivative work contains this copyright notice.
+//
+// OVA Unit Library Master File: ova_std_ul.ova
+//
+// Includes sharde `define symbols and pointers to each unit source 
+// files using a `include. The unit library file is automatically included 
+// when compiler user OVA file.
+//
+// In all units, the default value of the enable expression is 0
+// In all std units, the clock edge default to "posedge".
+// All units have an optional user message (a " quoted text string). 
+// The message is output whenever the unit assertion(s) 
+// fail. When omitted, the default message is  "assertion triggered".
+// The last two optional parameters are severity and category (in that order),
+// their default values are 0.
+//
+// An array to be passed as signal connection to a unit port is specified 
+// using SystemVerilog-like notation: {{item0}, {item1}, ..., {itemN_1}} 
+// for a port declared as logic [size-1:0] port_name [0:N-1]. 
+//
+// Version 1.0  October 2002  (E. Cerny) Derived from ova_std_tl.ova
+//                            uses instances of templates
+// Version 7.0  Oct.25, 2002 (E. Cerny) adaptation for unified flow and to
+//                                                        support old flow too
+// Version 7.1  May 2003      (E. Cerny) added OVL-like checkers
+//                            (S. Batta) modified std units and templates
+//                                       to add severity and category
+//              August 2003   (Ed cerny) added ova_cover_bool unit
+//
+////////////////////////////////////////////////////////////////////////
+// shared 'define symbols
+// b_at to handle bitvectors
+`define b_at(exp) (past(exp) !== exp)
+`define b_dec(pexp, exp, min, max) ((exp <= (pexp-min)) && (exp >= (pexp-max)))
+`define b_inc(pexp, exp, min, max) (((pexp+min) <= exp) && (exp <= (pexp+max)))
+`define b_maximum(exp, max) (exp <= max)
+`define b_minimum(exp, min) (min <= exp)
+`define b_mutex(a, b) !(a && b)
+
+`define e_code_distance(en, exp1, exp2, min, max) \
+	(if (en) then \
+           ((min <= count(exp1 ^ exp2)) && \
+            (max >= count(exp1 ^ exp2))))
+
+`define e_gray_code(en, state) \
+	(`e_code_distance(en, state, past(state, 1), 1, 1))
+
+`define e_no_transition(en, exp) (!en || !(edge exp))
+
+`define e_together(en, exp1, exp2) \
+	(if (en && `b_at(exp1)) then \
+            (`b_at(exp2)))
+
+// clock edge selection template for units
+`ifdef edge_select
+`else
+`define edge_select
+`include "edge_select.ova"
+`endif
+
+// the regular templates follow
+
+`ifdef arith_overflow
+`else
+`define arith_overflow
+`include "arith_overflow_u.ova"
+`endif
+
+`ifdef asserted
+`else
+`define asserted
+`include "asserted_u.ova"
+`endif
+
+`ifdef bits
+`else
+`define bits
+`include "bits_u.ova"
+`endif
+
+`ifdef code_distance
+`else
+`define code_distance
+`include "code_distance_u.ova"
+`endif
+
+`ifdef const
+`else
+`define const
+`include "const_u.ova"
+`endif
+
+`ifdef data_used
+`else
+`define data_used
+`include "data_used_u.ova"
+`endif
+
+`ifdef deassert
+`else
+`define deassert
+`include "deasserted_u.ova"
+`endif
+
+`ifdef dec
+`else
+`define dec
+`include "dec_u.ova"
+`endif
+
+`ifdef delta
+`else
+`define delta
+`include "delta_u.ova"
+`endif
+
+`ifdef driven
+`else
+`define driven
+`include "driven_u.ova"
+`endif
+
+`ifdef even_parity
+`else
+`define even_parity
+`include "even_parity_u.ova"
+`endif
+
+`ifdef follows
+`else
+`define follows
+`include "follows_u.ova"
+`endif
+
+`ifdef hold
+`else
+`define hold
+`include "hold_u.ova"
+`endif
+
+`ifdef hold_value
+`else
+`define hold_value
+`include "hold_value_u.ova"
+`endif
+
+`ifdef inc
+`else
+`define inc
+`include "inc_u.ova"
+`endif
+
+`ifdef mutex
+`else
+`define mutex
+`include "mutex_u.ova"
+`endif
+
+`ifdef no_contention
+`else
+`define no_contention
+`include "no_contention_u.ova"
+`endif
+
+`ifdef odd_parity
+`else
+`define odd_parity
+`include "odd_parity_u.ova"
+`endif
+
+`ifdef one_cold
+`else
+`define one_cold
+`include "one_cold_u.ova"
+`endif
+
+`ifdef one_hot
+`else
+`define one_hot
+`include "one_hot_u.ova"
+`endif
+
+`ifdef overflow
+`else
+`define overflow 
+`include "overflow_u.ova"
+`endif
+
+`ifdef quiescent_state
+`else
+`define quiescent_state 
+`include "quiescent_state_u.ova"
+`endif
+
+`ifdef range
+`else
+`define range
+`include "range_u.ova"
+`endif
+
+`ifdef reg_loaded
+`else
+`define reg_loaded
+`include "reg_loaded_u.ova"
+`endif
+
+`ifdef req_requires
+`else
+`define req_requires
+`include "req_requires_u.ova"
+`endif
+
+`ifdef timeout
+`else
+`define timeout
+`include "timeout_u.ova"
+`endif
+
+`ifdef tri_state
+`else
+`define tri_state
+`include "tri_state_u.ova"
+`endif
+
+`ifdef underflow
+`else
+`define underflow 
+`include "underflow_u.ova"
+`endif
+
+`ifdef window
+`else
+`define window 
+`include "window_u.ova"
+`endif
+
+`ifdef next_state
+`else
+`define next_state
+`include "next_state_u.ova"
+`endif
+
+`ifdef value
+`else
+`define value
+`include "value_u.ova"
+`endif
+
+`ifdef sequence
+`else
+`define sequence
+`include "sequence_u.ova"
+`endif
+
+`ifdef arbiter
+`else
+`define arbiter
+`include "arbiter_u.ova"
+`endif
+
+`ifdef req_resp
+`else
+`define req_resp
+`include "req_resp_u.ova"
+`endif
+
+`ifdef check_bool
+`else
+`define check_bool
+`include "check_bool_u.ova"
+`endif
+
+`ifdef forbid_bool
+`else
+`define forbid_bool
+`include "forbid_bool_u.ova"
+`endif
+
+`ifdef stack
+`else
+`define stack
+`include "stack_u.ova"
+`endif
+
+`ifdef fifo
+`else
+`define fifo
+`include "fifo_u.ova"
+`endif
+
+`ifdef dual_clock_fifo
+`else
+`define dual_clock_fifo
+`include "dual_clk_fifo_u.ova"
+`endif
+
+`ifdef multi_port_fifo
+`else
+`define multi_port_fifo
+`include "multi_port_fifo_u.ova"
+`endif
+
+`ifdef memory
+`else
+`define memory
+`include "memory_sync_u.ova"
+`endif
+
+`ifdef memory_async
+`else
+`define memory_async
+`include "memory_async_u.ova"
+`endif
+
+`ifdef valid_id
+`else
+`define valid_id
+`include "valid_id_u.ova"
+`endif
+
+`ifdef ova_req_ack_unique
+`else
+`define ova_req_ack_unique
+`include "req_ack_unique_u.ova"
+`endif
+
+
+`ifdef assert_always
+`else
+`define assert_always
+`include "assert_always.ova"
+`endif
+
+`ifdef assert_always_on_edge
+`else
+`define assert_always_on_edge
+`include "assert_always_on_edge.ova"
+`endif
+
+`ifdef assert_change
+`else
+`define assert_change
+`include "assert_change.ova"
+`endif
+
+`ifdef assert_cycle_sequence
+`else
+`define assert_cycle_sequence
+`include "assert_cycle_sequence.ova"
+`endif
+
+`ifdef assert_decrement
+`else
+`define assert_decrement
+`include "assert_decrement.ova"
+`endif
+
+`ifdef assert_delta
+`else
+`define assert_delta
+`include "assert_delta.ova"
+`endif
+
+`ifdef assert_even_parity
+`else
+`define assert_even_parity
+`include "assert_even_parity.ova"
+`endif
+
+`ifdef assert_fifo_index
+`else
+`define assert_fifo_index
+`include "assert_fifo_index.ova"
+`endif
+
+`ifdef assert_frame
+`else
+`define assert_frame
+`include "assert_frame.ova"
+`endif
+
+`ifdef assert_handshake
+`else
+`define assert_handshake
+`include "assert_handshake.ova"
+`endif
+
+`ifdef assert_implication
+`else
+`define assert_implication
+`include "assert_implication.ova"
+`endif
+
+`ifdef assert_increment
+`else
+`define assert_increment
+`include "assert_increment.ova"
+`endif
+
+`ifdef assert_never
+`else
+`define assert_never
+`include "assert_never.ova"
+`endif
+
+`ifdef assert_next
+`else
+`define assert_next
+`include "assert_next.ova"
+`endif
+
+`ifdef assert_no_overflow
+`else
+`define assert_no_overflow
+`include "assert_no_overflow.ova"
+`endif
+
+`ifdef assert_no_transition
+`else
+`define assert_no_transition
+`include "assert_no_transition.ova"
+`endif
+
+`ifdef assert_no_underflow
+`else
+`define assert_no_underflow
+`include "assert_no_underflow.ova"
+`endif
+
+`ifdef assert_odd_parity
+`else
+`define assert_odd_parity
+`include "assert_odd_parity.ova"
+`endif
+
+`ifdef assert_one_cold
+`else
+`define assert_one_cold
+`include "assert_one_cold.ova"
+`endif
+
+`ifdef assert_one_hot
+`else
+`define assert_one_hot
+`include "assert_one_hot.ova"
+`endif
+
+`ifdef assert_quiescent_state
+`else
+`define assert_quiescent_state
+`include "assert_quiescent_state.ova"
+`endif
+
+`ifdef assert_range
+`else
+`define assert_range
+`include "assert_range.ova"
+`endif
+
+`ifdef assert_time
+`else
+`define assert_time
+`include "assert_time.ova"
+`endif
+
+`ifdef assert_transition
+`else
+`define assert_transition
+`include "assert_transition.ova"
+`endif
+
+`ifdef assert_unchange
+`else
+`define assert_unchange
+`include "assert_unchange.ova"
+`endif
+
+`ifdef assert_width
+`else
+`define assert_width
+`include "assert_width.ova"
+`endif
+
+`ifdef assert_win_change
+`else
+`define assert_win_change
+`include "assert_win_change.ova"
+`endif
+
+`ifdef assert_win_unchange
+`else
+`define assert_win_unchange
+`include "assert_win_unchange.ova"
+`endif
+
+`ifdef assert_window
+`else
+`define assert_window
+`include "assert_window.ova"
+`endif
+
+`ifdef assert_zero_one_hot
+`else
+`define assert_zero_one_hot
+`include "assert_zero_one_hot.ova"
+`endif
+
+`ifdef cover_bool
+`else
+`define cover_bool
+`include "cover_bool_u.ova"
+`endif

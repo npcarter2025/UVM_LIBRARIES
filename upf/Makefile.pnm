@@ -1,0 +1,28 @@
+PNM_TOP = MvsimPowerNetworkModel
+VLOG_FILE_LIST = ${FULL_PNMDIR_PATH}/plato_pnm_vlog_files.f
+PNM_SO = mvsim_pnm.so
+PNM_CSRC = csrc_pnm
+
+# Var-value pairs needed in partcomp 2-step flow.
+ifndef MAKEPROF
+VLOGAN = ${VLOGAN_ENV_VARS} ${VCS_HOME}/bin/vlogan
+VCS = ${VCS_ENV_VARS} ${VCS_HOME}/bin/vcs
+else
+VLOGAN = ${VLOGAN_ENV_VARS} /usr/bin/time -f "MAKEPROF@$@, Real: %e, User: %U, Sys: %S " ${VCS_HOME}/bin/vlogan
+VCS = ${VCS_ENV_VARS} /usr/bin/time -f "MAKEPROF@$@, Real: %e, User: %U, Sys: %S " ${VCS_HOME}/bin/vcs
+endif
+
+
+clean :
+	@rm -rf ${FULL_PNMDIR_PATH}/${PNM_SO}.daidir ${FULL_PNMDIR_PATH}/${PNM_SO} ${FULL_PNMDIR_PATH}/${PNM_CSRC}    
+
+analyze: clean
+	@${VLOGAN} -sverilog -sverilog -work ${PLATO_PNM_LLIB} +incdir+${FULL_PNMDIR_PATH} -f ${VLOG_FILE_LIST} ${PNM_VLOGAN_OPTS} -l ${FULL_PNMDIR_PATH}/pnm_analyze.log > /dev/null 2>&1 
+
+elab: 
+	@${VCS} -sverilog ${PNM_TOP} -Xaugcompile -Mdir=${FULL_PNMDIR_PATH}/${PNM_CSRC} -o ${FULL_PNMDIR_PATH}/${PNM_SO} ${PNM_VCS_OPTS} -l ${FULL_PNMDIR_PATH}/pnm_elab.log > /dev/null 2>&1 
+
+elab_uum: clean analyze elab 
+
+elab_2step: clean 
+	@${VCS} -sverilog -f ${VLOG_FILE_LIST} -Xaugcompile -Mdir=${FULL_PNMDIR_PATH}/${PNM_CSRC} -o ${FULL_PNMDIR_PATH}/${PNM_SO} ${PNM_VLOGAN_OPTS} ${PNM_VCS_OPTS} -l ${FULL_PNMDIR_PATH}/pnm_elab_2step.log > /dev/null 2>&1

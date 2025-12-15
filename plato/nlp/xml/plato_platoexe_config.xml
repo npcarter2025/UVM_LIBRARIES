@@ -1,0 +1,19 @@
+<tool_config toolname="PlatoExe">
+  <parser language="UPF">
+    <command name="map_isolation_cell">
+      <!--<option name="-lib_model_name" silent_ignore="true"/>-->
+      <!--<option name="-port" silent_ignore="true"/>-->
+    </command>
+    <command name="map_retention_cell">
+      <option name="-lib_model_name" silent_ignore="true"/>
+      <option name="-port_map" silent_ignore="true"/>
+    </command>
+    <command name="sim_replay_control" ignore="true"/>
+    <command name="sim_assertion_control" ignore="true"/>
+    <command name="sim_corruption_control" ignore="true"/>
+  </parser>
+  <messages>
+    <!--<message msg_tag="UPF_RETENTION_ELEMENT_SPECIFIED" user_severity="Warning"/>-->
+    <message msg_tag="UPF_LINT_UPF_VERSION_DISALLOWED" user_severity="Warning"/>
+  </messages>
+</tool_config>

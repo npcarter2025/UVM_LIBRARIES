@@ -1,0 +1,90 @@
+/*
+
+ ova_one_hot
+
+ Ensures only 1 bit is asserted or all bits are 0 in the state value. If
+ <strict> evaluates true, then the check fails if all bits are 0 (forces
+ a strict one_hot state encoding). 
+ The check is not enabled unless <en> evaluates true.
+ The check is performed on the active <clk> edge specification.
+ <bw> is the number of bits in <state>.
+
+ Defaults:
+ <strict> = 0
+
+ Failure modes:
+ The assertion ova_c_one_hot will report
+   ((count(state) == 1) || (!strict && (count(state) == 0)))
+ as the failing expression. This means that if <strict> == 1 then
+ there was more 1's than one or no 1 in <state>, while if <strict> == 0
+ then there were more than one 1's in <state> at the time of failure.
+
+Coverage modes :
+
+Level_1 (bit 0 set in coverage_level) :
+
+ Cover cover_state_change indicates how many times test_expr
+ changed value.
+
+Level_3 (bit 2 set in coverage_level) :
+
+ Cover cover_state_bit_is_1[i] indicates how many times bit state[i]
+ was 1 after a change of value.
+
+ Example:
+   one_hot #(,4 , , , , , 5)hot_inst (1, clk, reqs);
+ will report 
+   ((count( reqs ) ) || (! 0 && (count( reqs ) == 0)))
+ which means that ther was more than one 1's in the 4-bit vector reqs.
+ Sampling is by posedge clk (default). Coverage Levels 1 and 3 are enabled.
+
+*/
+
+
+`ifdef OVA_COV_GLOBAL_ENABLE
+`else
+`define OVA_COV_GLOBAL_ENABLE 1
+`endif
+`include "one_hot.ova"
+
+unit ova_one_hot  #( parameter integer strict=0, bw=2, edge_expr=0;
+                     parameter string msg = "assertion triggered";
+                     parameter integer severity = %severity%, 
+                     category = %category%, coverage_level=`OVA_COV_GLOBAL_ENABLE)
+		   ( logic en, logic clk, logic [bw-1:0] state);
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+
+
+   one_hot(en, clk_edge, state, strict, msg,severity, category );
+
+
+`ifdef OVA_COVER_ON
+   clock clk_edge {
+      for( g=1; g== coverage_level[0]; g=g+1) {
+        event ova_e_state_change: 
+          en && ( state != past(state));
+      }
+      for( g=1; g== coverage_level[2]; g=g+1) {
+        for( i=0; i<bw; i=i+1) {
+          event ova_e_state_bit_is_1[i]: 
+            ( en && ( edge state[i]) &&
+		    ( state[i] == 1'b1)); 
+        }
+      } 
+   }
+   for( g=1; g== coverage_level[0]; g=g+1) {
+     cover rvmSEQ__1cover_state_change: 
+       ( ova_e_state_change, ,severity, category);
+   }
+   for( g=1; g== coverage_level[2]; g=g+1) {
+     for( i=0; i<bw; i=i+1) {
+       cover rvmMGBIT3cover_state_bit_is_1[i]: 
+        ( ova_e_state_bit_is_1[i], ,severity, category); 
+     }
+   }
+`endif // OVA_COVER_ON
+
+endunit

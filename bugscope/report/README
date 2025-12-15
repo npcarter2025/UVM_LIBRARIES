@@ -1,0 +1,7 @@
+// For Release
+components
+lib
+index.html
+
+// Pls note, word not in comment will be treated as release component
+// Production Code: Wg, means 'web gui'

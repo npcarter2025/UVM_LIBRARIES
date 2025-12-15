@@ -1,0 +1,180 @@
+/*
+
+ova_next_state
+
+Ensures that when <exp> is in current state <cs> that <exp> will
+transition to one of the specified legal next states.  <width> is the
+number of bits in <cs> and <exp>. Each element of <ns> also has to be
+a bitvector of size <width>.
+
+<no_ns> specifies the number of legal next states possible from <cs>.
+<ns> isa bitvector of the concatenated legal state values which <exp>
+can transition to from <cs>.  The state transitions are checked at the
+active <clk> edge specification.
+
+For example, if width = 3, ns = 2, and the values are 3'b000 and
+3'b110 then the value bound to the <ns> port is 6'b000_110 .
+
+<min_hold> and <max_hold> specify that the transition from <cs> to one
+of <ns> must happen within <min_hold> and <max_hold> clock ticks.
+
+<min_hold> indicates the minimum number of clock ticks <exp> must hold
+at the <cs> value, <max_hold> indicates the maximum number of clock
+ticks <exp> may hold at the <cs> value.
+
+<min_hold> = <max_hold> = 1 indicates that <exp> changes to the
+next value on the next clock tick.
+
+<min_hold> = m, <max_hold> = 0 indicates that <exp> must hold the
+value <cs> for at least m clock ticks, no upper bound on when it must
+change.
+
+<min_hold> = m, <max_hold> = n indicates that <exp> must hold the
+value <cs> for at least m clock ticks and must advance to the next
+value within n ticks.
+
+If <disallow> == 1, then a transition to none of the values
+in ns may occur.  Otherwise, if <disallow> == 0 then the check ensures a
+transition to one of the states occurs.
+
+The checks are not performed unless <en> evaluates true when <exp> has
+the value <cs>.
+
+Assumptions:
+
+<no_ns> > 0 (and the <ns> array should have the correct
+number of elements.)
+<min_hold> and <max_hold> both > 0
+
+Defaults:
+
+<en> = 1 enabled
+<min_hold> = 1, <max_hold> = 0 any distance between current state
+               and next state values
+<disallow> = 0 next state is required from the set
+
+Failure modes:
+
+When <disallow> = 0, the assertion ova_c_next_state will report as the
+failing expression
+		 (exp == cs)
+when exp !=cs for <min_hold> clock ticks
+and
+		 ova_b_states
+when <exp> is not one of the expected next states. Here, ova_b_states
+stands for and expression of the form
+   (exp == ns_0) || (exp == ns_1) || ... || (exp == ns_no_ns_1)
+where ns_i stands for the i-th value in the constant array <ns>.
+
+When <disallow> = 1, the failure of the assertion ova_f_next_state
+means that the next state values and the hold intervals were
+satisfied, meaning that the design reached a disallowed state within
+the correct expected timing.
+
+Coverage modes :
+
+Level_1 (bit 0 set in coverage_level) : 
+
+ When disallow == 0:
+
+ Cover cover_exp_state_transitions indicates how many times a valid
+ transition to a state in ns occurred.
+
+ When disallow == 1:
+
+ Cover cover_exp_state_transitions indicates how many times a
+ transition to a state other than those in ns occurred.
+
+Level_3 (bit 2 set in coverage_level) : Exists only when disallow == 0
+
+ Cover cover_exp_changes_to_ns[i] indicates how many times there was a
+ transition from state cs to state ns[i].
+
+Example:
+
+The example will verify that when state_var takes on the value 0, then
+on the next posedge clk it will take on one of the values 0 or 2. The
+assertion is enabled when reset is 0. Coverage Levels 1 and 3 are
+enabled in the unit instances (coverage_level = 5).
+
+// inlined using 
+ova_next_state #(2, 4, 1, 1, 0, 0, "nxts_inst failed", , , 5)
+                   nxts_inst (!reset, clk, state_var, 4'h0, {{0}, {2}});
+
+
+// bind to a module, similarly to instances
+bind module FSM_module : ova_next_state 
+                      #(2, 4, 1, 1, 0, 0, "nxts_inst failed", , , 5)
+                       nxts_inst (!reset, clk, state_var, 4'h0, {{0}, {2}});
+
+*/
+
+
+`ifdef OVA_COV_GLOBAL_ENABLE
+`else
+`define OVA_COV_GLOBAL_ENABLE 1
+`endif
+`include "next_state.ova"
+
+unit ova_next_state #(  parameter integer no_ns = 1, width = 1,
+		        min_hold=1, max_hold=0, disallow=0,
+		        edge_expr = 0;
+		        parameter string msg ="assertion triggered";
+		        parameter integer severity = %severity%, 
+                        category = %category%,
+                        coverage_level=`OVA_COV_GLOBAL_ENABLE)
+                     ( logic en, logic clk,
+                       logic [width-1:0] exp, 
+                       logic [width-1:0] cs,
+                       logic [width*no_ns-1:0] ns) ;
+
+
+// determine which sampling edge to use
+   edge_select(edge_expr, clk);
+
+
+
+   next_state(en, clk_edge, exp, cs, no_ns, ns, 
+                        min_hold, max_hold, disallow,
+                        width, msg, severity, category );
+
+
+`ifdef OVA_COVER_ON
+   clock clk_edge {
+      for( i=0; i==disallow; i=i+1) {
+        for( g=1; g== coverage_level[0]; g=g+1) {
+          event ova_e_cover_exp_state_transitions : 
+            ova_b_enable && ( istrue( en) in ( ova_e_next_states));
+        }
+        for( g=1; g== coverage_level[2]; g=g+1) {
+          for( i = 0; i< no_ns; i=i+1) {
+            event ova_e_exp_changes_to_ns[i]: 
+              istrue( en) in( ova_b_enable #0 
+                ( exp == cs) *[min_hold..max_hold] #1
+                    (exp == ns[width*(i+1)-1 : width*i]));
+          }
+        }
+      }
+      for( i=1; i==disallow; i=i-1) {
+        event ova_e_cover_exp_state_transitions : 
+          istrue( en) in ( (exp == cs)*[min_hold .. max_hold] #1
+                                  !ova_b_states);
+      }
+   }
+
+   for( g=1; g== coverage_level[0]; g=g+1) {
+     cover rvmSEQ__1cover_exp_state_transitions  : 
+       ( ova_e_cover_exp_state_transitions , , severity, category);
+   }
+   for( i=0; i==disallow; i=i+1) {
+     for( g=1; g== coverage_level[2]; g=g+1) {
+       for( i = 0; i< no_ns; i=i+1) {
+         cover rvmLIMIT3cover_exp_changes_to_ns[i]: 
+           ( ova_e_exp_changes_to_ns[i], , severity, category);
+        }
+     }
+   }
+`endif
+
+endunit
+

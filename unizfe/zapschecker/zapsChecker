@@ -1,0 +1,11 @@
+#!/bin/sh
+if [ -z "${ZEBU_ROOT}" ]; then
+    echo "ERROR: \$ZEBU_ROOT is not set. Please set \$ZEBU_ROOT and try again...";
+    exit 1;
+else
+    if [ -z "${VCS_HOME}" ] ; then
+        . $ZEBU_ROOT/zebu_env.sh
+    fi
+    argv=("$@"); # Keep original options of command-line
+    /depot/Python-3.6.2/bin/python ${VCS_HOME}/etc/unizfe/zapschecker/zapschecker.py "${argv[@]}";
+fi

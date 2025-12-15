@@ -1,0 +1,130 @@
+template stack(reset, clk, depth=2, elem_sz, hi_water_mark=0, 
+                   push, push_lat=0, push_data, 
+                   pop, pop_lat=1, pop_data, 
+				   value_chk=1, push_pop_chk=1, 
+				   msg="assertion triggered",
+					severity = %severity%, category = %category% ) : {
+ 
+   clock clk { 
+	  // Mirror the stack ptr and stack contents 
+	  // Stack pointer always points to the next empty item on the stack
+
+	  // do not generate this if <value_chk>  = 0
+	  for (k=value_chk; k==1; k=k-1) {
+		 var [(elem_sz-1) : 0] ova_v_stack [0 : depth]; 
+	  }
+      var [16:0] ova_v_stack_ptr; init ova_v_stack_ptr = 0; 
+      var ova_v_empty_chk_failed; init ova_v_empty_chk_failed = 0; 
+	  var ova_v_full_chk_failed; init ova_v_full_chk_failed = 0; 
+      var ova_v_hi_water_failed; init ova_v_hi_water_failed = 0; 
+
+	  // Deferred push and pop events 
+      event ova_e_deferred_push : push #push_lat any; 
+	  bool ova_b_deferred_push : ended ova_e_deferred_push;
+
+      event ova_e_deferred_pop : pop #pop_lat any; 
+	  bool ova_b_deferred_pop : ended ova_e_deferred_pop;
+
+	  // Update stack ptr on push or pop 
+      ova_v_stack_ptr 
+			<= (reset) ? 
+               0 :
+			   (ova_b_deferred_push && ova_b_deferred_pop) ?
+				  ova_v_stack_ptr :
+                  (ova_b_deferred_push && 
+					 (ova_v_stack_ptr < depth)) ? 
+						ova_v_stack_ptr + 1 : 
+						(ova_b_deferred_pop &&
+						   (ova_v_stack_ptr > 0)) ? 
+							  ova_v_stack_ptr - 1 :
+							  ova_v_stack_ptr; 
+
+	  // Flag to indicate empty poped  
+      ova_v_empty_chk_failed 
+				  <= (reset) ? 
+                        0 : 
+						(ova_b_deferred_push && ova_b_deferred_pop) ?
+						ova_v_empty_chk_failed :
+                        (ova_b_deferred_pop) ? 
+                           (ova_v_stack_ptr == 0) :
+						   (ova_b_deferred_push) ?
+							  1'b0 :
+							  ova_v_empty_chk_failed;
+
+	  // Flag to ensure hi water check assertion fails only once 
+	  // unless it falls below hi_water_mark again
+      ova_v_hi_water_failed 
+				  <= (reset || (hi_water_mark <= 0)) ? 
+						0 : 
+						(ova_b_deferred_push && ova_b_deferred_pop) ?
+						   ova_v_hi_water_failed :
+                           (ova_b_deferred_push) ? 
+							  (ova_v_stack_ptr >= hi_water_mark-1) :
+							  (ova_b_deferred_pop) ?
+								 (ova_v_stack_ptr > hi_water_mark+1) :
+								 ova_v_hi_water_failed;
+
+	  // Flag to mark stack overflow over <depth>
+	  ova_v_full_chk_failed 
+				  <= (reset) ?
+						0 :
+						(ova_b_deferred_push && ova_b_deferred_pop) ?
+						   ova_v_full_chk_failed :
+						   (ova_b_deferred_push) ? 
+							  (ova_v_stack_ptr >= depth) :
+							  ova_v_full_chk_failed;
+			
+
+	  // Push data onto local stack when push operation active 
+	  // Non-blocking update of ova_local_stack_ptr ensures previous 
+	  // value of stack_ptr used for push. 
+	  // do not generate this if <value_chk> = 0
+	  for (k=value_chk; k==1; k=k-1) {
+		 ova_v_stack[ova_v_stack_ptr] 
+				  <= reset ?
+						0 :
+						(ova_b_deferred_push && ova_b_deferred_pop) ?
+						   ova_v_stack[ova_v_stack_ptr] :
+						   ((ova_v_stack_ptr < depth) &&
+						    ova_b_deferred_push) ? 
+							  push_data :
+							  ova_v_stack[ova_v_stack_ptr]; 
+
+	  // Event: our tos is the same as the design's top of stack 
+	  // do not generate if <value_chk> = 0
+		 event ova_e_stack_tos : 
+			if (!reset && 
+				  ova_b_deferred_pop) then
+			   if ( !ova_b_deferred_push &&
+					 !ova_v_full_chk_failed &&
+					 (ova_v_stack_ptr > 0) ) then 
+						(ova_v_stack[ova_v_stack_ptr-1] == pop_data)
+			   else 
+				  if ova_b_deferred_push then 
+					 (push_data == pop_data); 
+	  }
+
+	  // Event: Push did not result in exceeding hi_water 
+      event ova_e_stack_hi_water : posedge ova_v_hi_water_failed; 
+	  // Under/overflow stack events 
+      event ova_e_overflow : posedge ova_v_full_chk_failed;
+      event ova_e_underflow : posedge ova_v_empty_chk_failed;
+
+   } 
+   // Ensure overflow and underflow
+   assert ova_f_stack_overflow : forbid(ova_e_overflow, msg,severity, category); 
+   assert ova_f_stack_underflow : forbid(ova_e_underflow, msg, severity, category); 
+
+   // Ensure integrity of values coming off the stack (when enabled). 
+   for (k=value_chk; k==1; k=k-1) {
+	  assert ova_c_stack_value_chk : check(ova_e_stack_tos, msg, severity, category); 
+   }
+
+   // Ensure high water not exceeded 
+   assert ova_f_stack_hi_water_chk : forbid(ova_e_stack_hi_water, msg, severity, category); 
+
+   // Ensure no simultaneous push and pop 
+   mutex ova_c_push_pop_fail ( (!reset && push_pop_chk), clk, 
+				ova_b_deferred_push, ova_b_deferred_pop, 
+							  msg,severity, category); 
+}

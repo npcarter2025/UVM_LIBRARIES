@@ -1,0 +1,11 @@
+template delta(en=1, clk, exp, min=1, max=1,
+               msg = "assertion triggered",
+			severity = %severity%, category = %category% ) : {
+   clock clk {
+      event ova_e_delta :
+		 if (en) then if (past(exp) != exp) then
+			(`b_dec(past(exp), exp, min, max) ||
+			   `b_inc(past(exp), exp, min, max));
+   }
+   assert ova_c_delta : check(ova_e_delta, msg, severity, category);
+}

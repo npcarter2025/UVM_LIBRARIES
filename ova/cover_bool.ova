@@ -1,0 +1,41 @@
+/*
+
+cover_bool
+
+The template can be used to collect information about when the
+mandatory argument 'expr' is high, low, posedge or negedge as selected
+by the parameter cover_kind and sampled by the clock.
+
+The values of cover_kind select the kind of expression covered as
+follows:
+
+cover_kind      expression covered
+   0                  expr == 1'b0
+   1                  expr == 1'b1  (default)
+   2                  posedge expr
+   3                  negedge expr
+
+*/
+
+template cover_bool(expr, msg = "expression covered", clk = %default%, 
+                    cover_kind = 1, 
+                    severity = %severity% , category = %category%  ) : {
+
+  for (k=cover_kind; k == 0; k = k+1) {
+     bool b : expr == 1'b0; // "low"
+  }
+
+  for (k=cover_kind; k == 1; k = k+1) {
+     bool b : expr == 1'b1; // "high"
+  }
+  for (k=cover_kind; k == 2; k = k+1) {
+     bool b : posedge expr; // "posedge"
+  }
+
+  for (k=cover_kind; k == 3; k = k+1) {
+     bool b : negedge expr; // "negedge"
+  }
+
+  clock clk { event cb_ev: b; }
+  cover cb: (cb_ev, msg, severity, category);
+}

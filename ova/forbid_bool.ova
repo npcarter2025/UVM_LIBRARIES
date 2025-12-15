@@ -1,0 +1,18 @@
+///////////////////////////////////////////////////////////////////////
+//
+// forbid_bool
+//
+// Ensure that the mandatory argument 'expr' is never true
+//
+// NOTE: When this std unit and template are used with Magellan, the
+// assertion is removed because the tool uses only 2-state signal values
+// (case equality === with 1'bx is not synthesizable).
+///////////////////////////////////////////////////////////////////////
+template forbid_bool(expr, msg = "assertion triggered", clk = %default% ,severity = %severity% , category =%category% ) : {
+`ifdef SNPS_OVA_FORMAL
+  clock clk { event cb_ev:  (expr != 1'b0)  ; }
+`else
+  clock clk { event cb_ev: (expr !== 1'b0)  ; }
+`endif
+  assert cb: forbid(cb_ev, msg,severity, category);
+}

@@ -1,0 +1,22 @@
+The simulator kernel starts here
+
+CBug distingushes between stack frames of user-code and the simulator
+kernel (VCS, VCS-MX or SystemC). If you see this file here, then
+CBug has been configured to not display only
+user-frames but not any kernel frames.
+
+Use this command to configure CBug to show all frames, including kernel
+functions:
+
+        ucliCore::cbugMode hide_kernel_functions 0
+
+Use this command to configure CBug to hide kernel functions:
+
+        ucliCore::cbugMode hide_kernel_functions 1
+
+You can always see all stack frames using this command:
+    
+	gdb where 500
+or just 
+	gdb where
+

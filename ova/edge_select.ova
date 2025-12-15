@@ -1,0 +1,23 @@
+// clock edge_expr parameter values
+// posedge (the default in all ova std units
+`define P_EDGE 0
+// negedge
+`define N_EDGE 1
+// edge 
+`define EDGE 2
+
+// clock edge selection template.
+template edge_select (edge_expr, clk_sig) : {
+
+// determine which sampling edge to use
+// 
+   for (k=edge_expr; k==`P_EDGE; k=k+1) {
+      bool clk_edge: posedge clk_sig;
+   }
+   for (k=edge_expr; k==`N_EDGE; k=k+1) {
+      bool clk_edge: negedge clk_sig;
+   }
+   for (k=edge_expr; k==`EDGE; k=k+1) {
+      bool clk_edge: edge clk_sig;
+   }
+}

@@ -1,0 +1,174 @@
+/* 
+ova_multiport_fifo 
+
+Implements a checker for a single-clock, multi-port in- and multi-port
+out queue.  
+
+<reset> asserted 1 initializes the queue to empty.  All
+operations are synchronous to <clk> ticks, including reset.
+
+<enq> and <deq> are bit vectors of equal size <no_ports>. Each pair of
+corresponding bits in these vectors defines the enqueue and dequeue
+signals for a port. Their prioriy is such the bit 0 is the lowest
+priority, the highest order bit <no_ports>-1 is the highest
+priority. That is, the enqueue port and the dequeue port of the
+highest priority are processed at every <clk> tick.
+
+<enq_data> is a 2-D array of data. It is assumed that it is dimensioned
+as [elem_size-1:0] enq_data [0:no_ports-1]. Whenever a bit in <enq> is
+asserted 1, the corresponding data element in <enq_dat> must be valid
+after <enq_lat> clock cycles. Only the highest priority data
+is actually enqueued. 
+
+<enq_lat> is a compile-time non-negative integer constant that
+indicates the number of cycles between <enq> being asserted 1 and
+<enq_data> being valid in the corresponding position. 
+
+When a <enq> is asserted 1: If <oflow_chk> evaluates true, ensures
+that queue does not overflow the max size given in <depth>.  <depth>
+can be at most 2**16.
+
+If <hi_water_mark> is a positive value, then the depth of the queue
+after enqueue will be checked to see if <hi_water_mark> is exceeded.
+Once high water has been exceeded once, this check is disabled until
+the fifo size falls below the mark again. If <hi_water_mark> = 0 then
+the high-water mark check is disabled and only overflow is checked
+when the depth of the queue is exceeded (provided that <oflow_chk> =
+1).
+
+<deq_data> is a 2-D array of data. It is assumed that it is
+dimensioned as [elem_size-1:0] deq_data [0:no_ports-1]. Whenever a bit
+in <deq> is asserted 1, the correpsonding data value must be available
+on <deq_data> in the corresponding position delayed <deq_lat> clock
+cycles.  The number of elements in <deq_data> and <enq_data> must
+be the same as the number of bits in <enq> and <deq>.
+
+<deq_lat> is a compile-time non-negative integer constant that
+indicates the number of cycles between <deq> being asserted and
+<deq_data> being valid.
+
+If <uflow_chk> evaluates true, ensures that queue was not empty
+(underflow) when a <deq> bit is asserted. If a dequeue on empty is
+detected then the check is disabled until the next enqueue operation.
+
+If <value_chk> evaluates true, ensures <deq_data> as selected by the
+same position as the highest priority <deq> bit is the same as that at
+the head of the queue. 
+
+If an enqueue and dequeue operation happens simultaneously on an empty
+queue, then the behavior depends on the <pass_thru> argument to the
+unit instance (it must be a compile-time constant):
+
+If <pass_thru> = 0 then the dequeue happens before enqueue, hence the
+empty condition is detected and reported and an underflow (provided
+that <uflow_chk> = 1). If <value_chk> = 1 then the value check fails.
+
+If <pass_thru> = 1 then it is assumed that enqueue happens first and
+the data is immediately dequeued and compared with <deq_data> if
+<value_chk> is enabled. Also, there is no underflow error reported.
+
+If an enqueue and dequeue operation happens simultaneously on a full
+queue then no overflow is reported and the new element is enqueued
+while the element at the head of the queue is dequeued without
+changing the size of the queue.
+
+Defaults:
+
+<depth> = 2 max no. of elements in the queue is 2
+<no_ports> = 2 number of channels or ports
+<hi_water_mark> = 0 high-water mark check disabled
+<oflow_chk> = 1  overflow check enabled
+<uflow_chk>  = 1 underflow check enabled
+<value_chk> = 1 checking of dequeued data enabled
+<pass_thru> = 0 simultaneous enqueue and dequeue on empty reports underflow
+<enq_lat> = 0 enqueue data at the same time as <enq> asserted
+<deq_lat> = 0 dequeue data checked at the same time as <deq> asserted
+
+Failure modes:
+
+assertion ova_f_fifo_overflow will report a failure when enq is issued
+while the fifo is full.
+
+assertion ova_f_fifo_underflow will report a failure when the deq
+command is issued and the fifo is empty. 
+
+assertion ova_c_fifo_value_chk will report 
+
+    ova_v_q[ova_v_head_ptr] == 
+		deq_data[past(select_index,deq_lat)]
+as the failing expression when there is a dequeue and the fifo is not empty.
+"select_index" is a complex expression that selects the highest priority 
+request.
+(Note that the actual variable on the right-hand side of == depends on
+the value of dequeue latency.)
+
+It will report
+
+	deq_dat[past(select_index,deq_lat)] 
+			 ==
+          enq_data[past(select_index,enq_lat)])
+
+as the failing expression if there is a dequeue and pass_thru is
+enabled (=1). 
+
+(Note that the actual variables on the right- and left-hand sides 
+of == depend on the value of dequeue latency.)
+
+Otherwise if there is a dequeue on an empty fifo it will report
+   0
+as the failing expression (false).
+
+assertion ova_f_fifo_hi_water_chk will report a failure if the fifo is
+filled above the high-water mark.
+
+Example:
+
+ova_multiport_fifo #(10, 16 , , , , , , , , 1)  (reset, clk, 
+											 enqueue, data_in, 
+											 dequeue, data_out );
+
+It means that a fifo is initialized anytime reset is 1 (synchronously
+with posedge clk), there are up to 10 elements in the fifo, high_water
+mark is by default 0 (disabled), the size of the data is 16 bits,
+there are two channels (by default, i.e., enqueue, dequeue are 2-bit
+wide, data_in and data_out are arrays of two 16-bit words), data_in[i]
+is enqueued when enqueue[i] is 1 with no latency, data_out[i] must be
+equal to that at the head of the fifo when dequeue[i] is 1 with no
+latency, and overflow, underflow and value checks are enabled with
+pass through when empty allowed.
+
+*/
+
+`include "multi_port_fifo.ova"
+
+unit ova_multiport_fifo #(
+					 parameter integer depth=2, elem_sz=1, no_ports=2, 
+									   hi_water_mark=0, 
+									   enq_lat=0, deq_lat=0, 
+									   oflow_chk=1, uflow_chk=1, 
+									   value_chk=1, pass_thru=0, 
+									   edge_expr=0;
+					 parameter string msg="assertion triggered";
+					 parameter integer severity = %severity%, category = %category% 
+					 )
+					 (
+					 logic reset, 
+					 logic clk,  
+					 logic [no_ports-1:0] enq, 
+					 logic [elem_sz-1:0] enq_data  [no_ports-1:0], 
+					 logic [no_ports-1:0] deq, 
+					 logic [elem_sz-1:0] deq_data  [no_ports-1:0]
+					 );
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+   multiport_fifo(reset, clk_edge, depth, hi_water_mark, 
+				  elem_sz, no_ports,
+                  enq, enq_lat, enq_data, deq, deq_lat,
+                  deq_data, oflow_chk, uflow_chk, value_chk,
+				  pass_thru, msg,severity, category) ;
+endunit
+
+
+

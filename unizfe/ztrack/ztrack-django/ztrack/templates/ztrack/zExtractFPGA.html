@@ -1,0 +1,28 @@
+<table class="display compact cell-border" cellspacing="0" width="100%" id="FPGASummary" >
+    <thead>
+        <tr>
+            {% for columnName in FPGAKeys %}
+            <th>{{ columnName }}</th>
+            {% endfor %}
+        </tr>
+    </thead>
+    <tfoot>
+        <tr>
+            {% for columnName in FPGAKeys %}
+            <td>{{ columnName }}</td>
+            {% endfor %}
+        </tr>
+    </tfoot>
+    <tbody>
+        {% for row in FPGAValues %}
+        <tr>
+            {% for value in row %}
+            <td>{{ value }}</td>
+            {% endfor %}
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+<div id="datatbles">
+    {% include 'ztrack/dataTable.html' with tableName="FPGASummary"  %}
+</div>

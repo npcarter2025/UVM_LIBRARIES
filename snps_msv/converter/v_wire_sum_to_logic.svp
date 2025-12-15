@@ -1,0 +1,21 @@
+module v_wire_sum_to_logic
+import snps_msv_nettype_pkg::*; 
+(input v_wire_sum inp, output  oup);
+  parameter real Hi=5.0;
+  parameter real Lo=0.0;
+  parameter real X=`wrealXState;
+  parameter real Z=`wrealZState;
+`protected
+\U.7<Yb1eg4KMN423g[;1GPU2a<<,g#[223V8[+-8FTHaf&[OH(B))#g.<_YaN=B
+(g25>GI/?^:aTUCD&E&f6BPLPG3QVTG+(XW]b0JD,W\3+S;1U5CTP(;26-@H.G^G
+)<_Vc#2gTCB0b:LE/:&<c-)@;5.IgW2^FSVMOLd_)CW7V8=>-Kgb,+.9BJ#M:UgA
+9VP)H;CFc3MV1]eM(Y3,G/WPUa\S/37JS8T9K2?8cAa6OePL(>;gD2ZMb:?)<:V\
+B4O1D9SX0#E;ddQ6I](BF[EQP9Y7F&=C[#P023,H^A]AN>?:dM3#H864AQ:]?2XF
+CMN_HLWX,aN.0Z.[UX4XfdU2aOOSd\\/G/&d(f?T._[C2c:3P_^6Q5DA[W=;IA,d
+A3F=ffAg@_(=aS=bdf[6(b\0:=L-BeUDP4=8GS3-4D+@G,^V4Z7<g7V[+P]<^N@5
+SEB&[OWb6_^DCP[99c=C_I[O[\<PS@@?KNQD]H0&LcVGbB#D_@/:7AN<(0@WKfH3
+f@C8&Bf(+5TG9:Vfc5a,/T[O8$
+`endprotected
+
+endmodule
+

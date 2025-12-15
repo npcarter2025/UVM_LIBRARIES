@@ -1,0 +1,3203 @@
+(* snps_upf_component, zebu_upf_package, ufe_decompile *)
+package ZEBU_UPF;
+
+    parameter ENABLE_BUILTIN_ASSERTION = 0;
+    parameter CONVERGE_FLOW = 0;
+    parameter PC_FLOW = 0;
+    parameter PD_ASSERTION = 0;
+    parameter HAWK_FLOW = 0;
+    parameter HAWK_NEW_INIT_FLOW = 0;
+    
+    typedef enum bit[1:0] {
+        NORMAL = 2'b00, 
+        CORRUPT,
+        CORRUPT_ON_ACTIVITY 
+    } power_state_simstate;
+
+    typedef enum bit[1:0] {
+        OFF = 2'b00,
+        UNDETERMINED,
+        PARTIAL_ON,
+        FULL_ON
+    } supply_net_state;
+
+    typedef struct packed {
+        supply_net_state state; 
+        // size of this PrimNode will be changed at runtime depending on number 
+        // of unique voltages in design.
+        bit [0:0] voltage;
+    } supply_net_type;
+
+    typedef enum {
+        INVALID_MSG_ID,
+        `include "lp_msg_table.svh"
+        LAST_MSG_ID
+    } MsgFormId;
+
+    typedef enum bit {
+        BIT0 = 1'b0,
+        BIT1 = 1'b1
+    } ControlSigStateType;
+
+    typedef enum bit {
+        INACTIVE = 1'b0,
+        ACTIVE = 1'b1
+    } EnableSigStateType;
+
+    task automatic promote_partial_on(input ZEBU_UPF::supply_net_type inet, output ZEBU_UPF::supply_net_type onet,
+                  input bit partial_on_is_full_on);
+        case (inet.state)
+            ZEBU_UPF::PARTIAL_ON:
+            if (partial_on_is_full_on)
+                onet = '{ZEBU_UPF::FULL_ON, inet.voltage};
+            else
+                onet = '{ZEBU_UPF::OFF, inet.voltage};
+            default:
+                onet = inet;
+        endcase
+    endtask
+
+    task automatic resolve_parallel(input supply_net_type a, input supply_net_type b, output supply_net_type out);
+   out = '{ZEBU_UPF::UNDETERMINED, 0};
+   case (a.state)
+      ZEBU_UPF::OFF:
+        if (b.state == ZEBU_UPF::FULL_ON)
+          out = '{ZEBU_UPF::PARTIAL_ON, b.voltage};
+        else
+          out = b;
+      ZEBU_UPF::UNDETERMINED:
+        out = '{ZEBU_UPF::UNDETERMINED, 0};
+      ZEBU_UPF::PARTIAL_ON:
+        begin
+          case (b.state)
+            ZEBU_UPF::OFF:
+              out = a;
+            ZEBU_UPF::UNDETERMINED:
+              out = '{ZEBU_UPF::UNDETERMINED, 0};
+            ZEBU_UPF::PARTIAL_ON,
+            ZEBU_UPF::FULL_ON:
+              begin
+                if (a.voltage == b.voltage)
+                   out = '{ZEBU_UPF::PARTIAL_ON, a.voltage};
+                else 
+                   out = '{ZEBU_UPF::UNDETERMINED, 0};
+              end
+          endcase
+        end
+      ZEBU_UPF::FULL_ON:
+        begin
+          case (b.state)
+            ZEBU_UPF::OFF:
+              out = '{ZEBU_UPF::PARTIAL_ON, a.voltage};
+            ZEBU_UPF::UNDETERMINED:
+              out = '{ZEBU_UPF::UNDETERMINED, 0};
+            ZEBU_UPF::PARTIAL_ON:
+              begin
+                if (a.voltage == b.voltage)
+                   out = '{ZEBU_UPF::PARTIAL_ON, a.voltage};
+                else 
+                   out = '{ZEBU_UPF::UNDETERMINED, 0};
+              end
+            ZEBU_UPF::FULL_ON:
+              begin
+                if (a.voltage == b.voltage)
+                   out = '{ZEBU_UPF::FULL_ON, a.voltage};
+                else 
+                   out = '{ZEBU_UPF::UNDETERMINED, 0};
+              end
+          endcase
+       end
+   endcase
+endtask
+
+    // temporary if-then-else version for hawk flow
+    task automatic promote_partial_on_hawk(input ZEBU_UPF::supply_net_type inet, output ZEBU_UPF::supply_net_type onet,
+                  input bit partial_on_is_full_on);
+        if (inet.state == ZEBU_UPF::PARTIAL_ON)
+            if (partial_on_is_full_on)
+                onet.state = ZEBU_UPF::FULL_ON;
+            else
+                onet.state = ZEBU_UPF::OFF;
+        else
+            onet.state = inet.state;
+        onet.voltage = inet.voltage;
+    endtask
+
+    // temporary if-then-else version for hawk flow
+    task automatic resolve_parallel_hawk(input supply_net_type a, input supply_net_type b, output supply_net_type out);
+        logic inputVoltagesEqual = a.voltage == b.voltage;
+
+        // resolve the state first
+        if (a.state == ZEBU_UPF::OFF)
+            out.state = b.state == ZEBU_UPF::FULL_ON ? ZEBU_UPF::PARTIAL_ON :  b.state;
+        else if (b.state == ZEBU_UPF::OFF)
+            out.state = a.state == ZEBU_UPF::FULL_ON ? ZEBU_UPF::PARTIAL_ON :  a.state;
+        else if ((a.state == ZEBU_UPF::UNDETERMINED) || (b.state == ZEBU_UPF::UNDETERMINED))
+            out.state = ZEBU_UPF::UNDETERMINED;
+        else if ((a.state == ZEBU_UPF::PARTIAL_ON) || (b.state == ZEBU_UPF::PARTIAL_ON))
+            out.state = inputVoltagesEqual ? ZEBU_UPF::PARTIAL_ON : ZEBU_UPF::UNDETERMINED;
+        else // both a.state and b.state are in FULL_ON state.
+            out.state = inputVoltagesEqual ? ZEBU_UPF::FULL_ON : ZEBU_UPF::UNDETERMINED;
+
+        // now, resolve the voltage
+        if (a.state == ZEBU_UPF::OFF)
+            out.voltage = b.voltage;
+        else if (b.state == ZEBU_UPF::OFF)
+            out.voltage = a.voltage;
+        else if ((a.state == ZEBU_UPF::UNDETERMINED) || (b.state == ZEBU_UPF::UNDETERMINED))
+            out.voltage = 0;
+        else // a.state and b.state are either in FULL_ON or PARTIAL_ON states. 
+            out.voltage = inputVoltagesEqual ? a.voltage : 0;
+endtask
+
+
+
+task automatic resolve_one_hot(input supply_net_type a, input supply_net_type b, output supply_net_type out);
+ out = '{ZEBU_UPF::UNDETERMINED, 0};
+   case (a.state)
+      ZEBU_UPF::OFF:
+        out = b;
+      ZEBU_UPF::UNDETERMINED:
+        out = '{ZEBU_UPF::UNDETERMINED, 0};
+      ZEBU_UPF::PARTIAL_ON:
+        begin
+          case (b.state)
+            ZEBU_UPF::OFF:
+              out = a;
+            ZEBU_UPF::UNDETERMINED,
+            ZEBU_UPF::PARTIAL_ON,
+            ZEBU_UPF::FULL_ON:
+              out = '{ZEBU_UPF::UNDETERMINED, 0};
+          endcase
+        end
+      ZEBU_UPF::FULL_ON:
+        begin
+          case (b.state)
+            ZEBU_UPF::OFF:
+              out = a;
+            ZEBU_UPF::UNDETERMINED,
+            ZEBU_UPF::PARTIAL_ON,
+            ZEBU_UPF::FULL_ON:
+              out = '{ZEBU_UPF::UNDETERMINED, 0};
+          endcase
+       end
+   endcase
+endtask
+
+//Inout states will only be FULL_ON or PARTIAL_ON
+function supply_net_state fullOrPartOn (supply_net_state a, supply_net_state b);
+    if ((a == ZEBU_UPF::FULL_ON) || (b == ZEBU_UPF::FULL_ON))
+        return ZEBU_UPF::FULL_ON;
+    else
+        return ZEBU_UPF::PARTIAL_ON;
+endfunction
+
+task automatic resolve_either(input supply_net_type a, input supply_net_type b, output supply_net_type out);
+    supply_net_state eval_state = fullOrPartOn(a.state, b.state);
+    out = '{ (a.voltage == b.voltage) ? eval_state : ZEBU_UPF::UNDETERMINED, (a.voltage == b.voltage) ? a.voltage : 0 };
+endtask
+
+task automatic resolve_strong(input supply_net_type a, input supply_net_type b, output supply_net_type out);
+    supply_net_state eval_state = fullOrPartOn(a.state, b.state);
+    out = '{ eval_state, (a.voltage > b.voltage) ? a.voltage : b.voltage };
+endtask
+
+task automatic resolve_weak(input supply_net_type a, input supply_net_type b, output supply_net_type out);
+    supply_net_state eval_state = fullOrPartOn(a.state, b.state);
+    out = '{ eval_state, (a.voltage > b.voltage) ? b.voltage : a.voltage };
+endtask
+
+task automatic resolve_net(input supply_net_type a, input supply_net_type b, output supply_net_type out, input logic [1:0] resolveType);
+
+    if ((a.state != ZEBU_UPF::UNDETERMINED) && (b.state != ZEBU_UPF::UNDETERMINED)) begin
+        case (a.state)
+        ZEBU_UPF::OFF:
+            out = b;
+        ZEBU_UPF::PARTIAL_ON, 
+        ZEBU_UPF::FULL_ON:
+            case (b.state)
+            ZEBU_UPF::OFF:
+                out = a;
+                ZEBU_UPF::PARTIAL_ON, 
+                ZEBU_UPF::FULL_ON:
+                case (resolveType)
+                2'b00:
+                    resolve_weak(a, b, out);
+                2'b01:
+                    resolve_strong(a, b, out);
+                2'b10:
+                    resolve_either(a, b, out);
+                endcase
+            endcase
+        endcase
+    end else begin
+        if (resolveType === 2'b00) begin
+            if (a.state == ZEBU_UPF::OFF) begin
+                out = b;
+            end else if (b.state == ZEBU_UPF::OFF) begin
+                out = a;
+            end else if (a.state == ZEBU_UPF::UNDETERMINED) begin
+                out = b;
+            end else begin
+                out = a;
+            end
+        end else begin
+            out = '{ZEBU_UPF::UNDETERMINED, 0};
+        end
+    end
+endtask
+
+task automatic embed_type_in_id(input [3:0] in1,input [31:0] in2, output [31:0] out); 
+   out = 0 | (in1 << 28);
+   out = out | in2;
+endtask
+
+endpackage : ZEBU_UPF
+
+(* snps_upf_component, dont_touch_module_holder, ufe_decompile*)
+module ZEBU_UPF_dont_touch_module_holder();
+endmodule
+
+(* snps_upf_component, snps_upf_four_state_randomizer, ufe_decompile *)
+module SNPS_UPF_FourStateLogicRandomizer(
+        (* composite_clock_pin *) input wire composite_clock,
+        (* design_value_pin *) input logic design_value,
+        (* random_value_pin *) output reg random_value);
+
+import ZEBU_UPF::*;
+    reg corruptVal;
+
+    always_comb begin : COMB_BLOCK
+        if (ZEBU_UPF::HAWK_FLOW)
+            random_value = corruptVal;
+        else
+            random_value = !design_value; 
+    end
+          
+endmodule
+
+(* snps_upf_component, snps_upf_two_state_randomizer, ufe_decompile *)
+module SNPS_UPF_TwoStateLogicRandomizer(
+        (* composite_clock_pin *) input wire composite_clock,
+        (* design_value_pin *) input logic design_value,
+        (* random_value_pin *) output reg random_value);
+
+import ZEBU_UPF::*;
+
+    always @(composite_clock or design_value)
+        random_value = !design_value; 
+
+endmodule
+
+(* snps_upf_component, zebu_upf_lw_isolation_cell_clamp0, ufe_decompile *) 
+module SNPS_UPF_LW_Isolation_Clamp0(out,in , sel);
+(* isolation_cell_output_data_pin, UPF_clamp_value = "0" *)
+output out;
+(* isolation_cell_input_data_pin  *)
+input in;
+(* isolation_cell_select_pin *)
+input sel;
+assign out = sel?1'b0:in;
+endmodule
+
+(* snps_upf_component, zebu_upf_isolation_cell_clamp0, ufe_decompile *) 
+module SNPS_UPF_IsolationMux4X2_Clamp0(out,in ,random_logic, sel);
+
+(* isolation_cell_output_data_pin, UPF_clamp_value = "0" *)
+output reg out;
+
+(* isolation_cell_input_data_pin  *)
+input in;
+(* isolation_cell_random_logic_pin *)
+input random_logic;
+(* isolation_cell_select_pin *)
+input [1:0] sel;
+
+always_comb begin
+    case (sel)
+        2'b00:
+          out = random_logic; //isolation supply off, do randomization on design boundary port
+        2'b01:
+          out = in;         //This select value should not appear
+        2'b10:
+          out = in;         //isolation globa/local controlis disabled , so normal design operation
+                            //or isolation policy control is disabled, so do normal design operation
+        2'b11:
+          out = 1'b0; //clamp the design signal
+      endcase
+
+end
+endmodule
+
+(* snps_upf_component, zebu_upf_buffer, ufe_decompile *)
+module ZEBU_SNPS_UPF_Buffer
+    (
+     (* buffer_output_data_pin *)  output wire out,
+     (* buffer_input_data_pin  *)  input wire in
+    );
+
+    assign out = in;
+endmodule
+
+(* snps_upf_component, zebu_upf_aon_simstate, skip_dont_touch, ufe_decompile *)
+module ZEBU_UPF_AonSupplySetSimState
+    (
+     (* output_supply_set_simstate  *)  output ZEBU_UPF::power_state_simstate out,
+     (* corruption_global_control_disabled *)  input corr_control_disabled,
+     (* input_supply_set_simstate  *)  input ZEBU_UPF::power_state_simstate in
+    );
+
+    assign out = corr_control_disabled ? ZEBU_UPF::NORMAL : in;
+endmodule
+
+(* snps_upf_component, zebu_upf_lw_isolation_cell_clamphold, ufe_decompile *) 
+module SNPS_UPF_LW_Isolation_ClampHold(out,in, driver_clk,sel);
+(* isolation_cell_output_data_pin, UPF_clamp_value = "Hold" *)
+output out;
+(* isolation_cell_input_data_pin  *)
+input in;
+(* isolation_cell_select_pin *)
+input sel;
+(* zebu_driver_clk *)
+input driver_clk;
+logic zebu_latchedVal;
+
+assign out = sel?zebu_latchedVal:in;
+always@(posedge driver_clk) begin
+    zebu_latchedVal <= out;
+end
+
+endmodule
+
+(* snps_upf_component, zebu_upf_isolation_cell_clamphold, ufe_decompile *) 
+module SNPS_UPF_IsolationMux4X2_ClampHold(out, in, driver_clk, random_logic, sel);
+
+(* isolation_cell_output_data_pin, UPF_clamp_value = "Hold" *)
+output reg out;
+
+(* isolation_cell_input_data_pin  *)
+input in;
+(* isolation_cell_random_logic_pin *)
+input random_logic;
+(* isolation_cell_select_pin *)
+input [1:0] sel;
+(* zebu_driver_clk *)
+input driver_clk;
+
+logic zebu_latchedVal;
+
+//sel 00 : isolation supply off, do randomization on design boundary port
+//sel 11 : latch the design signal value
+//sel 10 : normal design signal to go
+always_comb
+begin
+    out = (sel === 2'b00) ? random_logic : (sel === 2'b11) ? zebu_latchedVal : in;
+end
+
+always@(posedge driver_clk) begin
+    zebu_latchedVal <= out;
+end
+
+endmodule
+
+(* snps_upf_component, zebu_unified_isolation_cell_clamphold, ufe_decompile *) 
+module SNPS_UNIFIED_IsolationMux4X2_ClampHold(out, in, random_logic, sel);
+
+(* isolation_cell_output_data_pin, UPF_clamp_value = "Hold" *)
+output reg out;
+(* isolation_cell_input_data_pin  *)
+input in;
+(* isolation_cell_random_logic_pin *)
+input random_logic;
+(* isolation_cell_select_pin *)
+input [1:0] sel;
+
+logic zebu_latchedVal;
+//sel 00 : isolation supply off, do randomization on design boundary port
+//sel 11 : latch the design signal value
+//sel 10 : normal design signal to go
+
+always_comb 
+begin
+    case (sel)
+        2'b00:
+          zebu_latchedVal = random_logic; //isolation supply off, do randomization on design boundary port
+        2'b10:
+          zebu_latchedVal = in;         // normal design operation
+      endcase
+end
+
+assign out = zebu_latchedVal;
+
+endmodule
+
+
+(* snps_upf_component, zebu_upf_lw_isolation_cell_clamp1, ufe_decompile *) 
+module SNPS_UPF_LW_Isolation_Clamp1(out,in , sel);
+(* isolation_cell_output_data_pin, UPF_clamp_value = "1" *)
+output out;
+(* isolation_cell_input_data_pin  *)
+input in;
+(* isolation_cell_select_pin *)
+input sel;
+assign out = sel?1'b1:in;
+endmodule
+
+(* snps_upf_component, zebu_upf_isolation_cell_clamp1, ufe_decompile *) 
+module SNPS_UPF_IsolationMux4X2_Clamp1(out,in ,random_logic, sel);
+
+(* isolation_cell_output_data_pin, UPF_clamp_value = "1" *)
+output reg out;
+
+(* isolation_cell_input_data_pin  *)
+input in;
+(* isolation_cell_random_logic_pin *)
+input random_logic;
+(* isolation_cell_select_pin *)
+input [1:0] sel;
+
+always_comb begin
+    case (sel)
+        2'b00:
+          out = random_logic; //isolation supply off, do randomization on design boundary port
+        2'b01:
+          out = in;         //This select value should not appear
+        2'b10:
+          out = in;         //isolation globa/local controlis disabled , so normal design operation
+                            //or isolation policy control is disabled, so do normal design operation
+        2'b11:
+          out = 1'b1; //clamp the design signal
+      endcase
+
+end
+endmodule
+
+(* snps_upf_component, zebu_upf_lw_isolation_cell_clampz, ufe_decompile *) 
+module SNPS_UPF_LW_Isolation_ClampZ(out,in , sel);
+(* isolation_cell_output_data_pin, UPF_clamp_value = "Z" *)
+output out;
+(* isolation_cell_input_data_pin  *)
+input in;
+(* isolation_cell_select_pin *)
+input sel;
+assign out = sel?1'bz:in;
+endmodule
+
+(* snps_upf_component, zebu_upf_isolation_cell_clampz, ufe_decompile *) 
+module SNPS_UPF_IsolationMux4X2_ClampZ(out,in ,random_logic, sel);
+
+(* isolation_cell_output_data_pin, UPF_clamp_value = "Z" *)
+output reg out;
+
+(* isolation_cell_input_data_pin  *)
+input in;
+(* isolation_cell_random_logic_pin *)
+input random_logic;
+(* isolation_cell_select_pin *)
+input [1:0] sel;
+
+always_comb begin
+    case (sel)
+        2'b00:
+          out = random_logic; //isolation supply off, do randomization on design boundary port
+        2'b01:
+          out = in;         //This select value should not appear
+        2'b10:
+          out = in;         //isolation globa/local controlis disabled , so normal design operation
+                            //or isolation policy control is disabled, so do normal design operation
+        2'b11:
+          out = 1'bz; //clamp the design signal
+      endcase
+
+end
+endmodule
+
+(* snps_upf_component, zebu_upf_srsn_buffer, ufe_decompile *)
+module SNPS_UPF_SRSN_Mux2X1  (
+        (* supply_net_buffer_output_data_pin *) output logic logic_out, 
+        (* supply_net_buffer_input_data_pin  *) input logic logic_in, 
+        (* srsn_cell_random_logic_pin *) input logic random_logic, 
+        (* upf_corrupt_pin *) input wire upf_normal);
+import ZEBU_UPF::*;
+// instrument code for computing this in module where
+// this is instrumented.
+
+generate
+    if (ZEBU_UPF::CONVERGE_FLOW == 1) 
+    begin : ZEBU_CONVERGE_FLOW 
+        always_comb begin
+            case (upf_normal)
+            1'b0: logic_out = logic_in;
+            default: logic_out = random_logic;
+            endcase
+        end
+    end
+    else begin
+    // For an explanation of the counterintuitive case statement refer
+    // to the comment in boundary mux.
+        always_comb begin
+          case (upf_normal)
+            1'b0: logic_out = random_logic;
+            default: logic_out = logic_in;
+          endcase
+        end
+    end
+    endgenerate
+endmodule
+
+(* snps_upf_component, ufe_decompile *)
+module ZebuJumper(a, a);
+  inout wire a;
+endmodule
+
+(* snps_upf_component, zebu_upf_srsn_io_buffer , ufe_decompile *)
+module SNPS_UPF_SRSN_IO_Buffer
+       (
+        (* supply_net_buffer_output_data_pin *)  inout wire out,
+        (* supply_net_buffer_input_data_pin *)   inout wire in,
+        (* srsn_cell_random_logic_pin *)        input logic random_logic,
+        (* upf_corrupt_pin *)       input  upf_corrupt
+       );
+
+  assign out = (upf_corrupt === 1'b0) ? 1'bz : random_logic;
+  ZebuJumper srsn_J (out,in);
+endmodule
+
+(* snps_upf_component, zebu_upf_spa_buffer, ufe_decompile *)
+module SNPS_UPF_SPA_Mux2X1  (
+        logic_out, logic_in, random_logic, supply_set_simstate);
+import ZEBU_UPF::*;
+(* spa_buffer_output_data_pin *) 
+output logic logic_out; 
+(* spa_buffer_input_data_pin  *) 
+input logic logic_in; 
+(* spa_random_logic_pin *) 
+input logic random_logic;
+(* upf_simstate *)
+input ZEBU_UPF::power_state_simstate supply_set_simstate;
+
+always_comb
+begin
+  case (supply_set_simstate)
+    NORMAL: logic_out = logic_in;
+    default: logic_out = random_logic;
+  endcase
+end
+endmodule
+
+(* snps_upf_component, zebu_upf_boundary_mux, ufe_decompile *)
+module SNPS_UPF_Boundary_Mux  (
+        (* supply_net_buffer_output_data_pin *) output logic logic_out, 
+        (* supply_net_buffer_input_data_pin  *) input logic logic_in, 
+        (* srsn_cell_random_logic_pin *) input logic random_logic,
+        (* upf_corrupt_pin *) input wire upf_normal);
+    import ZEBU_UPF::*;
+
+    /*************************************************************************************************** 
+     * While connecting upf_simstate in PC, Taurus, Hawk, QCom converge flow, an inverter is instrumented 
+     * at the highconn of upf_normal connecting to local control signal snps_fpga_seq_local_corrupt.
+     * For zebu flow, in order to reuse legacy runtime code, instrument an inverter between upf_simstate
+     * and upf_normal port of this instance.
+     ****************************************************************************************************/
+    always_comb begin
+        case (upf_normal)
+        1'b0 : logic_out = random_logic;
+        default: logic_out = logic_in;
+        endcase
+    end
+endmodule
+
+(* snps_upf_component, zebu_upf_boundary_dummy_mux, ufe_decompile *)
+module SNPS_UPF_Boundary_Dummy_Mux  (
+        (* supply_net_buffer_output_data_pin *) output logic logic_out, 
+        (* supply_net_buffer_input_data_pin  *) input logic logic_in, 
+        (* srsn_cell_random_logic_pin *) input logic random_logic,
+        (* upf_corrupt_pin *) input wire upf_normal);
+    import ZEBU_UPF::*;
+    assign logic_out = logic_in;
+endmodule
+
+(* snps_upf_component, zebu_reset_global_control, ufe_decompile *)
+module ZebuResetGlobalControl(o);
+   output o;
+endmodule
+
+(* snps_upf_component, zebu_retention_global_control, ufe_decompile *)
+module ZebuRetentionGlobalControl(OUT, cclock);
+   (* global_control *)
+   output reg OUT = 1'b1;
+   (* composite_clock *)
+   input logic cclock;
+   logic out1;
+   assign out1 = OUT;
+
+   always@(posedge cclock)
+      OUT = out1;
+
+   import ZEBU_UPF::*;
+
+   wire sva_init;
+
+   generate 
+   if (ENABLE_BUILTIN_ASSERTION) begin : SNPS_ZEBU_ASSERT 
+    always @(posedge sva_init) begin
+        LP_RET_GLOBAL_INIT : assert property(0);
+    end
+    always @(posedge OUT) begin
+        LP_RET_GLOBAL_EN : assert property(0);
+    end
+    always @(negedge OUT) begin
+        LP_RET_GLOBAL_DIS : assert property(0);
+    end
+   end
+   endgenerate
+
+endmodule
+
+(* snps_upf_component, zebu_corruption_global_control, ufe_decompile *)
+module ZebuCorruptionGlobalControl(out, cclock);
+   (* global_control *)
+   output reg out = 1'b0;
+   (* composite_clock *)
+   input logic cclock;
+   logic out1;
+   assign out1 = out;
+
+   always@(posedge cclock)
+      out = out1;
+
+endmodule
+
+(* snps_upf_component, zebu_iso_corruption_global_control, ufe_decompile *)
+module ZebuIsoCorruptionGlobalControl(out, cclock);
+   (* global_control *)
+   output reg out = 1'b0;
+   (* composite_clock *)
+   input logic cclock;
+   logic out1;
+   assign out1 = out;
+
+   always@(posedge cclock)
+      out = out1;
+
+endmodule
+
+(* snps_upf_component, zebu_isolation_global_control, ufe_decompile *)
+module ZebuIsolationGlobalControl(OUT);
+   (* global_control *)
+   output reg OUT = 1'b1;
+
+   import ZEBU_UPF::*;
+
+   wire sva_init;
+
+   generate if (ZEBU_UPF::HAWK_NEW_INIT_FLOW) begin : DUMMY_FLOP
+        reg dummy_clk;
+        always @(posedge dummy_clk) begin
+            OUT <= 0; // value doesn't matter as the dummy flop is never expected to trigger
+        end
+   end
+   if (ENABLE_BUILTIN_ASSERTION) begin : SNPS_ZEBU_ASSERT
+    always @(posedge sva_init) begin
+        LP_ISO_GLOBAL_INIT : assert property(0);
+    end
+    always @(posedge OUT) begin
+        LP_ISO_GLOBAL_EN : assert property(0);
+    end
+    always @(negedge OUT) begin
+        LP_ISO_GLOBAL_DIS : assert property(0);
+    end
+   end
+   endgenerate
+
+endmodule
+
+(* snps_upf_component, zebu_isolation_local_control, skip_dont_touch, ufe_decompile *)
+module ZebuIsolationLocalControl(out);
+   import ZEBU_UPF::*;
+
+   (* local_control *)
+   output reg out = 1'b1;
+    
+   generate if (ZEBU_UPF::HAWK_NEW_INIT_FLOW) begin : DUMMY_FLOP
+        reg dummy_clk;
+        always @(posedge dummy_clk) begin
+            out <= 0; // value doesn't matter as the dummy flop is never expected to trigger
+        end
+   end
+   endgenerate
+endmodule
+
+(* snps_upf_component, zebu_upf_dummy_pd_controller, zebu_lp_debug_node, ufe_decompile *)
+module ZebuDummyPowerDomain(upf_power_domain_state, primary_power, primary_ground, isolation_controls);
+
+    import ZEBU_UPF::*;
+    (* primary_simstate, zebu_lp_debug_node *)
+    input power_state_simstate upf_power_domain_state;
+    (* primary_power *)
+    input supply_net_type primary_power;
+    (* primary_ground *)
+    input supply_net_type primary_ground;
+    (* isolation_controls, zebu_lp_debug_node *)
+    input wire [0:0] isolation_controls;
+
+    wire isolation_global_control;
+    wire retention_global_control;
+
+    (* zebu_lp_debug_node *)
+    ZEBU_UPF::power_state_simstate upf_simstate;
+    assign upf_simstate = upf_power_domain_state;
+endmodule
+
+(* snps_upf_component, zebu_policy_global_control, ufe_decompile *)
+module ZebuPolicyGlobalControl(out);
+   (* global_control *)
+   output reg out = 1'b1;
+
+   import ZEBU_UPF::*;
+
+   wire sva_init;
+
+   generate if (ZEBU_UPF::HAWK_NEW_INIT_FLOW) begin : DUMMY_FLOP
+        reg dummy_clk;
+        always @(posedge dummy_clk) begin
+            out <= 0; // value doesn't matter as the dummy flop is never expected to trigger
+        end
+   end
+   endgenerate
+
+   generate 
+   if (ENABLE_BUILTIN_ASSERTION) begin : SNPS_ZEBU_ASSERT
+    always @(posedge sva_init) begin
+        LP_SRSN_GLOBAL_INIT : assert property(0);
+    end
+    always @(posedge out) begin
+        LP_SRSN_GLOBAL_EN : assert property(0);
+    end
+    always @(negedge out) begin
+        LP_SRSN_GLOBAL_DIS : assert property(0);
+    end
+   end
+   endgenerate
+
+endmodule
+
+(* snps_upf_component, zebu_upf_isolation_controller, skip_dont_touch, zebu_lp_debug_node, ufe_decompile *)
+module ZebuIsolationPolicy(simstate, domain_simstate, isolation_control, isolation_sense, isolation_global_control);
+   import ZEBU_UPF::*;
+   (* simstate *)
+   input ZEBU_UPF::power_state_simstate simstate;
+   (* domain_simstate *)
+   input ZEBU_UPF::power_state_simstate domain_simstate;
+   (* control, zebu_lp_debug_node *)
+   input wire isolation_control;
+   (* sense *)
+   input wire isolation_sense;
+   (* global_control *)
+   input wire isolation_global_control;
+   wire isolation_local_control ;
+
+   wire runtime_isolation_control = isolation_global_control && isolation_local_control;
+   wire isolation_enable = isolation_control == isolation_sense;
+
+   (* zebu_lp_debug_node *)
+   logic [1:0] final_isolation_enable;
+
+    generate
+    if (ZEBU_UPF::CONVERGE_FLOW == 1) begin : ZEBU_CONVERGE_FLOW 
+        always @(runtime_isolation_control or isolation_enable)
+        begin
+            if (runtime_isolation_control == 1'b0) //runtime isolation is disabled
+               final_isolation_enable = 2'b10; //normal design operation
+            else if (isolation_enable == 1'b1) //isolation policy is active
+               final_isolation_enable = 2'b11;//clamp the isolated boundary port
+            else
+                final_isolation_enable = 2'b10; //normal design operation
+        end
+    end 
+    else begin
+        always @(runtime_isolation_control or isolation_enable or simstate)
+        begin
+            if (runtime_isolation_control == 1'b0) //runtime isolation is disabled
+               final_isolation_enable = 2'b10; //normal design operation
+            else if (simstate == CORRUPT) //isolation cell power is off
+                final_isolation_enable = 2'b00;  //isolation supply is off, so do randomization of the isolation port
+            else if (isolation_enable == 1'b1) //isolation policy is active
+               final_isolation_enable = 2'b11;//clamp the isolated boundary port 
+            else
+                final_isolation_enable = 2'b10; //normal design operation
+        end
+    end
+    endgenerate
+
+    wire sva_init;
+
+    generate 
+    if (ENABLE_BUILTIN_ASSERTION) begin : SNPS_ZEBU_ASSERT
+        always @(posedge sva_init) begin
+            LP_ISOEN_INIT_VALUE : assert property(0);
+            LP_ISO_PWR_INIT : assert property(0);
+        end
+        always @(posedge isolation_local_control) begin
+            LP_ISO_LOCAL_EN : assert property(0);
+        end
+        always @(negedge isolation_local_control) begin
+            LP_ISO_LOCAL_DIS : assert property(0);
+        end
+
+        always @(posedge isolation_enable) begin
+            if (domain_simstate == CORRUPT) begin 
+                LP_ISO_EN_PWRDN : assert property(0);
+            end else begin
+                LP_ISO_EN : assert property(0);
+            end
+        end
+
+        wire isolation_disable = !isolation_enable;
+        always @(posedge isolation_disable) begin
+            if (domain_simstate == CORRUPT) begin  
+                LP_ISO_DIS_PWRDN : assert property(0);
+            end else begin 
+                LP_ISO_DIS : assert property(0);
+            end
+        end
+
+    end
+    endgenerate
+
+endmodule
+
+(* snps_upf_component, zebu_upf_nor_isolation_location_parent_controller, skip_dont_touch, zebu_lp_debug_node, ufe_decompile *)
+module ZebuNorIsolationLocationParentPolicy(isolation_control, isolation_sense, isolation_global_control);
+    import ZEBU_UPF::*;
+    (* control, zebu_lp_debug_node *)
+    input wire isolation_control;
+    (* sense *)
+    input wire isolation_sense;
+    (* global_control *)
+    input wire isolation_global_control;
+    wire isolation_local_control ;
+    wire corruption_global_control_disabled;
+
+    wire runtime_isolation_control = isolation_global_control && isolation_local_control;
+    wire isolation_enable = isolation_control == isolation_sense;
+
+    (* zebu_lp_debug_node *)
+    logic [1:0] final_isolation_enable;
+
+    always_comb
+    begin
+        if (runtime_isolation_control == 1'b0) //NOR isolation feature is disabled
+            final_isolation_enable = 2'b10; // buffer
+        else if (isolation_enable == 1'b1) //isolation policy is active
+            if (corruption_global_control_disabled)
+                final_isolation_enable = 2'b11; //isolate always
+            else
+                final_isolation_enable = 2'b01; //consider local ground for corruption
+        else //isolation policy is inactive
+            if (corruption_global_control_disabled)
+                final_isolation_enable = 2'b10; //buffer always
+            else
+                final_isolation_enable = 2'b00; //consider local power and ground for corruption
+    end
+endmodule
+
+(* snps_upf_component, zebu_upf_nor_local_isolation_controller, skip_dont_touch, zebu_lp_debug_node, ufe_decompile *)
+module ZebuNorIsolationLocalPolicy(power, ground, sel, final_isolation_enable);
+    import ZEBU_UPF::*;
+    (* power *)
+    input supply_net_type power;
+    (* ground *)
+    input supply_net_type ground;
+    (* isolation_cell_select_pin *)
+    input [1:0] sel;
+    (* final_isolation_enable *)
+    output logic [1:0] final_isolation_enable;
+
+    always_comb
+    begin
+        if (sel == 2'b10) // Normal design operation
+            final_isolation_enable = 2'b10; 
+        else if (sel == 2'b11) // isolate
+            final_isolation_enable = 2'b11; // clamp
+        else if (sel == 2'b00) begin // consider local power and ground for corruption
+            if (power.state == ZEBU_UPF::FULL_ON && ground.state == ZEBU_UPF::FULL_ON) 
+                final_isolation_enable = 2'b10; // buffer
+            else
+                final_isolation_enable = 2'b00; // corrupt
+        end
+        else if (sel == 2'b01) begin // consider local ground for corruption
+            if (ground.state == ZEBU_UPF::FULL_ON)
+                final_isolation_enable = 2'b11; // clamp 
+            else
+                final_isolation_enable = 2'b00; // corrupt
+        end
+    end
+endmodule
+
+(* snps_upf_component, zebu_upf_nor_isolation_location_self_controller, skip_dont_touch, zebu_lp_debug_node, ufe_decompile *)
+module ZebuNorIsolationLocationSelfPolicy(isolation_control, isolation_sense, isolation_global_control, power, ground);
+    import ZEBU_UPF::*;
+    (* control, zebu_lp_debug_node *)
+    input wire isolation_control;
+    (* sense *)
+    input wire isolation_sense;
+    (* global_control *)
+    input wire isolation_global_control;
+    (* power *)
+    input supply_net_type power;
+    (* ground *)
+    input supply_net_type ground;
+    wire isolation_local_control ;
+    wire corruption_global_control_disabled;
+
+    wire runtime_isolation_control = isolation_global_control && isolation_local_control;
+    wire isolation_enable = isolation_control == isolation_sense;
+
+    (* zebu_lp_debug_node *)
+    logic [1:0] final_isolation_enable;
+
+    always_comb
+    begin
+        if (runtime_isolation_control == 1'b0) begin //NOR isolation feature is disabled
+            final_isolation_enable = 2'b10; // buffer
+        end else if (isolation_enable == 1'b1) begin //isolation policy is active
+            //consider local ground for corruption
+            if (corruption_global_control_disabled || ground.state == ZEBU_UPF::FULL_ON)
+                final_isolation_enable = 2'b11; // clamp 
+            else
+                final_isolation_enable = 2'b00; // corrupt
+        end else begin //normal operation
+            //consider local power and ground for corruption
+            if (corruption_global_control_disabled || (power.state == ZEBU_UPF::FULL_ON && ground.state == ZEBU_UPF::FULL_ON))
+                final_isolation_enable = 2'b10; // buffer
+            else
+                final_isolation_enable = 2'b00; // corrupt
+        end
+    end
+endmodule
+
+(* snps_upf_component, zebu_upf_pd_controller, skip_dont_touch, ufe_decompile, zebu_lp_debug_node *)
+module ZebuPowerDomain(upf_power_domain_state, primary_power, primary_ground, primary_simstate, isolation_controls);
+
+    import ZEBU_UPF::*;
+    (* primary_simstate, zebu_lp_debug_node *)
+    input power_state_simstate upf_power_domain_state;
+    (* primary_power *)
+    input supply_net_type primary_power;
+    (* primary_ground *)
+    input supply_net_type primary_ground;
+    (* primary_simstate_out *)
+    output power_state_simstate primary_simstate;
+    (* isolation_controls *)
+    input wire [0:0] isolation_controls;
+
+    wire isolation_global_control;
+    wire retention_global_control;
+
+    (* zebu_upf_simstate *)
+    ZEBU_UPF::power_state_simstate upf_simstate;
+    assign upf_simstate = upf_power_domain_state;
+
+    generate if (ZEBU_UPF::HAWK_NEW_INIT_FLOW == 0) begin
+        initial upf_simstate = NORMAL;
+    end
+    endgenerate
+
+    wire sva_init;
+
+    generate 
+    if (ENABLE_BUILTIN_ASSERTION) begin : SNPS_ZEBU_ASSERT
+    always @(posedge sva_init) begin
+        LP_PD_INIT_STATE : assert property(0);
+    end
+    always @(negedge upf_power_domain_state[0]) begin
+        LP_PD_PWRUP : assert property(0);
+    end
+    always @(posedge upf_power_domain_state[0]) begin
+        LP_PD_PWRDN : assert property(0);
+    end
+    end
+    endgenerate
+
+endmodule
+
+(* snps_upf_component, zebu_upf_hw_connect_pd_controller, skip_dont_touch, ufe_decompile, zebu_lp_debug_node *)
+module ZebuHwConnectPowerDomain(upf_power_domain_state, primary_power, primary_ground, primary_simstate, isolation_controls);
+
+    import ZEBU_UPF::*;
+    (* primary_simstate, zebu_lp_debug_node *)
+    input power_state_simstate upf_power_domain_state;
+    (* primary_power *)
+    input supply_net_type primary_power;
+    (* primary_ground *)
+    input supply_net_type primary_ground;
+    (* primary_simstate_out *)
+    output power_state_simstate primary_simstate;
+    (* isolation_controls *)
+    input wire [0:0] isolation_controls;
+
+    wire isolation_global_control;
+    wire retention_global_control;
+
+    ZEBU_UPF::power_state_simstate upf_simstate = NORMAL;
+    assign upf_simstate = upf_power_domain_state;
+
+    generate 
+    if (PD_ASSERTION) begin : SNPS_ZEBU_ASSERT
+    always @(negedge upf_power_domain_state[0]) begin
+        LP_PD_PWRUP : assert property(0);
+    end
+    always @(posedge upf_power_domain_state[0]) begin
+        LP_PD_PWRDN : assert property(0);
+    end
+    end
+    endgenerate
+
+endmodule
+
+(* snps_upf_component, zebu_upf_power_net_dump, skip_dont_touch, ufe_decompile *)
+module ZebuDumpPrimaryPowerNets(power,ground);
+    
+    import ZEBU_UPF::*;
+
+    (* primary_power_net *) 
+    input supply_net_type power;
+    (* primary_ground_net *) 
+    input supply_net_type ground;
+
+    wire sva_init;
+    
+    generate 
+    if (ENABLE_BUILTIN_ASSERTION) begin : SNPS_ZEBU_ASSERT
+    always @(posedge sva_init) begin
+        LP_PPN_INIT_STATE : assert property(0);
+        LP_PGN_INIT_STATE : assert property(0);
+    end
+
+    always @(posedge power[1]) begin
+        LP_PPN_ON : assert property(0);
+    end
+
+    always @(negedge power[1]) begin
+        LP_PPN_OFF : assert property(0);
+    end
+
+    always @(posedge ground[1]) begin
+        LP_PGN_ON : assert property(0);
+    end
+
+    always @(negedge ground[1]) begin
+        LP_PGN_OFF : assert property(0);
+    end
+    end
+    endgenerate
+
+endmodule
+
+(* snps_upf_component, zebu_upf_bias_state_supply_set, zebu_lp_debug_node, ufe_decompile *)
+//Supply set functions are not driven from outside 
+module Zebu_UPF_Bias_StateSupplySet(power_port, ground_port, nwell_port, pwell_port, supply_set_simstate, 
+        partial_on_is_full_on);
+    import ZEBU_UPF::*;
+    (* power, zebu_lp_debug_node *)
+    input ZEBU_UPF::supply_net_type power_port;
+    (* ground, zebu_lp_debug_node *)
+    input ZEBU_UPF::supply_net_type ground_port;
+    (* nwell, zebu_lp_debug_node *)
+    input ZEBU_UPF::supply_net_type nwell_port;
+    (* pwell, zebu_lp_debug_node *)
+    input ZEBU_UPF::supply_net_type pwell_port;
+    (* partial_on_is_full_on *)
+    input bit partial_on_is_full_on;
+
+    (* simstate, zebu_lp_debug_node *)
+    output ZEBU_UPF::power_state_simstate   supply_set_simstate = NORMAL;
+    ZEBU_UPF::power_state_simstate default_simstate;
+    ZEBU_UPF::supply_net_type power, ground;
+    ZEBU_UPF::supply_net_type pwell, nwell;
+    bit simstate_matched;
+
+
+    power_state_simstate  upf_simstate = NORMAL;
+
+    generate if (ZEBU_UPF::HAWK_NEW_INIT_FLOW) 
+    always@(*) begin
+        promote_partial_on_hawk(power_port, power, partial_on_is_full_on);
+        promote_partial_on_hawk(ground_port, ground, partial_on_is_full_on);
+        promote_partial_on_hawk(pwell_port, pwell, partial_on_is_full_on);
+        promote_partial_on_hawk(nwell_port, nwell, partial_on_is_full_on);
+    end
+    else
+    always@(*) begin
+        promote_partial_on(power_port, power, partial_on_is_full_on);
+        promote_partial_on(ground_port, ground, partial_on_is_full_on);
+        promote_partial_on(pwell_port, pwell, partial_on_is_full_on);
+        promote_partial_on(nwell_port, nwell, partial_on_is_full_on);
+    end
+    endgenerate
+       
+    always @(power or ground or pwell or nwell) begin
+        if ((power.state == ZEBU_UPF::FULL_ON) && (ground.state == ZEBU_UPF::FULL_ON) && (nwell.state == ZEBU_UPF::FULL_ON) && (pwell.state == ZEBU_UPF::FULL_ON)) begin
+            default_simstate = ZEBU_UPF::NORMAL;
+        end else begin
+            default_simstate = ZEBU_UPF::CORRUPT;
+        end
+    end
+    always @(upf_simstate)
+           supply_set_simstate = upf_simstate;
+
+endmodule
+
+
+(* snps_upf_component, zebu_upf_bias_supply_set, zebu_lp_debug_node, ufe_decompile *)
+module Zebu_UPF_BiasSupplySet(power_port,ground_port, nwell_port, pwell_port, supply_set_state,
+        partial_on_is_full_on);
+    import ZEBU_UPF::*;
+(* power_net, zebu_lp_debug_node *)
+    input ZEBU_UPF::supply_net_type power_port;
+(* ground_net, zebu_lp_debug_node *)
+    input ZEBU_UPF::supply_net_type ground_port;
+(* nwell_net, zebu_lp_debug_node *)
+    input ZEBU_UPF::supply_net_type nwell_port;
+(* pwell_net, zebu_lp_debug_node *)
+    input ZEBU_UPF::supply_net_type pwell_port;
+(* simstate, zebu_lp_debug_node *)
+    output ZEBU_UPF::power_state_simstate supply_set_state;
+    ZEBU_UPF::power_state_simstate upf_simstate;
+(* partial_on_is_full_on *)
+    input bit partial_on_is_full_on;
+
+	ZEBU_UPF::supply_net_type nwell, pwell;
+    ZEBU_UPF::supply_net_type power, ground;
+
+    generate if (ZEBU_UPF::HAWK_NEW_INIT_FLOW) 
+    always@(*) begin
+        promote_partial_on_hawk(power_port, power, partial_on_is_full_on);
+        promote_partial_on_hawk(ground_port, ground, partial_on_is_full_on);
+     	promote_partial_on_hawk(nwell_port, nwell, partial_on_is_full_on);
+     	promote_partial_on_hawk(pwell_port, pwell, partial_on_is_full_on);
+    end
+    else
+    always@(*) begin
+        promote_partial_on(power_port, power, partial_on_is_full_on);
+        promote_partial_on(ground_port, ground, partial_on_is_full_on);
+	    promote_partial_on(nwell_port, nwell, partial_on_is_full_on);
+     	promote_partial_on(pwell_port, pwell, partial_on_is_full_on);
+    end
+    endgenerate
+
+    always @(power or ground or pwell or nwell)
+    begin
+        if (power.state == ZEBU_UPF::FULL_ON && ground.state == ZEBU_UPF::FULL_ON && nwell.state == ZEBU_UPF::FULL_ON && pwell.state == ZEBU_UPF::FULL_ON) begin
+            supply_set_state = NORMAL; 
+        end
+        else begin
+            supply_set_state = CORRUPT;
+        end
+    end
+
+    assign upf_simstate = supply_set_state;
+
+endmodule
+
+(* snps_upf_component, zebu_upf_supply_set_controller, skip_dont_touch, ufe_decompile *)
+module ZebuBasicSupplySet(power_port,ground_port,supply_set_state,
+        partial_on_is_full_on);
+    import ZEBU_UPF::*;
+(* power_net, zebu_lp_debug_node *)
+    input ZEBU_UPF::supply_net_type power_port;
+(* ground_net, zebu_lp_debug_node *)
+    input ZEBU_UPF::supply_net_type ground_port;
+(* simstate, zebu_lp_debug_node *)
+    output ZEBU_UPF::power_state_simstate supply_set_state;
+    ZEBU_UPF::power_state_simstate upf_simstate;
+(* partial_on_is_full_on *)
+    input bit partial_on_is_full_on;
+
+    ZEBU_UPF::supply_net_type power, ground;
+
+    generate if (ZEBU_UPF::HAWK_NEW_INIT_FLOW) 
+    always@(*) begin
+        promote_partial_on_hawk(power_port, power, partial_on_is_full_on);
+        promote_partial_on_hawk(ground_port, ground, partial_on_is_full_on);
+    end
+    else
+    always@(*) begin
+        promote_partial_on(power_port, power, partial_on_is_full_on);
+        promote_partial_on(ground_port, ground, partial_on_is_full_on);
+    end
+    endgenerate
+
+always @(power or ground)
+    if (power.state == ZEBU_UPF::FULL_ON && ground.state == ZEBU_UPF::FULL_ON) begin
+    supply_set_state = NORMAL; 
+    end
+    else begin
+    supply_set_state = CORRUPT;
+    end
+
+    assign upf_simstate = supply_set_state;
+
+endmodule
+
+`define PowerSwitchBody(X)  \
+    always @(*) begin :EVAL_OUTPUT_SUPPLY \
+        SwitchState = 'h0; \
+        hasPartialOnInput = 1'b0; \
+        ``X`` = '{ZEBU_UPF::OFF, 'b0}; \
+        for (i = 0; i < errstate_count; i = i+1) begin \
+            if (errorStateControl[i] == 1'b1) begin \
+                ``X`` = '{ZEBU_UPF::UNDETERMINED, 'b0}; \
+                SwitchState[i+onstate_count+offstate_count] = 1'b1; \
+                break; \
+            end \
+        end \
+        if (SwitchState == 'h0) begin \
+            for (i = 0; i < offstate_count; i = i+1) begin \
+                if (offStateControl[i] == 1'b1) begin \
+                    ``X`` = '{ZEBU_UPF::OFF, 'b0}; \
+                    SwitchState[i+onstate_count] = 1'b1; \
+                    break; \
+                end \
+            end \
+        end \
+        if (SwitchState == 'h0) begin \
+            for (i = 0; i < onstate_count; i = i+1) begin \
+                if (onStateControls[i] == 1'b1) begin \
+                    if (inputSupply[i].state == ZEBU_UPF::FULL_ON) begin \
+                        ``X`` = inputSupply[i]; \
+                        SwitchState = 'h0; \
+                        SwitchState[i] = 1'b1; \
+                        break; \
+                    end \
+                    if (inputSupply[i].state == ZEBU_UPF::PARTIAL_ON) begin \
+                        ``X`` = inputSupply[i]; \
+                        SwitchState = 'h0; \
+                        SwitchState[i] = 1'b1; \
+                        hasPartialOnInput = 1'b1; \
+                    end \
+                    else if (hasPartialOnInput == 1'b0) begin \
+                        ``X`` = inputSupply[i]; \
+                        SwitchState = 'h0; \
+                        SwitchState[i] = 1'b1; \
+                    end \
+                end \
+            end \
+        end \
+        for (i = 0; i < control_count; i = i+1) begin \
+            if (control_driver_simstate[i] != ZEBU_UPF::NORMAL) begin \
+                ``X`` = '{ZEBU_UPF::UNDETERMINED, 'b0}; \
+                break; \
+            end \
+        end \
+        for (j = 0; j < ack_count; j = j+1) begin \
+            if (ack_expression_type[j] == 1'b0) begin \
+                if (``X``.state == ZEBU_UPF::FULL_ON) begin \
+                    ack[j] = ack_logic_value[j]; \
+                end else if (``X``.state == ZEBU_UPF::PARTIAL_ON) begin \
+                    if (partial_on_is_full_on == 1'b1) begin \
+                        ack[j] = ack_logic_value[j]; \
+                    end else begin \
+                        ack[j] = !ack_logic_value[j]; \
+                    end \
+                end else begin \
+                    ack[j] = !ack_logic_value[j]; \
+                end \
+            end else begin \
+                ack[j] = ack_logic_value[j]; \
+            end \
+        end \
+    end
+
+
+(* snps_upf_component, zebu_upf_psw_controller, skip_dont_touch, zebu_lp_debug_node, ufe_decompile *)
+module ZebuPowerSwitch(inputSupply, onStateControls, offStateControl,
+            errorStateControl, outputSupply, ack_logic_value, ack, ack_expression_type, partial_on_is_full_on);
+
+    import ZEBU_UPF::*;
+    (* input_supply *)
+    input ZEBU_UPF::supply_net_type [0:0] inputSupply;
+    (* onstate_controls, zebu_lp_debug_node *)
+    input wire [0:0] onStateControls;
+    (* offstate_control, zebu_lp_debug_node *)
+    input wire [0:0] offStateControl;
+    (* errorstate_control, zebu_lp_debug_node *)
+    input wire [0:0] errorStateControl;
+    (* output_supply *)
+    output ZEBU_UPF::supply_net_type outputSupply;
+    (* acknowledge, zebu_lp_debug_node *)
+    output reg [0:0] ack;
+    reg [31:0] i;
+    /// This node will get a [0..n] value assigned from instrumentation.
+    (* supplies_count *)
+    wire [31:0] onstate_count;
+    wire [31:0] offstate_count;
+    wire [31:0] errstate_count;
+
+    typedef enum {
+        INVALID
+    } SwitchStateType;
+
+    logic [0:0] SwitchState;
+
+    /// This port is connected upstream to a concat of the bool functions 
+    /// and/or constant values for each ack_port.
+    /// If no bool function or constant is specified for an ack_port, a '1' is inserted. 
+    (* ack_logic_value *)
+    input reg [0:0] ack_logic_value;
+
+    (* ack_port_count *)
+    wire [31:0] ack_count;
+
+    //type = 0 -> constant/no ack_logic_value
+    //type = 1 -> boolean expression
+    (* ack_expression_type *)
+    input reg [0:0] ack_expression_type;
+
+    (* partial_on_is_full_on *)
+    input bit partial_on_is_full_on;
+
+    reg [31:0] j;
+    reg hasPartialOnInput;
+
+    generate if (ZEBU_UPF::HAWK_NEW_INIT_FLOW == 0) begin
+        initial hasPartialOnInput = 1'b0;
+    end
+    endgenerate
+
+    /// simstate of driver domain of the control signals 
+    power_state_simstate [0:0] control_driver_simstate;
+    wire [31:0] control_count;
+
+    `PowerSwitchBody(outputSupply)
+
+//generate 
+//if (ENABLE_BUILTIN_ASSERTION) begin : SNPS_ZEBU_ASSERT 
+//
+//LP_PSW_STATE_CHANGE : assert property (@(SwitchState) 0);
+//
+//end 
+//endgenerate
+
+endmodule
+
+(* snps_upf_component, zebu_upf_delayed_psw_controller, zebu_lp_debug_node, ufe_decompile *)
+module ZebuDelayedPowerSwitch(inputSupply, onStateControls, offStateControl,
+            errorStateControl, composite_clock, outputSupply, ack_logic_value, ack, ack_expression_type, partial_on_is_full_on);
+
+    import ZEBU_UPF::*;
+    (* input_supply *)
+    input ZEBU_UPF::supply_net_type [0:0] inputSupply;
+    (* onstate_controls, zebu_lp_debug_node *)
+    input wire [0:0] onStateControls;
+    (* offstate_control, zebu_lp_debug_node *)
+    input wire [0:0] offStateControl;
+    (* errorstate_control, zebu_lp_debug_node *)
+    input wire [0:0] errorStateControl;
+   (* zebu_composite_clk *)
+   input wire composite_clock;
+    (* output_supply *)
+    output ZEBU_UPF::supply_net_type outputSupply;
+    (* acknowledge, zebu_lp_debug_node *)
+    output reg [0:0] ack;
+    reg [31:0] i;
+    /// This node will get a [0..n] value assigned from instrumentation.
+    (* supplies_count *)
+    wire [31:0] onstate_count;
+    wire [31:0] offstate_count;
+    wire [31:0] errstate_count;
+
+
+    typedef enum {
+        INVALID
+    } SwitchStateType;
+
+    logic [0:0] SwitchState;
+
+    /// This port is connected upstream to a concat of the bool functions 
+    /// and/or constant values for each ack_port.
+    /// If no bool function or constant is specified for an ack_port, a '1' is inserted. 
+    (* ack_logic_value *)
+    input reg [0:0] ack_logic_value;
+
+    (* ack_port_count *)
+    wire [31:0] ack_count;
+
+    //type = 0 -> constant/no ack_logic_value
+    //type = 1 -> boolean expression
+    (* ack_expression_type *)
+    input reg [0:0] ack_expression_type;
+
+    (* partial_on_is_full_on *)
+    input bit partial_on_is_full_on;
+
+    reg [31:0] j;
+    reg hasPartialOnInput = 1'b0;
+
+    /// simstate of driver domain of the control signals 
+    power_state_simstate [0:0] control_driver_simstate;
+    wire [31:0] control_count;
+
+    ZEBU_UPF::supply_net_type outputSupply_tmp;
+    `PowerSwitchBody(outputSupply_tmp)
+
+    //initial begin
+    //    outputSupply = '{ZEBU_UPF::OFF, 'b0};
+    //end
+    wire [31:0] delay_count;
+    ZEBU_UPF::supply_net_type [0:0] outputSupply_intermediate;
+    assign outputSupply_intermediate[0] = outputSupply_tmp;
+    initial begin : PSW_DELAYED_BLOCK_INIT
+        for (j = 1; j <= delay_count; j++) begin
+            outputSupply_intermediate[j] = '{ZEBU_UPF::OFF, 'b0};
+        end
+    end
+    always@(posedge composite_clock) begin : PSW_DELAYED_BLOCK
+        for (j = 1; j <= delay_count; j++) begin
+            outputSupply_intermediate[j] <= outputSupply_intermediate[j-1];
+        end
+    end
+    always_comb begin : PSW_DELAYED_OUT
+        outputSupply = outputSupply_intermediate[delay_count];
+    end
+//generate 
+//if (ENABLE_BUILTIN_ASSERTION) begin : SNPS_ZEBU_ASSERT 
+//
+//LP_PSW_STATE_CHANGE : assert property (@(SwitchState) 0);
+//
+//end 
+//endgenerate
+
+endmodule
+
+
+(* snps_upf_component, zebu_upf_psw_lw_controller, skip_dont_touch, zebu_lp_debug_node, ufe_decompile *)
+module ZebuPowerSwitchLW(onStateControls, ack_logic_value, ack_expression_type, ack);
+
+    (* onstate_controls, zebu_lp_debug_node *)
+    input wire [0:0] onStateControls;
+
+    /// This port is connected upstream to a concat of the bool functions 
+    /// and/or constant values for each ack_port.
+    /// If no bool function or constant is specified for an ack_port, a '1' is inserted. 
+    (* ack_logic_value *)
+    input reg [0:0] ack_logic_value;
+
+
+    //type = 0 -> constant/no ack_logic_value
+    //type = 1 -> boolean expression
+    (* ack_expression_type *)
+    input reg [0:0] ack_expression_type;
+
+    (* acknowledge, zebu_lp_debug_node *)
+    output reg [0:0] ack;
+
+    reg [3:0] i;
+    ///Replace this node during instrumentation by the number of on state
+    //expression.
+    (* supplies_count *)
+    wire [3:0] onstate_count;
+
+
+    ///Replace this node during instrumentation by the number of ack port 
+    (* ack_port_count *)
+    wire [3:0] ack_count;
+    reg [3:0] j;
+
+    ///Switch on/off state
+    bit switchState;
+
+    always @(*) begin :EVAL_ACK 
+        switchState = 1'b0;
+        for (i = 0; i < onstate_count; i = i+1) begin 
+           if (onStateControls[i] == 1'b1) begin 
+             switchState = 1'b1;
+           end 
+        end 
+
+        for (j = 0; j < ack_count; j = j+1) begin 
+            if (ack_expression_type[j] == 1'b0) begin 
+                if (switchState) begin 
+                    ack[j] = ack_logic_value[j]; 
+                end else begin 
+                    ack[j] = !ack_logic_value[j]; 
+                end 
+            end else begin 
+                ack[j] = ack_logic_value[j]; 
+            end 
+        end 
+    end
+
+endmodule
+
+
+(* snps_upf_component, zebu_upf_resolve_one_hot, ufe_decompile *)
+module ZebuResolveOneHot(a, b, c);
+    import ZEBU_UPF::*;
+    input ZEBU_UPF::supply_net_type a, b;
+    output ZEBU_UPF::supply_net_type c;
+    always @(a, b)
+        resolve_one_hot(a, b, c);
+endmodule
+
+(* snps_upf_component, zebu_upf_resolve_parallel, ufe_decompile *)
+module ZebuResolveParallel(a, b, c);
+    import ZEBU_UPF::*;
+    input ZEBU_UPF::supply_net_type a, b;
+    output ZEBU_UPF::supply_net_type c;
+    generate if (ZEBU_UPF::HAWK_NEW_INIT_FLOW) 
+    always @(a, b)
+        resolve_parallel_hawk(a, b, c);
+    else
+    always @(a, b)
+        resolve_parallel(a, b, c);
+    endgenerate
+endmodule
+
+(* snps_upf_component, zebu_upf_resolve_either, ufe_decompile *)
+module ZebuResolveEither(a,b,c);
+    import ZEBU_UPF::*;
+    input ZEBU_UPF::supply_net_type a, b;
+    output ZEBU_UPF::supply_net_type c;
+    always @(a, b)
+        resolve_net(a, b, c, 2'b10);
+endmodule
+
+(* snps_upf_component, zebu_upf_resolve_strong, ufe_decompile *)
+module ZebuResolveStrong(a,b,c);
+    import ZEBU_UPF::*;
+    input ZEBU_UPF::supply_net_type a, b;
+    output ZEBU_UPF::supply_net_type c;
+    always @(a, b)
+        resolve_net(a, b, c, 2'b01);
+endmodule
+
+(* snps_upf_component, zebu_upf_resolve_weak, ufe_decompile *)
+module ZebuResolveWeak(a,b,c);
+    import ZEBU_UPF::*;
+    input ZEBU_UPF::supply_net_type a, b;
+    output ZEBU_UPF::supply_net_type c;
+    always @(a, b)
+        resolve_net(a, b, c, 2'b00);
+endmodule
+
+(* snps_upf_component, zebu_upf_resolve_custom, ufe_decompile *) 
+module ZebuResolveCustom(a, b, c);
+    import ZEBU_UPF::*;
+    input ZEBU_UPF::supply_net_type a, b;
+    output ZEBU_UPF::supply_net_type c;
+
+    (* resolution_always_block *)
+    always @(a, b) begin 
+        resolve_net(a, b, c, 2'b00/*Dummy arg*/);
+    end
+endmodule
+
+(* snps_upf_component, zebu_upf_supply_net_driver, skip_dont_touch, ufe_decompile *)
+module ZebuSupplyNetDriver(out);
+    import ZEBU_UPF::*;
+    (* out, zebu_protected = 1 *)
+    output ZEBU_UPF::supply_net_type out;
+
+    generate if (ZEBU_UPF::HAWK_NEW_INIT_FLOW) begin : DUMMY_FLOPS
+        assign out.state = FULL_ON;
+        assign out.voltage = 1000000; 
+    end
+    else if (ZEBU_UPF::HAWK_FLOW) begin : SUPPLYNET_DRIVER_INIT
+        // Pravash :: initial blocks get created internally, hence skipping here ..
+    end
+    else begin
+        initial begin
+            out.state = FULL_ON;
+        end
+    end
+    endgenerate
+    
+    generate if (ZEBU_UPF::CONVERGE_FLOW == 1) begin : ZEBU_CONVERGE_FLOW 
+        ZEBU_UPF::supply_net_type out1;
+        assign out1 = out;
+
+        reg clk;
+        initial begin
+            clk = 1'b0;
+        end
+        always @(posedge clk) begin
+            out = out1;
+        end
+    end
+    endgenerate
+endmodule
+
+(* snps_upf_component, zebu_upf_supply_set, skip_dont_touch, zebu_lp_debug_node, ufe_decompile *)
+//Supply set functions are not driven from outside 
+module SNPS_ZEBU_UPF_SupplySet(power_port, ground_port, supply_set_simstate, 
+        partial_on_is_full_on);
+    import ZEBU_UPF::*;
+    (* power, zebu_lp_debug_node *)
+    input ZEBU_UPF::supply_net_type power_port;
+    (* ground, zebu_lp_debug_node *)
+    input ZEBU_UPF::supply_net_type ground_port;
+    (* partial_on_is_full_on *)
+    input bit partial_on_is_full_on;
+
+    (* simstate, zebu_lp_debug_node *)
+    output ZEBU_UPF::power_state_simstate   supply_set_simstate = NORMAL;
+    ZEBU_UPF::power_state_simstate default_simstate;
+    ZEBU_UPF::supply_net_type power, ground;
+    bit simstate_matched;
+
+
+    power_state_simstate  upf_simstate = NORMAL;
+
+    generate if (ZEBU_UPF::HAWK_NEW_INIT_FLOW) 
+    always@(*) begin
+        promote_partial_on_hawk(power_port, power, partial_on_is_full_on);
+        promote_partial_on_hawk(ground_port, ground, partial_on_is_full_on);
+    end
+    else
+    always@(*) begin
+        promote_partial_on(power_port, power, partial_on_is_full_on);
+        promote_partial_on(ground_port, ground, partial_on_is_full_on);
+    end
+    endgenerate
+       
+    always @(power or ground) begin
+        if ((power.state == ZEBU_UPF::FULL_ON) && (ground.state == ZEBU_UPF::FULL_ON)) begin
+            default_simstate = ZEBU_UPF::NORMAL;
+        end else begin
+            default_simstate = ZEBU_UPF::CORRUPT;
+        end
+    end
+    always @(upf_simstate)
+           supply_set_simstate = upf_simstate;
+
+endmodule
+
+// We introduce a dummy output port dummy_upf_corrupt and connect the same high conn
+// connected to it to upf_corrupt. This is needed because we reuse the trigger 
+// instrumentation code in zTopBuild from legacy and that code expects the simstate
+// net to be connected to an input port.
+(* snps_upf_component, zebu_upf_srsn_controller, ufe_decompile *)
+module Zebu_SRSN_Controller(power, ground, dummy_upf_corrupt, upf_corrupt);
+    import ZEBU_UPF::*;
+    (* power *)
+    input ZEBU_UPF::supply_net_type power;
+    (* ground *)
+    input ZEBU_UPF::supply_net_type ground;
+    (* upf_corrupt *)
+    output ZEBU_UPF::power_state_simstate dummy_upf_corrupt;
+    input ZEBU_UPF::power_state_simstate upf_corrupt;
+
+    wire srsn_global_ctrl;
+
+    always @(power or ground or srsn_global_ctrl)
+        if ((power.state == ZEBU_UPF::FULL_ON) && 
+                (ground.state == ZEBU_UPF::FULL_ON) || (!srsn_global_ctrl)) begin
+           dummy_upf_corrupt = NORMAL;
+        end
+        else begin
+           dummy_upf_corrupt = CORRUPT;
+        end
+
+endmodule
+
+(* snps_upf_component, zebu_upf_spa_controller, ufe_decompile *)
+module Zebu_SPA_Controller(upf_simstate_in, upf_simstate_out);
+    import ZEBU_UPF::*;
+    (* upf_simstate_input *)
+    input ZEBU_UPF::power_state_simstate upf_simstate_in;
+    (* upf_simstate_output *)
+    output ZEBU_UPF::power_state_simstate upf_simstate_out;
+
+    wire spa_global_ctrl;
+
+    always @(upf_simstate_in or spa_global_ctrl)
+        if (!spa_global_ctrl) begin
+           upf_simstate_out = NORMAL;
+        end
+        else begin
+           upf_simstate_out = upf_simstate_in;
+        end
+
+endmodule
+
+(* snps_upf_component, zebu_edge_detector, skip_dont_touch, ufe_decompile *)
+module ZebuEdgeDetector(input driver_clk, input sig, output sig_posedge, output sig_negedge);
+
+    logic initialized = 0;
+
+    always @(posedge driver_clk) begin
+        if (!initialized) 
+            initialized = 1'b1;
+    end
+
+    logic sig_prev;
+    always @(posedge driver_clk) begin
+      sig_prev  <= sig;
+    end
+    assign sig_posedge = initialized ? ((!sig_prev) && sig) : 0;
+    assign sig_negedge = initialized ? (sig_prev && (!sig)) : 0;
+
+endmodule
+
+(* snps_upf_component, zebu_upf_sync_controller, ufe_decompile *)
+module ZebuUpfSyncController(driver_clk, sig, sig_sync_1, sig_sync_2);
+input driver_clk; 
+input sig;
+output logic sig_sync_1;
+output logic sig_sync_2;
+
+always @(posedge driver_clk) begin
+    sig_sync_1 <= sig;
+end
+always @(posedge driver_clk) begin
+    sig_sync_2 <= sig_sync_1;
+end
+endmodule
+
+(* snps_upf_component, zebu_sync_edge_detector, ufe_decompile *)
+module ZebuSyncEdgeDetector(input driver_clk, input sig, output sig_posedge, output sig_negedge);
+
+    logic initialized = 0;
+
+    always @(posedge driver_clk) begin
+        if (!initialized) 
+            initialized = 1'b1;
+    end
+    logic sig_prev;
+    logic sig_prev1;
+
+    ////Synchronizing save/restore signal 
+    ZebuUpfSyncController sig_sync (driver_clk, sig, sig_prev1, sig_prev);
+
+    assign sig_posedge = initialized ? ((!sig_prev) && sig_prev1) : 0;
+    assign sig_negedge = initialized ? (sig_prev && (!sig_prev1)) : 0;
+
+endmodule
+
+(* snps_upf_component, zebu_upf_sync_retention_controller, zebu_lp_debug_node, ufe_decompile *)
+module SNPS_ZEBU_UPF_SYNC_Retention(hasSave, saveSignal, saveSense, 
+        hasSaveCond, saveCondition,
+        hasRestore, restoreSignal,restoreSense, 
+        hasRestoreCondition, restoreCond,
+        domainSimstate,
+        retention_global_control,
+        driver_clk,
+        sys_rst);
+
+    import ZEBU_UPF::*;
+    input hasSave; 
+    (* zebu_lp_debug_node *)
+    input wire saveSignal;
+    input [1:0] saveSense;
+    input hasSaveCond;
+    input saveCondition;
+    input hasRestore;
+    (* zebu_lp_debug_node *)
+    input wire restoreSignal;
+    input [1:0] restoreSense;
+    input hasRestoreCondition;
+    input restoreCond;
+    input ZEBU_UPF::power_state_simstate  domainSimstate;
+    input wire retention_global_control;
+   (* zebu_driver_clk *)
+    input driver_clk;
+    input sys_rst;
+
+    (*zebu_lp_debug_node *)
+    reg pwr_ret_ctrl_se = 1'b0;
+
+    (* zebu_lp_debug_node *)
+    logic gatedSave, gatedRestore, corruptMain = 0 , corruptShadow = 0;
+    logic [1:0] internalSaveSense = 2'b00; // 3 posedge, 2 negedge, 1 high, 0 low
+    logic [1:0]  internalRestoreSense = 2'b00; // 3 posedge, 2 negedge, 1 high, 0 low
+    logic syncSaveCond, syncRestoreCond;
+
+    reg  retention_local_control = 1'b1;
+
+    //create a loop register for local_control
+    logic local_control;
+    assign local_control = retention_local_control;
+
+    always@(posedge driver_clk)
+        retention_local_control = local_control;
+
+    wire runtime_retention_control = retention_global_control && retention_local_control;
+
+    logic internalSave,internalRestore;
+
+    logic internalSave_posedge,internalSave_negedge;
+    logic internalRestore_posedge, internalRestore_negedge;
+    ZebuSyncEdgeDetector save_edge(driver_clk, internalSave, internalSave_posedge, internalSave_negedge);
+    ZebuSyncEdgeDetector restore_edge(driver_clk, internalRestore, internalRestore_posedge, internalRestore_negedge);
+
+    logic tmp_save_cond;
+    logic tmp_restore_cond;
+
+    ////Synchronizing save condition
+    ZebuUpfSyncController save_cond_sync (driver_clk, saveCondition, tmp_save_cond, syncSaveCond);
+    ////Synchronizing restore condition
+    ZebuUpfSyncController restore_cond_sync (driver_clk, restoreCond, tmp_restore_cond, syncRestoreCond);
+
+    always @(domainSimstate or saveSignal) begin
+        if (hasSave === 1'b1) begin
+            internalSave <= saveSignal;
+            internalSaveSense <= saveSense;
+        end else begin
+            internalSaveSense <= 2'b11; //3 -posedge
+            if (domainSimstate === CORRUPT) begin
+                internalSave <= 1'b1;
+            end else if (domainSimstate === NORMAL) begin
+                internalSave <= 1'b0;
+            end
+        end
+    end
+
+    always @(domainSimstate or restoreSignal) begin
+        if (hasRestore === 1'b1) begin
+            internalRestore <= restoreSignal;
+            internalRestoreSense <= restoreSense;
+        end else begin
+            internalRestoreSense <= 2'b11; //3 -posedge
+            if (domainSimstate === CORRUPT) begin
+                internalRestore <= 1'b0;
+            end else if (domainSimstate === NORMAL) begin
+                internalRestore <= 1'b1;
+            end
+        end
+    end
+
+    logic gatedSave_tmp, gatedRestore_tmp;
+    always @(internalSave or syncSaveCond) begin
+        if (internalSaveSense === 2'b11) begin
+            // posedge save
+            gatedSave_tmp <= internalSave_posedge && syncSaveCond && runtime_retention_control;
+        end else if (internalSaveSense == 2'b10) begin
+            // negedge save
+            gatedSave_tmp <= internalSave_negedge && syncSaveCond && runtime_retention_control;
+        end else if (internalSaveSense == 2'b01) begin
+            // high save
+            gatedSave_tmp <= internalSave && syncSaveCond && runtime_retention_control;
+        end else begin
+            // low save
+            gatedSave_tmp <= !internalSave && syncSaveCond && runtime_retention_control;
+        end
+    end
+
+    always @(internalRestore or syncRestoreCond) begin
+        if (internalRestoreSense === 2'b11 ) begin
+            // posedge restore
+            gatedRestore_tmp <= internalRestore_posedge && syncRestoreCond && runtime_retention_control;
+        end else if (internalRestoreSense == 2'b10) begin
+            // negedge restore
+            gatedRestore_tmp <= internalRestore_negedge && syncRestoreCond && runtime_retention_control;
+        end else if (internalRestoreSense == 2'b01) begin
+            // high restore
+            gatedRestore_tmp <= internalRestore && syncRestoreCond && runtime_retention_control;
+        end else begin
+            // low restore
+            gatedRestore_tmp <= !internalRestore && syncRestoreCond && runtime_retention_control;
+        end
+    end
+
+    logic gatedSave_negedge, gatedSave_posedge;
+    logic gatedRestore_negedge, gatedRestore_posedge;
+    ZebuSyncEdgeDetector gatedSave_edge(driver_clk, gatedSave_tmp, gatedSave_posedge, gatedSave_negedge);
+    ZebuSyncEdgeDetector gatedRestore_edge(driver_clk, gatedRestore_tmp, gatedRestore_posedge, gatedRestore_negedge);
+
+    logic createEdge;
+    // for both level sensitive , we will create edge sensitive
+    assign createEdge = (internalRestoreSense <=2'b01 && internalSaveSense <=2'b01);
+    assign gatedSave = createEdge ? gatedSave_negedge : gatedSave_tmp;
+    assign gatedRestore = createEdge ? gatedRestore_negedge : gatedRestore_tmp;
+
+    always @(posedge driver_clk or negedge sys_rst)
+    begin
+        if (sys_rst === 1'b0)  begin
+            pwr_ret_ctrl_se = 0;
+        end
+        else begin
+            if (gatedRestore == 1'b1) 
+                pwr_ret_ctrl_se = 1'b0;
+            else if (gatedSave == 1'b1) 
+                pwr_ret_ctrl_se = 1'b1;
+        end
+    end
+
+endmodule
+
+
+(* snps_upf_component, zebu_upf_retention_controller, skip_dont_touch, zebu_lp_debug_node, ufe_decompile *)
+module SNPS_ZEBU_UPF_Retention(hasSave, saveSignal, saveSense, 
+        hasSaveCond, saveCondition,
+        hasRestore, restoreSignal,restoreSense, 
+        hasRestoreCondition, restoreCond,
+        retCondition,
+        domainSimstate,
+        retSimstate,
+        retention_global_control,
+        driver_clk);
+
+    import ZEBU_UPF::*;
+    input hasSave; 
+    (* zebu_lp_debug_node *)
+    input wire saveSignal;
+    input integer saveSense;
+    input hasSaveCond;
+    input saveCondition;
+    input hasRestore;
+    (* zebu_lp_debug_node *)
+    input wire restoreSignal;
+    input integer restoreSense;
+    input hasRestoreCondition;
+    input restoreCond;
+    input retCondition;
+    input ZEBU_UPF::power_state_simstate  domainSimstate;
+    input ZEBU_UPF::power_state_simstate  retSimstate;
+    input wire retention_global_control;
+   (* zebu_driver_clk *)
+    input driver_clk;
+
+    (* zebu_lp_debug_node *)
+    logic gatedSave, gatedRestore, corruptMain = 0, corruptShadow = 0, isSaveAndRestoreEvent = 0;
+    int internalSaveSense = 0; // 3 posedge, 2 negedge, 1 high, 0 low
+    int  internalRestoreSense = 0; // 3 posedge, 2 negedge, 1 high, 0 low
+
+    reg  retention_local_control = 1'b1;
+
+    //create a loop register for local_control
+    logic local_control;
+    assign local_control = retention_local_control;
+
+    always@(posedge driver_clk)
+        retention_local_control = local_control;
+
+    wire runtime_retention_control = retention_global_control && retention_local_control;
+
+    logic internalSave,internalRestore;
+
+    logic internalSave_posedge,internalSave_negedge;
+    logic internalRestore_posedge, internalRestore_negedge;
+    ZebuEdgeDetector save_edge(driver_clk, internalSave, internalSave_posedge, internalSave_negedge);
+    ZebuEdgeDetector restore_edge(driver_clk, internalRestore, internalRestore_posedge, internalRestore_negedge);
+    
+    always @(domainSimstate or saveSignal) begin
+        if (hasSave === 1'b1) begin
+            internalSave <= saveSignal;
+            internalSaveSense <= saveSense;
+        end else begin
+            internalSaveSense <= 3;
+            if (domainSimstate === CORRUPT) begin
+                internalSave <= 1'b1;
+            end else if (domainSimstate === NORMAL) begin
+                internalSave <= 1'b0;
+            end
+        end
+    end
+
+    always @(domainSimstate or restoreSignal) begin
+        if (hasRestore === 1'b1) begin
+            internalRestore <= restoreSignal;
+            internalRestoreSense <= restoreSense;
+        end else begin
+            internalRestoreSense <= 3;
+            if (domainSimstate === CORRUPT) begin
+                internalRestore <= 1'b0;
+            end else if (domainSimstate === NORMAL) begin
+                internalRestore <= 1'b1;
+            end
+        end
+    end
+
+    logic gatedSave_tmp, gatedRestore_tmp;
+    always @(internalSave or saveCondition) begin
+        if (internalSaveSense === 3) begin
+            // In case of posedge save, change gatedSave only if corruptShadow is false
+            // and trigger a positive edge only for one driver clock duration
+            gatedSave_tmp <= internalSave_posedge && saveCondition && runtime_retention_control;
+        end else if (internalSaveSense == 2) begin
+            // In case of negedge save, change gatedSave only if corruptShadow is false
+            // and trigger a positive edge only for one driver clock duration
+            gatedSave_tmp <= internalSave_negedge && saveCondition && runtime_retention_control;
+        end else if (internalSaveSense == 1) begin
+            // In case of high save, change gatedSave to true or false based on 
+            // corruptShadow is false or true 
+            gatedSave_tmp <= internalSave && saveCondition && runtime_retention_control;
+        end else begin
+            // In case of low save, change gatedSave to true or false based on 
+            // corruptShadow is false or true
+            gatedSave_tmp <= !internalSave && saveCondition && runtime_retention_control;
+        end
+    end
+
+    always @(internalRestore or restoreCond) begin
+        if (internalRestoreSense === 3) begin
+            // posedge restore
+            gatedRestore_tmp <= internalRestore_posedge && restoreCond && runtime_retention_control;
+        end else if (internalRestoreSense == 2) begin
+            // negedge restore
+            gatedRestore_tmp <= internalRestore_negedge && restoreCond && runtime_retention_control;
+        end else if (internalRestoreSense == 1) begin
+            // high restore
+            gatedRestore_tmp <= internalRestore && restoreCond && runtime_retention_control;
+        end else begin
+            // low restore
+            gatedRestore_tmp <= !internalRestore && restoreCond && runtime_retention_control;
+        end
+    end
+
+    assign gatedSave =  corruptShadow ? 1'b0 : gatedSave_tmp;
+    assign gatedRestore =  (corruptMain || domainSimstate == CORRUPT) ? 1'b0 : gatedRestore_tmp;
+
+    always_comb begin
+        if ((internalSaveSense == 0 || internalSaveSense == 1) &&
+                (internalRestoreSense == 0 || internalRestoreSense == 1)) begin
+            if (gatedSave_tmp && gatedRestore_tmp)
+                isSaveAndRestoreEvent <= 1'b1;
+            else
+                isSaveAndRestoreEvent <= 1'b0;
+        end
+    end
+
+    always_comb begin
+        if (retSimstate == CORRUPT || isSaveAndRestoreEvent == 1'b1 || ((retCondition == 1'b0) && (domainSimstate !== NORMAL)))
+            corruptShadow <= 1'b1;
+        else 
+            corruptShadow <= 1'b0;
+    end
+
+    always_comb begin
+        if (domainSimstate === NORMAL && isSaveAndRestoreEvent === 1'b1)
+        begin
+            corruptMain <= 1'b1;
+        end else begin
+            corruptMain <= 1'b0;
+        end
+    end
+
+    wire sva_init;
+
+    generate 
+    if (ENABLE_BUILTIN_ASSERTION) begin : SNPS_ZEBU_ASSERT
+    always @(posedge sva_init) begin
+        LP_RET_PWR_INIT : assert property(0);
+        LP_SAVE_INIT : assert property(0);
+        LP_RESTORE_INIT : assert property(0);
+    end
+
+    always @(posedge retSimstate[0]) begin
+        LP_RET_PWR_OFF : assert property(0);
+    end
+
+    always @(negedge gatedSave) begin
+        LP_SAVE_OFF : assert property(0);
+    end
+
+    bit saveClkEdge1, saveClkEdge2;
+    assign saveClkEdge1 = gatedSave && (retSimstate == NORMAL);
+    always @(posedge saveClkEdge1) begin
+        LP_SAVE_ON : assert property(0);
+    end
+    assign saveClkEdge2 = gatedSave && (retSimstate == CORRUPT);
+    always @(posedge saveClkEdge2) begin
+        LP_SAVE_RETPWRDN : assert property(0);
+    end
+
+    always @(negedge gatedRestore) begin
+        LP_RESTORE_OFF : assert property(0);
+    end
+
+    bit restoreClkEdge1, restoreClkEdge2;
+    assign restoreClkEdge1 = gatedRestore && (retSimstate == NORMAL);
+    always @(posedge restoreClkEdge1) begin
+        LP_RESTORE_ON : assert property(0);
+    end
+    assign restoreClkEdge2 = gatedRestore && (retSimstate == CORRUPT);
+    always @(posedge restoreClkEdge2) begin
+        LP_RESTORE_RETPWRDN : assert property(0);
+    end
+
+    end
+    endgenerate
+
+endmodule
+
+(* snps_upf_component, zebu_upf_memory_output_2X1_mux, ufe_decompile *)
+module ZEBU_UPF_Memory_Output_2X1_Mux (input logic_in, input random_logic, input sel, output logic_out);
+    assign logic_out = (sel == 1'b1) ? random_logic : logic_in;
+endmodule
+
+(* snps_upf_component, zebu_upf_retention_2X1_mux, ufe_decompile *)
+module ZEBU_UPF_Retention_2X1_Mux(input zero, input one, input sel, output out);
+    assign out = (sel==1'b1)?one:zero;
+endmodule
+
+(* snps_upf_component, zebu_upf_retention_converge_sl_rl, ufe_decompile *)
+module Zebu_RetentionConvergeSLRL(in, out, qsave, save, restore);
+
+  input in;
+  output out; 
+  output reg qsave = 1'b0;
+  input reg save;
+  input reg restore;
+
+  always@(save) begin
+    if(save == 1'b1) 
+      qsave <= out;
+  end
+
+  assign out = (restore == 1'b1) ? qsave : in;
+
+endmodule 
+
+(* snps_upf_component, zebu_upf_retention_converge_sl_re, ufe_decompile *)
+module Zebu_RetentionConvergeSLRE(in, out, qsave, save, restore);
+
+  input in;
+  output out; 
+  output reg qsave = 1'b0;
+  input reg save;
+  input reg restore;
+
+  always@(save) begin
+    if(save == 1'b1) 
+      qsave <= out;
+  end
+
+  assign out = (restore == 1'b1) ? qsave : in;
+
+endmodule
+
+(* snps_upf_component, zebu_upf_retention_converge_se_rl, ufe_decompile *)
+module Zebu_RetentionConvergeSERL(in, out, qsave, save, restore);
+
+  input in;
+  output out; 
+  output reg qsave = 1'b0;
+  input reg save;
+  input reg restore;
+
+  always@(posedge save) begin
+      qsave <= out;
+  end         
+              
+  assign out = (restore == 1'b1) ? qsave : in;
+
+endmodule
+
+(* snps_upf_component, zebu_upf_retention_converge_se_re, ufe_decompile *)
+module Zebu_RetentionConvergeSERE(in, out, qsave, save, restore);
+
+  input in;
+  output out; 
+  output reg qsave = 1'b0;
+  input reg save;
+  input reg restore;
+
+  always@(posedge save) begin
+      qsave <= out;
+  end         
+              
+  assign out = (restore == 1'b1) ? qsave : in;
+
+endmodule
+
+(* snps_upf_component, zebu_upf_retention_black_box_sl_rl, ufe_decompile *)
+module Zebu_RetentionBlackBoxSLRL(in, driver_clk, event_async, event_sync, out, qsave, save, restore);
+
+  input in; 
+  (* zebu_driver_clk *)
+  input driver_clk;
+  input event_async;
+  input event_sync; 
+  output out; 
+  output reg qsave = 1'b0; 
+  input reg save; 
+  input reg restore;
+
+  reg sel_r = 1'b0;
+  reg restore_r;
+
+  always@(posedge driver_clk)
+    restore_r <= restore;
+  wire q;
+  wire sel;
+
+  always@(posedge driver_clk) begin
+    if(save == 1'b1) begin
+      qsave <= q;
+    end
+  end
+  
+  always@(posedge driver_clk) begin
+    sel_r <= sel;
+  end  
+  
+  assign out = q;
+  //ZEBU_UPF_Retention_2X1_Mux mux(.one(qsave), .zero(in), .sel(sel), .out(q));
+  assign sel = restore | ( sel_r & ~event_async &( ~event_sync | restore_r ) );
+  
+endmodule
+
+(* snps_upf_component, zebu_upf_retention_black_box_sl_re, ufe_decompile *)
+module Zebu_RetentionBlackBoxSLRE(in, driver_clk, event_async, event_sync, out, qsave, save, restore);
+
+  input in; 
+  (* zebu_driver_clk *)
+  input driver_clk;
+  input event_async;
+  input event_sync; 
+  output out; 
+  output reg qsave = 1'b0; 
+  input reg save; 
+  input reg restore;
+
+  reg sel_r = 1'b0;
+  wire restore_posedge;
+  assign restore_posedge = restore;
+  wire q;
+  wire sel;
+
+  always@(posedge driver_clk) begin
+    if(save == 1'b1) begin
+      qsave <= q;
+    end
+  end
+  
+  always@(posedge driver_clk) begin
+    sel_r <= sel;
+  end  
+  
+  assign out = q;
+  //ZEBU_UPF_Retention_2X1_Mux mux(.one(qsave), .zero(in), .sel(sel), .out(q));
+  assign sel = ~event_async & ( restore_posedge | ( sel_r & ~event_sync ) );
+  
+endmodule
+
+(* snps_upf_component, zebu_upf_retention_black_box_se_rl, ufe_decompile *)
+module Zebu_RetentionBlackBoxSERL(in, driver_clk, event_async, event_sync, out, qsave, save, restore);
+
+  input in; 
+  (* zebu_driver_clk *)
+  input driver_clk;
+  input event_async;
+  input event_sync; 
+  output out; 
+  output reg qsave = 1'b0; 
+  input reg save; 
+  input reg restore;
+
+  reg sel_r = 1'b0;
+  reg restore_r;
+  wire save_posedge;
+  wire q1;
+
+  assign save_posedge = save;
+  always@(posedge driver_clk)
+    restore_r <= restore;
+  reg q_r = 1'b0;
+  wire q;
+  wire sel;
+
+  always@(posedge driver_clk) begin
+    q_r <= q;
+  end
+  always@(posedge driver_clk) begin
+    if(save_posedge == 1'b1) begin
+      qsave <= q_r;
+    end
+  end
+  
+  always@(posedge driver_clk) begin
+    sel_r <= sel;
+  end  
+  
+  assign out = q;
+  assign q1 = (save_posedge==1'b1)? q_r: qsave;
+  //ZEBU_UPF_Retention_2X1_Mux mux(.one(q1), .zero(in), .sel(sel), .out(q));
+  assign sel = restore | ( sel_r & ~event_async &( ~event_sync | restore_r ) );
+
+endmodule
+
+(* snps_upf_component, zebu_upf_retention_black_box_se_re, ufe_decompile *)
+module Zebu_RetentionBlackBoxSERE(in, driver_clk, event_async, event_sync, out, qsave, save, restore);
+
+  input in; 
+  (* zebu_driver_clk *)
+  input driver_clk;
+  input event_async;
+  input event_sync; 
+  output out; 
+  output reg qsave = 1'b0; 
+  input reg save; 
+  input reg restore;
+
+  reg sel_r = 1'b0;
+  wire q1;
+  wire restore_posedge;
+  assign restore_posedge = restore;
+  wire save_posedge;
+  assign save_posedge = save;
+
+  reg q_r = 1'b0;
+  wire q;
+  wire sel;
+
+  always@(posedge driver_clk) begin
+    q_r <= q;
+  end
+
+  always@(posedge driver_clk) begin
+    if(save_posedge == 1'b1) begin
+      qsave <= q_r;
+    end
+  end
+  
+  always@(posedge driver_clk) begin
+    sel_r <= sel;
+  end  
+  
+  assign out = q;
+  assign q1 = (save_posedge==1'b1)? q_r: qsave;
+  //ZEBU_UPF_Retention_2X1_Mux mux2(.one(q1), .zero(in), .sel(sel), .out(q));
+  assign sel = ~event_async & ( restore_posedge | ( sel_r & ~event_sync ) );
+
+endmodule
+
+(* snps_upf_component, zebu_upf_supply_on_black_box, ufe_decompile *)
+module ZebuSupplyOnBlackBox(supply_net, supply_en, supply_val);
+(* supply_net *)
+   input logic supply_net;
+(* supply_en *)
+   input supply_en;
+(* supply_val *)
+   input int supply_val;
+endmodule
+
+(* snps_upf_component, zebu_upf_supply_off_black_box, ufe_decompile *)
+module ZebuSupplyOffBlackBox(supply_net, supply_dis);
+(* supply_net *)
+   input logic supply_net;
+(* supply_dis *)
+   input supply_dis;
+endmodule
+
+(* snps_upf_component, zebu_power_top_black_box, ufe_decompile *)
+module ZebuPowerTopBlackBox();
+    logic clk = 1'b0;
+    logic q = 1'b0;
+    logic d = 1'b0;
+    always@(posedge clk)
+        q <= d;
+
+   generate if (ZEBU_UPF::HAWK_NEW_INIT_FLOW) begin : DUMMY_FLOP
+        reg dummy_clk;
+        always @(posedge dummy_clk) begin
+            d <= 0; // value doesn't matter as the dummy flop is never expected to trigger
+        end
+        always @(posedge dummy_clk) begin
+            clk <= 0; // value doesn't matter as the dummy flop is never expected to trigger
+        end
+   end
+   endgenerate
+endmodule
+
+(* snps_upf_component, zebu_port_state, ufe_decompile *)
+module ZebuPortState(root_net, SupplyState);
+
+import ZEBU_UPF::*;
+
+(* root_supply *)
+input ZEBU_UPF::supply_net_type root_net;
+
+(* root_supply_state *)
+output bit [0:0] SupplyState;
+
+logic [0:0] [1:0] SupplyStateType;
+logic [0:0] [31:0] SupplyStateNom;
+logic [0:0] [31:0] SupplyStateMin;
+logic [0:0] [31:0] SupplyStateMax; 
+wire [31:0] state_count;
+
+typedef enum  {
+    INVALID
+} portStateType;
+
+always @(root_net) begin : EVAL_PORT_STATE
+    SupplyState = 'h0;
+    for (int i = 0; i < state_count; i = i+1) begin
+        case (SupplyStateType[i])
+            2'b00:
+            begin
+                if (root_net.state == ZEBU_UPF::OFF) begin
+                    SupplyState[i] = 1'b1;
+                end
+            end
+            2'b01:
+            begin
+                if ((root_net.state == ZEBU_UPF::FULL_ON)
+                    && (root_net.voltage == SupplyStateNom[i])) begin
+                    SupplyState[i] = 1'b1;
+                end
+            end
+            default:
+            begin
+                if ((root_net.state == ZEBU_UPF::FULL_ON) 
+                    && (root_net.voltage >= SupplyStateMin[i]) 
+                    && (root_net.voltage <= SupplyStateMax[i])) begin
+                    SupplyState[i] = 1'b1;
+                end
+            end
+        endcase
+    end
+end
+
+//generate 
+//if (ENABLE_BUILTIN_ASSERTION) begin : SNPS_ZEBU_ASSERT 
+//
+//LP_PORT_STATE_CHANGE : assert property (@(SupplyState) 0);
+//
+//end 
+//endgenerate
+
+endmodule
+
+(* snps_upf_component, zebu_dummy_pst, ufe_decompile, zebu_lp_debug_node *)
+module ZebuDummyPstState(design_state);
+(* design_state_attr *)
+input bit [0:0] design_state;
+
+typedef enum bit [31:0]  {
+    INVALID_STATE
+} pstStateType;
+(* zebu_lp_debug_node *)
+pstStateType designState;
+
+wire [12:0] stateCount;
+always_comb 
+begin : EVAL_PST_STATE
+    designState = INVALID_STATE;
+    for (int j = 0 ;j < stateCount; j = j+1) begin
+        if (design_state[j] == 1'b1)
+            designState = j+1;
+    end
+end
+endmodule
+
+(* snps_upf_component, zebu_pst, ufe_decompile *)
+module ZebuPstState(design_state);
+
+(* zebu_lp_internal_node, design_state_attr *)
+input bit [0:0] design_state;
+typedef enum  {
+    INVALID_STATE
+} pstStateType;
+(* zebu_lp_debug_node *)
+pstStateType designState;
+
+typedef enum {
+    INVALID_TRANSITION
+} pstTransitionType;
+
+(* zebu_lp_internal_node *)
+bit [0:0] design_state_past;
+(* zebu_lp_internal_node *)
+logic [0:0] pst_transtition;
+(* zebu_lp_internal_node *)
+wire [12:0] stateCount;
+
+always_comb 
+begin : EVAL_PST_TRANSITION
+    pst_transtition = 'h0;
+    for (int j = 0 ;j <stateCount; j = j+1) begin
+        if (design_state[j] == 1'b1 && design_state_past[j] == 1'b0) begin
+            // some transition happened
+            for (int i = 0 ; i < stateCount; i = i +1) begin
+                if(design_state_past[i] == 1'b1 && design_state[i] == 1'b0) begin
+                    pst_transtition[stateCount*i+j] = 1'b1;
+                end
+            end
+        end
+    end
+end
+
+always_comb 
+begin : EVAL_PST_STATE
+    for (int j = 0 ;j < stateCount; j = j+1) begin
+        if (design_state[j] == 1'b1)
+            designState = j+1;
+    end
+end
+
+endmodule
+
+(* snps_upf_component, upf2sv_power_vct, ufe_decompile *)
+module ZEBU_UPF_upf2sv_power_vct (hdl_net, supply_net, partial_on_is_full_on);
+import ZEBU_UPF::*;
+input ZEBU_UPF::supply_net_type supply_net;
+input bit partial_on_is_full_on;
+output logic hdl_net;
+    always @(*)
+    if (supply_net.state == ZEBU_UPF::OFF || supply_net.state ==  ZEBU_UPF::FULL_ON ||
+                                             supply_net.state ==  ZEBU_UPF::UNDETERMINED)
+        hdl_net = supply_net.state ==  ZEBU_UPF::FULL_ON;
+    else  
+        hdl_net = partial_on_is_full_on;
+endmodule
+
+(* snps_upf_component, upf2sv_ground_vct, ufe_decompile *)
+module ZEBU_UPF_upf2sv_ground_vct(hdl_net, supply_net, partial_on_is_full_on);
+import ZEBU_UPF::*;
+input ZEBU_UPF::supply_net_type supply_net;
+input bit partial_on_is_full_on;
+output logic hdl_net;
+always @(*)
+    if (supply_net.state == ZEBU_UPF::OFF || supply_net.state ==  ZEBU_UPF::FULL_ON ||
+                                             supply_net.state ==  ZEBU_UPF::UNDETERMINED)
+        hdl_net = supply_net.state ==  ZEBU_UPF::OFF;
+    else  
+        hdl_net = ~partial_on_is_full_on;
+endmodule
+
+(* snps_upf_component, sv2upf_power_volt_vct, ufe_decompile*)
+module ZEBU_UPF_sv2upf_power_volt_vct(hdl_net, voltage, supply_net);
+import ZEBU_UPF::*;
+output ZEBU_UPF::supply_net_type supply_net;
+input logic hdl_net;
+input bit [31:0] voltage;
+    always @(*)
+        case (hdl_net)
+            1'b0: supply_net = '{ZEBU_UPF::OFF, 0};
+            1'b1: supply_net = '{ZEBU_UPF::FULL_ON, voltage};
+        endcase
+endmodule
+
+
+(* snps_upf_component, sv2upf_power_vct, ufe_decompile*)
+module ZEBU_UPF_sv2upf_power_vct(hdl_net, supply_net);
+import ZEBU_UPF::*;
+output ZEBU_UPF::supply_net_type supply_net;
+input logic hdl_net;
+    always @(hdl_net)
+        case (hdl_net)
+            1'b0: supply_net.state = ZEBU_UPF::OFF;
+            1'b1: supply_net.state = ZEBU_UPF::FULL_ON;
+        endcase
+endmodule
+
+(* snps_upf_component, sv2upf_ground_vct, ufe_decompile*)
+module ZEBU_UPF_sv2upf_ground_vct (hdl_net, supply_net);
+import ZEBU_UPF::*;
+output ZEBU_UPF::supply_net_type supply_net;
+input logic hdl_net;
+always @(hdl_net)
+case (hdl_net)
+    1'b0: supply_net.state = ZEBU_UPF::FULL_ON;
+    1'b1: supply_net.state = ZEBU_UPF::OFF;
+    endcase
+endmodule
+
+(* snps_upf_component, zebu_mem_dummy_selector_driver, ufe_decompile *)
+module ZEBU_UPF_mem_dummy_selector_driver(out);
+output out;
+endmodule
+
+(* snps_upf_component, zebu_potential_memory_detector, ufe_decompile *)
+module ZEBU_UPF_potential_memory_detector(isSinglePinRet, isRestoreLevel, mem_name, gatedSave, gatedRestore, upf_normal, writeEnable, corruptEnable, designClk, asyncReset);
+
+(* isSinglePinRet *)
+input isSinglePinRet;
+(* isRestoreLevel *)
+input isRestoreLevel;
+(* mem_name *)
+input mem_name;
+(* gated_save *)
+input gatedSave;
+(* gated_restore *)
+input gatedRestore;
+(* upf_normal *)
+input upf_normal;
+input designClk;
+input asyncReset;
+(* write_enable *)
+output logic writeEnable = 1;
+(* corruptEnable *)
+output logic corruptEnable;
+
+logic isSaveActivated;     // keeps note of whether save has been asserted or not
+logic clearIsSave = 0;     // to clear isSaveActivated signal
+logic corruptEnable_temp = 0;
+logic corruptEnable_local = 0;
+logic upf_normal_local;
+
+//Conventionally, upf_normal is opposite in polarity to upf_simstate, except in converge flow and
+//PC flow, where it is same as upf_simstate. Here we construct the logic based on upf_normal_local
+//which is always intended to be opposite in polarity to upf_simstate, irrespective of the flow. 
+
+generate 
+    if (ZEBU_UPF::CONVERGE_FLOW == 1 || ZEBU_UPF::PC_FLOW == 1 || (ZEBU_UPF::HAWK_FLOW == 1)) begin : ZEBU_CONVERGE_FLOW
+       assign upf_normal_local = ~upf_normal;
+    end
+    else begin
+       assign upf_normal_local = upf_normal;
+    end
+endgenerate
+
+logic isSaveActivated_temp = 0;
+
+always@(negedge gatedRestore or posedge gatedSave) begin
+    if (gatedSave === 1'b1) clearIsSave = 0;
+    else clearIsSave = 1;
+end
+
+always@(negedge gatedSave or posedge clearIsSave) begin
+    if (clearIsSave === 1'b1) isSaveActivated_temp = 0;
+    else isSaveActivated_temp = 1;
+end
+
+//for single-pin level sensitive retention case, isSaveActivated would be same as gatedRestore
+//and corruptEnable would be active only during power off period
+assign isSaveActivated = (isSinglePinRet == 1'b1 && isRestoreLevel == 1'b1) ? gatedRestore : isSaveActivated_temp;
+assign corruptEnable = (isSinglePinRet == 1'b1 && isRestoreLevel == 1'b1) ? ~upf_normal_local : corruptEnable_local;
+
+always@(negedge upf_normal_local or posedge gatedRestore) begin
+    if (upf_normal_local === 1'b0) corruptEnable_temp = isSaveActivated;
+    else corruptEnable_temp = 0;
+end
+
+
+// memory write:
+// if save asserted - disable memory write from negedge of gatedSave till negedge of gatedRestore
+// if no save - disable it just during power off period
+
+always@(*) begin
+    if (isSaveActivated === 1'b1) writeEnable = 0;
+    else writeEnable = upf_normal_local;
+end
+
+// memory corruption:
+// if save asserted - enable corruption from power off till posedge of gatedRestore
+// if no save - enable it only till power goes on
+
+always@(*) begin
+    if (corruptEnable_temp === 1'b1) corruptEnable_local = 1;
+    else corruptEnable_local = ~upf_normal_local;
+end
+
+endmodule
+
+(* snps_upf_component, zebu_dummy_driver, skip_dont_touch, ufe_decompile *)
+module ZEBU_UPF_dummy_driver(out);
+    output logic out = 1'b0;
+    generate if (ZEBU_UPF::HAWK_NEW_INIT_FLOW) 
+        assign out = 1'b0;
+    else begin
+        logic d = 1'b0;
+        logic clk = 1'b0;
+        always@(posedge clk)
+            out <= d;
+    end
+    endgenerate
+endmodule
+
+(* snps_upf_component, dont_touch_signal_holder, ufe_decompile*)
+module ZEBU_UPF_dont_touch_signal_holder();
+endmodule
+
+(* snps_upf_component, domain_boundary_tracer, ufe_decompile*)
+module ZebuDomainBoundaryTracer(domain_boundary);
+(* domain_boundary *)
+input logic domain_boundary;
+endmodule
+
+
+(* snps_upf_component, full_on_driver_module, ufe_decompile*)
+module ZEBU_UPF_full_on_driver(lowConn);
+
+    import ZEBU_UPF::*;
+    output ZEBU_UPF::supply_net_type lowConn = '{ZEBU_UPF::FULL_ON, 0};
+
+    generate if (HAWK_NEW_INIT_FLOW) begin : DUMMY_FLOP
+        reg dummyClk;
+        always @(posedge dummyClk)
+            lowConn.state = ZEBU_UPF::FULL_ON;
+        always @(posedge dummyClk)
+            lowConn.voltage = 0;
+    end
+    endgenerate
+endmodule
+
+(* snps_upf_component, zebu_upf_sva_init, zebu_lp_debug_node, ufe_decompile *)
+module ZebuUpfSVAInit(out, cclock);
+    (* sva_init *)
+    output reg out;
+    (* composite_clock *)
+    input cclock;
+    
+    initial begin
+        out = 1'b0;
+    end
+    
+    always @(posedge cclock) begin
+        if (out == 1'b0) 
+            out = 1'b1;
+    end
+
+endmodule
+
+(* snps_upf_component, zebu_csn_black_box, ufe_decompile *)
+module ZebuCSNBlackBox(out);
+    import ZEBU_UPF::*;
+    output ZEBU_UPF::supply_net_type out = '{ZEBU_UPF::FULL_ON, 0};
+
+    ZEBU_UPF::supply_net_type out1;
+    assign out1 = out;
+
+    logic clk = 1'b0;
+    always@(posedge clk)
+        out <= out1;
+
+endmodule
+
+
+(* snps_upf_component, zebu_power_network, ufe_decompile, zebu_lp_debug_node *)
+module ZebuPowerNetwork();
+endmodule
+
+(* snps_upf_component, zebu_power_domain_debug, zebu_lp_debug_node, ufe_decompile *)
+module ZebuPowerDomainDebug();
+import ZEBU_UPF::*;
+(* zebu_lp_debug_node *)
+ZEBU_UPF::power_state_simstate upf_power_domain_state;
+
+endmodule
+
+(* snps_upf_component, zebu_zsn_to_usn_vc, ufe_decompile *)
+module ZebuSupplyNetToUpfSupplyNetConverter(in1, out1);
+    import ZEBU_UPF::*;
+    (* in1 *)
+    input ZEBU_UPF::supply_net_type in1;
+    (* out1 *)
+    output UPF::supply_net_type out1 = '{UPF::FULL_ON, 0};
+    int voltage_value;
+    assign voltage_value = in1.voltage;
+    always @(*)
+    begin
+        case (in1.state)
+            ZEBU_UPF::OFF: out1 = '{UPF::OFF, voltage_value};
+            ZEBU_UPF::UNDETERMINED: out1 = '{UPF::UNDETERMINED, voltage_value};
+            ZEBU_UPF::PARTIAL_ON: out1 = '{UPF::PARTIAL_ON, voltage_value};
+            ZEBU_UPF::FULL_ON: out1 = '{UPF::FULL_ON, voltage_value};
+        endcase
+    end
+endmodule
+
+(* snps_upf_component, zebu_usn_to_zsn_vc, ufe_decompile *)
+module UpfSupplyNetToZebuSupplyNetConverter(in1, out1);
+    import ZEBU_UPF::*;
+    (* in1 *)
+    input UPF::supply_net_type in1;
+    (* out1 *)
+    output ZEBU_UPF::supply_net_type out1 = '{ZEBU_UPF::FULL_ON, '0};
+    int voltage_value;
+    assign voltage_value = in1.voltage;
+    always @(*)
+    begin
+        case (in1.state)
+            UPF::OFF: out1 = '{ZEBU_UPF::OFF, voltage_value};
+            UPF::UNDETERMINED: out1 = '{ZEBU_UPF::UNDETERMINED, voltage_value};
+            UPF::PARTIAL_ON: out1 = '{ZEBU_UPF::PARTIAL_ON, voltage_value};
+            UPF::FULL_ON: out1 = '{ZEBU_UPF::FULL_ON, voltage_value};
+        endcase
+    end
+endmodule
+
+(* snps_upf_component, snps_upf_retention_slrl_controller, skip_dont_touch, zebu_lp_debug_node, ufe_decompile *)
+module SNPS_UPF_Retention_SLRL(
+        saveSignal,
+        saveCondition,
+        restoreSignal, 
+        restoreCond,
+        retCondition, 
+        domainSimstate,
+        retSimstate,
+        retention_global_control
+        );
+
+    import ZEBU_UPF::*;
+    (* zebu_lp_debug_node *)
+    input wire saveSignal;
+    input saveCondition;
+    (* zebu_lp_debug_node *)
+    input wire restoreSignal;
+    input restoreCond;
+    input retCondition;
+    input ZEBU_UPF::power_state_simstate  domainSimstate;
+    input ZEBU_UPF::power_state_simstate  retSimstate;
+    input wire retention_global_control;
+
+    (* zebu_lp_debug_node *)
+    logic gatedSave , gatedRestore, corruptShadow = 0;
+    logic gatedSave_tmp, gatedRestore_tmp;
+
+    //if restore signal driver is FDP(default initializiation is 1),  this will make 
+    //the finalRestore_tmp in Local Control 0 .  This will make the restore 
+    //to happen & will never comeback to normal design flop operation even if FDP becomes 0 until clock comes.
+    //This is a issue with time 0 only.
+    reg restoreTime0 = 1'b0;
+    always@(posedge restoreSignal)
+        restoreTime0 = 1'b1;
+
+
+    assign gatedSave_tmp = saveSignal && saveCondition && retention_global_control;
+    assign gatedRestore_tmp = restoreSignal && restoreCond && retention_global_control && restoreTime0;
+
+    always_comb  
+    begin
+	  if ((retSimstate == ZEBU_UPF::CORRUPT) || 
+                ((retCondition == 1'b0) && (domainSimstate !== ZEBU_UPF::NORMAL)))
+	    corruptShadow <= 1'b1;
+      else if (gatedSave_tmp && gatedRestore_tmp && ZEBU_UPF::HAWK_FLOW)
+        corruptShadow <= 1'b1;
+	  else 
+	    corruptShadow <= 1'b0;
+    end
+
+    assign gatedSave =  corruptShadow ? 1'b0 : gatedSave_tmp;
+    assign gatedRestore =  (domainSimstate == CORRUPT) ? 1'b0 : gatedRestore_tmp;
+
+endmodule
+
+(* snps_upf_component, snps_upf_retention_sere_controller, skip_dont_touch, zebu_lp_debug_node, ufe_decompile *)
+module SNPS_UPF_Retention_SERE(
+        saveSignal,
+        saveCondition,
+        restoreSignal, 
+        restoreCond,
+        retCondition, 
+        domainSimstate,
+        retSimstate
+        );
+
+    import ZEBU_UPF::*;
+    (* zebu_lp_debug_node *)
+    input wire saveSignal;
+    input saveCondition;
+    (* zebu_lp_debug_node *)
+    input wire restoreSignal;
+    input restoreCond;
+    input retCondition;
+    input ZEBU_UPF::power_state_simstate  domainSimstate;
+    input ZEBU_UPF::power_state_simstate  retSimstate;
+
+    (* zebu_lp_debug_node *)
+    logic gatedSave , gatedRestore;
+    logic corruptShadow = 1'b0;
+    logic gatedSave_tmp = 1'b0;
+    logic gatedRestore_tmp = 1'b0;
+    logic save_local = 1'b0;
+    logic restore_local = 1'b0;
+
+
+    always @(posedge saveSignal, posedge save_local)
+    begin 
+        if (save_local)
+            gatedSave_tmp = 1'b0;
+        else
+            gatedSave_tmp = 1'b1;
+    end 
+
+    always @(posedge gatedSave_tmp, negedge saveSignal)
+    begin
+        if (gatedSave_tmp)
+             save_local = 1'b1;
+        else
+            save_local = 1'b0;
+    end 
+
+    assign gatedSave = gatedSave_tmp && saveCondition;
+
+    always @(posedge restoreSignal, posedge restore_local)
+    begin
+        if (restore_local)
+            gatedRestore_tmp = 1'b0;
+        else
+            gatedRestore_tmp = 1'b1;
+    end 
+
+    always@(posedge gatedRestore_tmp, negedge restoreSignal)
+    begin
+        if (gatedRestore_tmp)
+            restore_local = 1'b1;
+        else
+            restore_local = 1'b0;
+    end
+
+    assign gatedRestore  = gatedRestore_tmp && restoreCond;
+
+endmodule
+
+(* snps_upf_component, snps_upf_local_retention_sere_controller, zebu_lp_debug_node, ufe_decompile *)
+module SNPS_UPF_Local_Retention_SERE (
+        designClk,
+        gatedRestore,
+        upfCorrupt,
+        finalRestore
+        );
+
+    import ZEBU_UPF::*;
+    input designClk;
+    input gatedRestore;
+    input upfCorrupt;
+    output reg finalRestore = 1'b1;
+    logic finalRestore_tmp = 1'b0;
+    logic restore_local = 0;
+
+    logic mux_output = 0;
+    
+    always @(posedge gatedRestore or posedge finalRestore_tmp)
+    begin
+        if (finalRestore_tmp)
+             restore_local = 1'b0;
+        else
+             restore_local = 1'b1;
+    end
+            
+    always @(posedge restore_local or posedge designClk)
+    begin
+	    if (restore_local) 
+	          mux_output = 1'b1;
+        else
+	         mux_output = 1'b0;
+    end
+
+    assign finalRestore_tmp = mux_output;
+
+    assign finalRestore = ~(mux_output || upfCorrupt);
+
+endmodule
+
+(* snps_upf_component, snps_upf_local_retention_rst_sere_controller, zebu_lp_debug_node, ufe_decompile *)
+module SNPS_UPF_Local_Retention_Reset_SERE (
+        designClk,
+        asyncReset,
+        gatedRestore,
+        upfCorrupt,
+        finalRestore
+        );
+
+    input designClk;
+    input gatedRestore;
+    input asyncReset;
+    input upfCorrupt;
+    output reg finalRestore = 1'b1;
+    logic finalRestore_tmp = 1;
+    logic restore_local = 1'b0;
+
+    logic mux_output = 1'b0;
+    logic mux_output_2 = 1'b0;
+
+    always @(posedge gatedRestore or posedge finalRestore_tmp)
+    begin
+        if (finalRestore_tmp)
+             restore_local = 1'b0;
+        else
+             restore_local = 1'b1;
+    end
+
+    always @(posedge restore_local or posedge designClk)
+    begin
+        if (restore_local)
+              mux_output = 1'b1;
+       else
+             mux_output = 1'b0;
+    end
+
+
+    always @(posedge restore_local or posedge asyncReset)
+    begin
+        if (restore_local)
+            mux_output_2 = 1'b1;
+        else
+            mux_output_2 = 1'b0;
+    end
+
+    assign finalRestore_tmp = mux_output &  mux_output_2 ;
+    assign finalRestore = ~((mux_output &  mux_output_2) || upfCorrupt) ; //& gatedRestore;
+
+endmodule
+
+
+(* snps_upf_component, snps_upf_local_retention_slrl_controller, zebu_lp_debug_node, ufe_decompile *)
+module SNPS_UPF_Local_Retention_SLRL (
+        designClk,
+        gatedRestore,
+        upfCorrupt,
+        finalRestore
+        );
+
+    import ZEBU_UPF::*;
+    input designClk;
+    input gatedRestore;
+    input upfCorrupt;
+    output reg finalRestore = 1'b1;
+    logic finalRestore_tmp = 1;
+
+
+    always_ff @(posedge designClk or posedge gatedRestore)
+    begin
+	    if (gatedRestore === 1'b1) 
+	          finalRestore_tmp  <= 1'b0;
+        else
+	         finalRestore_tmp  <=  1'b1;
+    end
+
+    assign finalRestore = finalRestore_tmp || (upfCorrupt === 1'b1);
+
+endmodule
+
+
+(* snps_upf_component, snps_upf_local_retention_rst_slrl_controller, zebu_lp_debug_node, ufe_decompile *)
+module SNPS_UPF_Local_Retention_Reset_SLRL (
+        designClk,
+        asyncReset,
+        gatedRestore,
+        upfCorrupt,
+        finalRestore
+        );
+
+    import ZEBU_UPF::*;
+    input designClk;
+    input asyncReset;
+    input upfCorrupt;
+    output reg finalRestore = 1'b1;
+    input gatedRestore;
+    (* \.syn_dont_derive_clock *)
+    logic finalReset = 1'b1;
+    logic finalRestore_tmp = 1'b1;
+    always_ff @(posedge designClk or posedge gatedRestore)
+    begin
+	    if (gatedRestore) 
+           finalRestore_tmp  <= 1'b0;
+    	else
+	       finalRestore_tmp  <=  1'b1;
+    end
+
+    always_latch 
+    begin
+        if (gatedRestore)
+            finalReset <= 1'b0;
+        else if (asyncReset) 
+            finalReset <= 1'b1;
+    end
+
+    assign finalRestore = (finalRestore_tmp || finalReset || upfCorrupt);
+
+endmodule
+
+
+(* snps_upf_component, snps_upf_retention_cell_slrl, ufe_decompile *)
+module SNPS_UPF_RetentionCell_SLRL (in, out, qsave, save, restore);
+
+  input in;
+  output out; 
+  output reg qsave ;
+  input reg save;
+  input reg restore;
+
+  generate if (ZEBU_UPF::HAWK_FLOW == 0) begin
+        initial qsave = 1'b0;
+  end
+  endgenerate
+  always@ (negedge save)
+  begin
+    qsave <= out;
+  end
+
+  assign out = (restore == 1'b0) ? qsave : in;
+
+endmodule
+
+(* snps_upf_component, snps_upf_seq_corruption_control, ufe_decompile *)
+module SNPS_UPF_Seq_Corruption_control(dclk,drst,den,pdOff, isSeqCorrupt);
+
+    input dclk, //Sequential flop design clock
+          drst, //sequential flop design reset if exist
+                //connect or-ed expression in case there is multiple set/reset
+          den,  //sequential flop design enable if exist
+          pdOff;
+    output isSeqCorrupt; 
+    logic clkChange;
+    (* \.syn_dont_derive_clock *)
+    logic rstChange;
+    reg isSeqCorrupt;
+
+    //Detect design clock change after power up
+    always_ff @(posedge dclk or posedge pdOff)
+    begin
+        if (pdOff === 1'b1)
+            clkChange <= 1'b0;
+        else if(den)
+            clkChange <= 1'b1;
+    end
+
+    //Detect design async reset change after power up
+    always_latch 
+    begin
+        if (pdOff === 1'b1) 
+            rstChange <= 1'b0;
+        else if (drst === 1'b1)
+            rstChange <= 1'b1;
+    end
+
+    generate if (ZEBU_UPF::HAWK_FLOW && !ZEBU_UPF::HAWK_NEW_INIT_FLOW) begin
+        always_comb begin
+            if (pdOff === 1'b1)
+                isSeqCorrupt = 1'b0;
+            else if ((clkChange === 1'b1) || (rstChange === 1'b1))
+                isSeqCorrupt = 1'b1;
+            else
+                isSeqCorrupt = 1'b0;
+        end
+    end
+    else begin
+        initial begin
+            clkChange = 1'b1;
+            rstChange = 1'b1;
+        end
+        assign ctrlChange = clkChange || rstChange;  
+        assign isSeqCorrupt = !pdOff && ctrlChange;
+    end
+    endgenerate
+endmodule
+
+(* snps_upf_component, snps_upf_seq_corruption_cell, ufe_decompile *)
+module SNPS_UPF_Seq_Corruption_Mux(isSeqCorrupt,corruptVal,Q_PRE,Q);
+    parameter WIDTH = 1'b1;
+    input isSeqCorrupt,corruptVal;
+    input [0:WIDTH-1]Q_PRE;
+    output [0:WIDTH-1]Q;
+    assign Q = isSeqCorrupt?{WIDTH{corruptVal}}:Q_PRE;
+endmodule
+
+
+(* snps_upf_component, zebu_upf_seq_boundary_mux, ufe_decompile *)
+module SNPS_UPF_Seq_Boundary_Mux (upf_corrupt_out, upf_corrupt_in, 
+    pd_corrupt_in, is_pd_corrupt);
+(* upf_corrupt_out *)
+output wire  upf_corrupt_out;
+(* upf_corrupt_in *)
+input wire  upf_corrupt_in;
+(* pd_corrupt_in *)
+input wire pd_corrupt_in;
+(* is_pd_corrupt *)
+input wire is_pd_corrupt;
+
+assign upf_corrupt_out = (is_pd_corrupt)? pd_corrupt_in : upf_corrupt_in;
+
+endmodule
+
+`ifdef  UPF_HELPER_MODULE
+`include "upf_helper_module.svlp"
+`endif

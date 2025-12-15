@@ -1,0 +1,22 @@
+template req_requires(en=1, clk, trig_req, follow_req, follow_resp,
+                      trig_resp, min_lat=1, max_lat=0, 
+                      msg = "assertion triggered",
+			severity = %severity%, category = %category%) : {
+   bool ova_b_trig_req: trig_req;
+   clock clk {
+      event ova_e_follow_seq : follow_req #1 (!follow_resp)*[0..] #1 follow_resp;
+      for( i =max_lat; i>0; i=i-max_lat) {
+        event ova_e_trig_seq : length [min_lat+1.. max_lat+1] in(
+                                trig_req #0 (!follow_req)*[0..] #1 ova_e_follow_seq 
+                                #0 (!trig_resp)*[0..] #1 trig_resp);
+      }
+      for( i =max_lat; i==0; i=i-1) {
+        event ova_e_trig_seq : length [(min_lat+1)..] in(
+                                trig_req #0 (!follow_req)*[0..] #1 ova_e_follow_seq 
+                                #0 (!trig_resp)*[0..] #1 trig_resp);
+      }
+      event ova_e_req_requires : if (en) then if (ova_b_trig_req) then
+            ova_e_trig_seq;
+   }
+   assert ova_c_req_requires : check(ova_e_req_requires, msg,severity, category);
+}

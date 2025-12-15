@@ -1,0 +1,60 @@
+/*
+
+assert_win_change 
+
+The assert_win_change checker ensures that test_expr changes its value 
+at least once between the assertions of start_event and end_event.
+
+SYNTAX 
+
+assert_win_change [#(severity_level, width, options, msg, category)] 
+   instance_name (clk, reset_n, start_event, test_expr, end_event);
+
+ARGUMENTS
+
+severity_level: Severity of the failure, default 0.
+
+width: Width of the monitored expression, test_expr. Default 1.
+
+options: Currently, the only supported option is options=1, which
+         defines the assertion is an assumption for formal tools.
+
+msg: Error message that will be printed when the assertion fires.
+
+category: Checker type, default 0.
+
+clk: Sampling clock of the checker.
+
+reset_n: Signal indicating completed initialization.
+
+start_event: Start of the window.
+
+test_expr: Expression verified at the positive edge of clk.
+
+end_event: End of the window.
+
+*/
+
+unit assert_win_change #(parameter integer severity_level=0,
+                                        width=1,
+                                        options=0;
+                      parameter string msg="VIOLATION";
+                      parameter integer category=0) 
+                     (logic clk, 
+                      logic reset_n,
+                      logic start_event,
+                      logic [width-1:0] test_expr,
+                      logic end_event);
+
+clock posedge clk {
+
+event assert_win_change_e: if (reset_n && start_event) then 
+        ( (!end_event)*[1..] #1 (test_expr != past(test_expr) ) 
+          #[0..] end_event);
+}
+
+assert assert_win_change: 
+         check(assert_win_change_e, msg, severity_level, category);
+
+endunit
+

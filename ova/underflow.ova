@@ -1,0 +1,8 @@
+template underflow(en=1, clk, exp, min, max, 
+                   msg = "assertion triggered",
+			severity = %severity%, category = %category% ) : {
+   clock clk {
+      event ova_e_underflow : (en && (exp <= min)) #1 (exp >= max);
+   }
+   assert ova_c_underflow : forbid(ova_e_underflow, msg, severity, category);
+}

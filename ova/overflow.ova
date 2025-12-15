@@ -1,0 +1,7 @@
+template overflow(en=1, clk, exp, min, max, 
+                  msg = "assertion triggered",  severity = %severity%, category = %category% ) : {
+   clock clk {
+      event ova_e_overflow : (en && (exp >= max)) #1 (exp <= min);
+   }
+   assert ova_c_overflow : forbid(ova_e_overflow, msg,severity, category);
+}

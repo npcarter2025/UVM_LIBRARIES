@@ -1,0 +1,149 @@
+<tool_config toolname="VCS">
+  <parser language="UPF">
+    <command name="add_domain_elements"     is_supported="false"/>
+    <command name="connect_supply_set"      is_supported="false"/>
+    <command name="create_composite_domain" is_supported="false"/>
+    <command name="create_hdl2upf_vct"      is_supported="true"/>
+    <command name="create_upf2hdl_vct"      is_supported="true"/>
+    <command name="set_pin_related_supply"  is_supported="false"/>
+    <command name="set_power_switch"        is_supported="false"/>
+    <command name="load_simstate_behavior"  is_supported="false"/>
+    <command name="load_upf_protected"      is_supported="false"/>
+    <command name="merge_power_domains"     is_supported="false"/>
+    <command name="save_upf"                is_supported="false"/>
+    <command name="connect_supply_net">
+      <option name="-pg_type"         is_supported="false"/>
+      <option name="-pins"            is_supported="false"/>
+      <option name="-cells"           is_supported="false"/>
+      <option name="-domain"          is_supported="false"/>
+      <option name="-rail_connection" is_supported="false"/>
+    </command>
+    <command name="create_power_domain">
+      <option name="-define_func_type" is_supported="false"/>
+    </command>
+    <command name="create_supply_set">
+      <option name="-reference_gnd" is_supported="false"/>
+    </command>
+    <command name="create_logic_port">
+        <option name="-direction">
+        <value>
+            <one_of>in</one_of>
+            <one_of>out</one_of>
+            <one_of>inout</one_of>
+        </value>
+      </option>
+    </command>
+    <command name="load_upf">
+      <option name="-version" is_supported="false"/>
+    </command>
+    <command name="map_isolation_cell">
+      <option name="-elements"       is_supported="false"/>
+      <option name="-lib_cells"      is_supported="false"/>
+      <option name="-lib_cell_type"  is_supported="false"/>
+      <option name="-parameter"      is_supported="false"/>
+    </command>
+    <command name="map_level_shifter_cell" silent_ignore="true">
+      <option name="-domain"    is_supported="false"/>
+      <option name="-lib_cells" is_supported="false"/>
+      <option name="-elements"  is_supported="false"/>
+    </command>
+    <command name="map_power_switch">
+      <option name="-port_map" is_supported="false"/>
+    </command>
+    <command name="map_retention_cell">
+      <option name="-elements"         is_supported="false"/>
+      <option name="-exclude_elements" is_supported="false"/>
+      <option name="-lib_cells"        is_supported="false"/>
+      <option name="-lib_cell_type"    is_supported="false"/>
+      <option name="-lib_model_name"   is_supported="false"/>
+      <option name="-port_map"         is_supported="false"/>
+    </command>
+    <command name="set_level_shifter" silent_ignore="true">
+      <option name="-exclude_elements"    is_supported="false"/>
+      <option name="-force_shift"         is_supported="false"/>
+      <option name="-location"            is_supported="false"/>
+      <option name="-name_prefix"         is_supported="false"/>
+      <option name="-name_suffix"         is_supported="false"/>
+      <option name="-input_supply_set"    is_supported="false"/>
+      <option name="-output_supply_set"   is_supported="false"/>
+      <option name="-internal_supply_set" is_supported="false"/>
+      <option name="-instance"            is_supported="false"/>
+      <option name="-transitive"          is_supported="false"/>
+      <option name="-update"              is_supported="false"/>
+    </command>
+    <command name="set_isolation">
+      <option name="-instance"                    is_supported="false"/>
+      <option name="-applies_to_clamp"            is_supported="false"/>
+      <option name="-applies_to_sink_off_clamp"   is_supported="false"/>
+      <option name="-applies_to_source_off_clamp" is_supported="false"/>
+      <option name="-name_prefix"                 is_supported="false"/>
+      <option name="-name_suffix"                 is_supported="false"/>
+      <option name="-sink_off_clamp"              is_supported="false"/>
+      <option name="-source_off_clamp"            is_supported="false"/>
+      <option name="-force_isolation"             is_supported="false"/>
+      <option name="-transitive"                  is_supported="false"/>
+    </command>
+    <command name="set_retention">
+      <option name="-instance"         is_supported="false"/>
+    </command>
+    <command name="set_retention_elements">
+      <option name="-applies_to"        is_supported="false"/>
+      <option name="-exclude_elements"  is_supported="false"/>
+      <option name="-retention_purpose" is_supported="false"/>
+      <option name="-transitive"        is_supported="false"/>
+    </command>
+    <command name="set_port_attributes">
+      <option name="-domains"            is_supported="false"/>
+      <option name="-exclude_domains"    is_supported="false"/>
+      <option name="-exclude_elements"   is_supported="false"/>
+      <option name="-sink_off_clamp"     is_supported="false"/>
+      <option name="-source_off_clamp"   is_supported="false"/>
+      <option name="-related_bias_ports" is_supported="false"/>
+      <option name="-transitive"         is_supported="false"/>
+    </command>
+    <command name="set_repeater">
+      <option name="-name_prefix"    is_supported="false"/>
+      <option name="-name_suffix"    is_supported="false"/>
+    </command>
+    <command name="sim_replay_control">
+      <option name="-controlling_domain"        not_supported_with_error_severity="true"/>
+    </command>
+    <command name="sim_assertion_control">
+      <option name="-elements"                  not_supported_with_error_severity="true"/>
+      <option name="-exclude_elements"          not_supported_with_error_severity="true"/>
+      <option name="-model"                     not_supported_with_error_severity="true"/>
+      <option name="-controlling_domain"        not_supported_with_error_severity="true"/>
+      <option name="-transitive"                not_supported_with_error_severity="true"/>
+    </command>
+    <command name="sim_corruption_control">
+      <option name="-exclude_elements"          not_supported_with_error_severity="true"/>
+      <option name="-domain"                    not_supported_with_error_severity="true"/>
+      <option name="-transitive"                not_supported_with_error_severity="true"/>
+    </command>
+    <command name="add_state_transition">
+      <option name="-update"         not_supported_with_error_severity="true"/>
+    </command>
+    <command name="use_interface_cell"              silent_ignore="true">
+      <option name="-domain"                        is_supported="false"/>
+      <option name="-strategy"                      is_supported="false"/>
+      <option name="-lib_cells"                     is_supported="false"/>
+      <option name="-port_map"                      is_supported="false"/>
+      <option name="-elements"                      is_supported="false"/>
+      <option name="-exclude_elements"              is_supported="false"/>
+      <option name="-applies_to_clamp"              is_supported="false"/>
+      <option name="-update_any"                    is_supported="false"/>
+      <option name="-force_function"                not_supported_with_error_severity="true"/>
+      <option name="-inverter_supply_set"           is_supported="false"/>
+      <option name="-map"                           is_supported="false"/>
+    </command>
+    <command name="create_pst" ignore_under_config="disable_pst_parsing"/>
+    <command name="add_pst_state" ignore_under_config="disable_pst_parsing"/>
+    <command name="add_port_state" ignore_under_config="disable_pst_parsing"/>
+    <command name="set_simstate_behavior" ignore_under_config="disable_set_simstate_behavior_parsing"/>
+  </parser>
+  <messages>
+    <message msg_tag="TCL_OPT_DEPENDS">
+      <arg_condition name="arg1" condition="-async_clamp_value" user_severity="Warning"/>
+    </message>
+  </messages>
+</tool_config>

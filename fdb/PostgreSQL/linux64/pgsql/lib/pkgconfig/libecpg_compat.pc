@@ -1,0 +1,9 @@
+Name: libecpg_compat
+Description: PostgreSQL libecpg_compat library
+Url: http://www.postgresql.org/
+Version: 12.1
+Requires: 
+Requires.private: libecpg libpgtypes
+Cflags: -I/remote/vgrnd64/sievert/PostgreSQL/BUILD/linux64/../../INSTALL/linux64/pgsql/include
+Libs: -L/remote/vgrnd64/sievert/PostgreSQL/BUILD/linux64/../../INSTALL/linux64/pgsql/lib -lecpg_compat
+Libs.private:  -lm

@@ -1,0 +1,222 @@
+/*
+ova_dual_clk_fifo
+
+Implements a checker for a dual-clock, single in- and single out-port
+queue.  
+
+<enq_clk> synchronizes the enqueue side, <deq_clk> synchronizes the
+dequeue side of the queue.
+
+<reset> asserted 1 initializes the queue to empty; it is assumed that
+the reset is synchronous and spans at least one clock period of BOTH
+clocks.
+
+When <enq> is asserted 1: If <oflow_chk> evaluates true, ensures that
+queue does not overflow the max size given in <depth>. 
+<depth> can be at most 2**16.
+
+<enq_lat> is a compile-time non-negative integer constant that
+indicates the number of <enq_clk> cycles between <enq> being asserted
+1 and <enq_data> (of size <elem_sz>) being valid.  At that point all
+enqueue data is dropped and further checking is disabled until dequeue
+occurs. If an enqueue and dequeue happen simultaneously then no
+overflow is reported.
+
+If <hi_water_mark> is a positive value, then the depth of the queue
+after enqueu will be checked to see if <hi_water_mark> is exceeded.
+Once high water has been exceeded once, this check is disabled until
+the fifo size falls below the mark again.
+
+When <deq> is asserted 1: If <uflow_chk> evaluates true, ensures that
+queue was not empty (underflow). If a dequeue on empty is detected
+then the check is disabled until the next enqueue operation.
+
+If <value_chk> evaluates true, ensures <deq_data> is the same as that
+at the head of the queue.  <deq_lat> is a compile-time non-negative
+integer constant that indicates the number of <deq_clk> cycles between
+<deq> being asserted and <deq_data> being valid.
+
+If an enqueue and dequeue operations happen simultaneously on an empty
+queue, it is assumed that enqueue happens after dequeue. This means
+that if a queue is empty at the time of a simultaneous enqueue and
+dequeue, it will flag it as error if <uflow_chk> is enabled.  
+
+If an enqueue and dequeue operations happen simultaneously on a full
+queue then the enqueue detects a full queue and reports an error if
+<oflow_chk> is enabled.
+
+Assumptions:
+
+It is assumed that when <reset> is asserted it will remain so for at
+least on tick of each <enq_clk> and <deq_clk>.
+
+Defaults:
+
+<depth> = 2 
+<elem_sz> = 1
+<hi_water_mark> = 0 disabled
+<enq_lat> = 0 enqueue data at the same time as <enq> asserted
+<deq_lat> = 0 dequeue data checked at the same time as <deq> asserted
+<oflow_chk> = 1, <uflow_chk> = 1, <value_chk> = 1 all checks enabled
+
+Failure modes:
+
+assertion ova_f_fifo_dcq_overflow will report a failure when enq is issued
+while the fifo is full.
+
+assertion ova_f_fifo_dcq_underflow will report a failure when the deq
+command is issued and the fifo is empty at that time.
+
+assertion ova_c_fifo_dcq_value_chk will report 
+  (ova_v_dcq[ova_v_dcq_head_ptr] == deq_data)
+as the failing expression when there is a dequeue and the fifo is not empty.
+
+assertion ova_f_fifo_dcq_hi_water_chk will report a failure if the fifo is
+filled above the high-water mark.
+
+Coverage modes :
+
+Level_1 (bit 0 set in coverage_level) :
+
+ Cover cover_number_of_enqs indicates the number an enqueues.
+
+ Cover cover_number_of_deqs indicates the number of dequeues.
+
+ Cover cover_enq_followed_eventually_by_deq indicates the
+ number of times an enqueue was followed later by a dequeue.
+
+Level_3 (bit 2 set in coverage_level)  :
+
+ Cover cover_fifo_hi_water_chk indicates how many times the
+ high water mark was reached on an enqueue.
+
+ Cover cover_number_of_empty indicates how many times empty
+ was reached on dequeue.
+
+ Cover cover_number_of_full indicates how many times full was
+ reached on enqueue.
+
+Example:
+
+ova_dual_clk_fifo #(10, 16, , , , , , , ,`N_EDGE, , , ,5) 
+		(reset,  
+                eclk, enqueue, data_in, 
+		dclk, dequeue, data_out );
+
+It will reset the queue when reset is 1 (must cover at least one
+posedge (by default) eclk and one negedge dclk), the number of
+elements in the fifo is 10, high-water mark is disabled by default,
+the data size is 16 bits, all checks (overflow, underflow and value)
+are enabled, there is only the default message. Coverage Levels 1 and
+3 are enabled (coverage_level = 5).
+
+*/
+
+
+`ifdef OVA_COV_GLOBAL_ENABLE
+`else
+`define OVA_COV_GLOBAL_ENABLE 1
+`endif
+`include "dual_clk_fifo.ova"
+
+unit ova_dual_clk_fifo  #( parameter integer depth=2, elem_sz=1, hi_water_mark=0, 
+							   enq_lat=0, deq_lat=0, 
+							   oflow_chk=1, uflow_chk=1, value_chk=1, 
+							   enq_edge_expr=0, deq_edge_expr=0;
+			   parameter string msg="assertion triggered";
+			   parameter integer severity = %severity%, 
+                           category = %category%, coverage_level=`OVA_COV_GLOBAL_ENABLE)
+			   ( logic reset, logic enq_clk,  logic enq, 
+			   logic [elem_sz-1:0] enq_data, logic deq_clk,  logic deq, 
+			   logic [elem_sz-1:0] deq_data);
+
+
+
+// determine which sampling clk_edge to use
+   edge_select e(enq_edge_expr, enq_clk);
+
+// determine which sampling clk_edge to use
+   edge_select d(deq_edge_expr, deq_clk);
+
+
+
+   dual_clk_fifo( reset, depth, hi_water_mark, elem_sz, 
+                  e_clk_edge, enq, enq_lat, enq_data, 
+		  d_clk_edge, deq, deq_lat, deq_data,
+                  oflow_chk, uflow_chk, value_chk,
+		  msg,severity, category) ;
+
+
+`ifdef OVA_COVER_ON	   
+   logic [31:0] ova_l_dcq_size;
+   assign ova_l_dcq_size =  (ova_v_dcq_head_ptr <= ova_v_dcq_tail_ptr) ?
+          (ova_v_dcq_tail_ptr - ova_v_dcq_head_ptr) :
+          (depth + 1 + ova_v_dcq_tail_ptr - ova_v_dcq_head_ptr);
+
+   clock e_clk_edge {
+      for( g=1; g== coverage_level[0];g=g+1) {
+        event ova_e_cover_number_of_enqs :
+          ( ( !reset) && enq);
+
+      }
+      for( g=1; g== coverage_level[2];g=g+1) {
+        event ova_e_cover_number_of_full :
+          istrue( !reset) in( ova_b_deferred_dcq_enq #0 
+            ova_l_dcq_size != depth  #1 ova_l_dcq_size == depth);
+
+        event ova_e_cover_fifo_hi_water_chk :
+          ( !reset) &&
+            ova_e_fifo_dcq_hi_water;
+
+      }
+      
+   }
+
+   clock d_clk_edge {
+      for( g=1; g== coverage_level[0];g=g+1) {
+        event ova_e_cover_number_of_deqs :
+          ( ( !reset) && deq);
+
+	event ova_e_cover_enq_followed_eventually_by_deq :
+          istrue( !reset) in( 
+            ( matched ova_e_cover_number_of_enqs) #1 
+              !(matched ova_e_cover_number_of_enqs)*[0..] #0 deq);
+      }
+
+      for( g=1; g== coverage_level[2];g=g+1) {
+        event ova_e_cover_number_of_empty :
+          istrue( !reset) in( ova_b_deferred_dcq_deq #0 
+            ( ova_l_dcq_size != 0) #1 
+            ( ova_l_dcq_size == 0));
+
+      }
+
+   } 
+
+   for( g=1; g== coverage_level[0];g=g+1) {
+
+     cover rvmSEQ__1cover_number_of_enqs : 
+       ( ova_e_cover_number_of_enqs, , severity, category);
+
+     cover rvmSEQ__1cover_number_of_deqs : 
+       ( ova_e_cover_number_of_deqs, , severity, category);
+
+     cover rvmSEQ__1cover_enq_followed_eventually_by_deq : 
+       ( ova_e_cover_enq_followed_eventually_by_deq, , severity, category);
+
+   }
+   for( g=1; g== coverage_level[2];g=g+1) {
+
+     cover rvmLIMIT3cover_number_of_empty : 
+       ( ova_e_cover_number_of_empty, , severity, category);
+ 
+     cover rvmLIMIT3cover_number_of_full : 
+       ( ova_e_cover_number_of_full, , severity, category);
+
+     cover rvmLIMIT3cover_fifo_hi_water_chk : 
+       ( ova_e_cover_fifo_hi_water_chk , , severity, category);
+   }
+`endif // OVA_COVER_ON
+endunit
+
+

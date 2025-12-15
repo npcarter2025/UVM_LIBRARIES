@@ -1,0 +1,18 @@
+module wrealsum_to_logic
+import snps_msv_nettype_pkg::*; 
+(input wrealsum inp, output  oup);
+  parameter real Hi=5.0;
+  parameter real Lo=0.0;
+  parameter real X=`wrealXState;
+  parameter real Z=`wrealZState;
+`protected
+c[2-8C9?C+V82I6&Dg;Y12d.fW.D1Ia-@?8CWe=#>2)4eMcVM70#4)ZM?0Y#D#a]
+Tc6a^PY,F:d<7AT^XJWE;K=9:\[Z#I9YA<[Mf2>5e)4O(9?#.H5=Q^^#29W_:4?e
+#_>7W;N_N1b3gMLC-G=CKHBcZ&2T5(11#ZLEaF]K6DRJ2g=E2>1A^I6QadVcZ]J1
+cY81FBT,SU1?1-?U4a;eEAS&KKT\ZIB1Rd-g7J/GdJfa\H/YS)UQVLa&G);:&<K?
+<.4<e1;fZ[8eeD_LG6/1G34&abXD5UI0O<9@GRV&Ncc98:([+Fa.FIYNC/dXYbK5
+Z3=(6[\0P/Q@G-1W9-.5WV4&6$
+`endprotected
+
+endmodule
+

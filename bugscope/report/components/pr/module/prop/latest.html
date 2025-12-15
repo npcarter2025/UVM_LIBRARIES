@@ -1,0 +1,267 @@
+<div style="margin-left: 4px; float: left;">
+    <span id="test-popup_title" style="display: inline-block; font-size: 32px; margin-left: 6px;"><b>{{page.module}}</b></span>
+    <a ng-click="openRtl()" popover-placement="right" popover={{page.rtl}} popover-trigger="mouseenter"
+       style="font-size: 10px; color: blue; margin-left: 10px; cursor: pointer; text-decoration: underline;">View RTL</a>
+    <img ng-click="openRtl()" popover-placement="right" popover={{page.rtl}} popover-trigger="mouseenter" style="height: 24px; cursor: pointer;" src="components/app/img/rtl.png" />
+</div>
+
+<div style="float: right; margin-top: 2px; margin-right: 2px;">
+    <button id="test-popup_X" class="btn btn-danger" ng-click="cancel()">X</button>
+</div>
+
+<div style="clear: both;"></div>
+<div style="margin-left: 4px; float: left;">
+    <span style="display: inline-block; font-size: 10px; margin-left: 6px;">Parameters: <b>{{page.param_val}}</b></span>
+</div>
+<div style="clear: both;"></div>
+
+<div class="btn-group" dropdown style="margin-right: 4px; float: right;">
+    <button type="button" class="btn btn-primary dropdown-toggle">
+        {{page.sel_tick}} <span class="caret"></span>
+    </button>
+    <ul class="dropdown-menu" role="menu">
+        <li ng-repeat="t in page.sel_ticks">
+            <a ng-click="sel(t.round)" ng-style="t.round != page.round ? {cursor: 'pointer'} : {background: '#CCCCCC'}">{{t.sel_ticks}}</a>
+        </li>
+    </ul>
+</div>
+
+<div style="margin-right: 4px; float: right;">
+    <button id="test-btn_showall" class="btn btn-primary" ng-click="resetFilters()">Show All</button>
+</div>
+
+<div style="margin-right: 4px; float: right;">
+    <input id="test-input_expr" popover-title="Wildcard Match" popover="'*' matches zero or more characters. '?' matches exactly one character."
+           popover-trigger="mouseenter" type="text" class="form-control" ng-model="page.search_input" placeholder="Search Property"
+           wg-enter="search()"/>
+</div>
+<div style="clear: both;"></div>
+
+
+
+
+<div class="divMultiSel">
+    <table>
+        <tr>
+            <th>
+                <label>Legend</label>
+            </th>
+            <th>
+                <multi-select
+                input-model="page.filter_legend"
+                output-model="page.filter_result_legend"
+                button-label="name"
+                item-label="color name count"
+                tick-property="selected"
+                ></multi-select>
+            </th>
+        </tr>
+    </table>
+</div>
+<div class="divMultiSel">
+    <table>
+        <tr>
+            <th>
+                <label>Type</label>
+            </th>
+            <th>
+                <multi-select
+                input-model="page.filter_type"
+                output-model="page.filter_result_type"
+                button-label="name"
+                item-label="name count type"
+                tick-property="selected"
+                ></multi-select>
+            </th>
+        </tr>
+    </table>
+</div>
+<div class="divMultiSel">
+    <table>
+        <tr>
+            <th>
+                <label>Level</label>
+            </th>
+            <th>
+                <multi-select
+                input-model="page.filter_level"
+                output-model="page.filter_result_level"
+                button-label="name"
+                item-label="name count"
+                tick-property="selected"
+                ></multi-select>
+            </th>
+        </tr>
+    </table>
+</div>
+<div class="divMultiSel">
+    <table>
+        <tr>
+            <th>
+                <label>Domain</label>
+            </th>
+            <th>
+                <multi-select
+                input-model="page.filter_domain"
+                output-model="page.filter_result_domain"
+                button-label="name"
+                item-label="name domain"
+                tick-property="selected"
+                ></multi-select>
+            </th>
+        </tr>
+    </table>
+</div>
+<div class="divMultiSel">
+    <table>
+        <tr>
+            <th>
+                <label>Classification</label>
+            </th>
+            <th>
+                <multi-select
+                input-model="page.filter_classification"
+                output-model="page.filter_result_classification"
+                button-label="name"
+                item-label="name"
+                tick-property="selected"
+                ></multi-select>
+            </th>
+        </tr>
+    </table>
+</div>
+<div class="divMultiSel">
+    <table>
+        <tr>
+            <th>
+                <label>Severity</label>
+            </th>
+            <th>
+                <multi-select
+                input-model="page.filter_severity"
+                output-model="page.filter_result_severity"
+                button-label="name"
+                item-label="name"
+                tick-property="selected"
+                ></multi-select>
+            </th>
+        </tr>
+    </table>
+</div>
+
+<div style="clear: both;"></div>
+
+
+
+
+
+
+
+<div style="margin: 10px 4px 10px 4px;">
+    <tabset>
+        <tab>
+            <tab-heading id="test-filtered_count">
+                [ Filtered:<strong>{{page.props_filtered.length}}</strong>, Total:<strong>{{page.props_all.length}}</strong> ] <sup style="font-size: 10px; font-weight: bold;">Tips: click on property to show details</sup>
+            </tab-heading>
+            <div style="margin-top: 10px;" class="hoverTableRow" ui-fixedhead >
+                <table class='data-table'>
+                <thead style="display: block;">
+                    <tr id='head_row'>
+                        <th id='head_col_01' rowspan="2" ><input id="test-popup_sel_all" type="checkbox" ng-model="page.selected_all" ng-click="selectAll()"></th>
+                        <th id='head_col_02' rowspan='2' >No.</th>
+                        <th id='head_col_03' rowspan='2' >Severity</th>
+                        <th colspan='3' style='width:100px; '>Classification</th>
+                        <th id='head_col_07' rowspan='2' >Property {{page.search_info}}</th>
+                        <th id='head_col_08' rowspan='2' >Type</th>
+                        <th id='head_col_09' rowspan='2' >Level</th>
+                        <th id='head_col_10' rowspan='2' >Domain</th>
+                        <th id='head_col_11' rowspan='2' >Comment</th>
+                    </tr>
+                    <tr>
+                        <th id='head_col_04' style='text-align:center;'>Unclassified</th>
+                        <th id='head_col_05' style='text-align:center;'>Assert</th>
+                        <th id='head_col_06' style='text-align:center;'>Cover</th>
+                    </tr>
+                </thead>
+                <tbody style="display: block; height: 300px; overflow-y: scroll;" ui-infinitescroll="loadMore()" >
+                    <tr ng-repeat="pIdx in page.props_shown">
+                        <td style="background:{{page.props_all[pIdx].edited_bg_color}};" title="It's unsaved if background is gray!"><input type="checkbox" ng-model="page.props_all[pIdx].selected"></td>
+                        <td style="background: {{page.props_all[pIdx].idx_bg_color}}; text-align: center;" title="{{page.props_all[pIdx].legend}}">{{$index+1}}</td>
+                        <td style="text-align: center;" 
+                            ng-style="{background: page.props_all[pIdx].classification == 'Unclassified' && page.props_all[pIdx].severity == '--' ? '#FFCC66' : ''}">
+                        <select ng-model="page.props_all[pIdx].severity" ng-change="setSeverity(pIdx)">
+                                <option value='High'    >High   </option>
+                                <option value='Low'     >Low    </option>
+                                <option value='Ignore'  >Ignore </option>
+                                <option value='--'  >-- </option>
+                            </select>
+                        </td>
+                        <td title="Unclassified" style="text-align: center;" ng-click="page.props_all[pIdx].ty != page.zebuCoveredTy && setClassification(pIdx, 'Unclassified')"
+                            ng-style="{background: page.props_all[pIdx].classification == 'Unclassified' && page.props_all[pIdx].severity == '--' ? '#FFCC66' : ''}">
+                            <input id="test-row_{{$index+1}}_unclassified" type="radio" name="{{page.props_all[pIdx].prop_key}}" ng-model="page.props_all[pIdx].classification" value="Unclassified" ng-disabled="{{page.props_all[pIdx].ty == page.zebuCoveredTy}}" ng-click="setClassification(pIdx, 'Unclassified')"/>
+                        </td>
+                        <td title="Assert" style="text-align: center;" ng-click="page.props_all[pIdx].ty != page.zebuCoveredTy && setClassification(pIdx, 'Assert')"
+                            >
+                            <input id="test-row_{{$index+1}}_assert" type="radio" name="{{page.props_all[pIdx].prop_key}}" ng-model="page.props_all[pIdx].classification" value="Assert" ng-disabled="{{page.props_all[pIdx].ty == page.zebuCoveredTy}}" ng-click="setClassification(pIdx, 'Assert')"/>
+                        </td>
+                        <td title="Cover" style="text-align: center;" ng-click="!page.props_all[pIdx].disable_cov && setClassification(pIdx, 'Cover')">
+                            <input id="test-row_{{$index+1}}_cover" type="radio" name="{{page.props_all[pIdx].prop_key}}" ng-model="page.props_all[pIdx].classification" value="Cover"  ng-disabled="{{page.props_all[pIdx].disable_cov}}" ng-click="setClassification(pIdx, 'Cover')"/>
+                        </td>
+                        <td style="padding-left: 2px; padding-right: 2px;">
+                            <span style="float: left;">
+                                <a id="test-row_{{$index+1}}_desc" style="text-decoration: none; cursor: pointer;" ng-click="showDescription(pIdx)">
+                                    {{page.props_all[pIdx].expr_shown}}
+                                </a>
+                            </span>
+                            <span style="float: right">
+                                <a id="test-row_{{$index+1}}_sva" style="cursor: pointer;" ng-click="showSVA(pIdx)">SVA</a>
+                            </span>
+                        </td>
+                        <td style="text-align: center;" title="{{page.type2str[page.props_all[pIdx].ty]}}">{{page.props_all[pIdx].ty}}</td>
+                        <td style="text-align: center;">{{page.props_all[pIdx].lv}}</td>
+                        <td style="text-align: center;">
+                            <div popover-title="clock, reset" popover="{{page.props_all[pIdx].clk}}, {{page.props_all[pIdx].rst}}" popover-trigger="mouseenter">{{page.props_all[pIdx].domain}}
+                            </div>
+                        </td>
+                        <td ng-click="editComment(pIdx)" style="cursor: text;" title="click to edit">
+                            <pre style="float: left; border: none; background: transparent; margin: 0px; padding: 0px;">{{page.props_all[pIdx].comment}}</pre>
+                            <img style="height: 14px; float: right;" src="components/app/img/edit.png"/>
+                        </td>
+                    </tr>
+                    <tr class="table-foot" id='foot_row'>
+                        <th id='foot_col_01' style='width:1%;    '></th>
+                        <th id='foot_col_02' style='width:1%;    '>No.</th>
+                        <th id='foot_col_03' style='width:80px;  '>Severity</th>
+                        <th id='foot_col_04' style='width:64px; text-align:center;'>Unclassified</th>
+                        <th id='foot_col_05' style='width:64px; text-align:center;'>Assert</th>
+                        <th id='foot_col_06' style='width:64px; text-align:center;'>Cover</th>
+                        <th id='foot_col_07' style='             '>Property {{page.search_info}}</th>
+                        <th id='foot_col_08' style='width:1%;    '>Type</th>
+                        <th id='foot_col_09' style='width:1%;    '>Level</th>
+                        <th id='foot_col_10' style='width:1%;    '>Domain</th>
+                        <th id='foot_col_11' style='width:10%;   '>Comment</th>
+                    </tr>
+                </tbody>
+                </table>
+            </div>
+        </tab>
+    </tabset>
+</div>
+
+<div style="float: left; margin: 0px 2px 2px 2px;" title="Please save unsaved properties before adding manual property!">
+    <button id="test-ma_add" class="btn btn-warning" ng-click="addMA()" ng-disabled="page.unsaved" title="Add manual property!" style="width:36px;">+</button>
+</div>
+<div style="float: left; margin: 0px 2px 2px 0px;" title="Please save unsaved properties before deleting manual property!">
+    <button id="test-ma_del" class="btn btn-warning" ng-click="delMA()" ng-disabled="page.unsaved" title="Delete manual property (selected)!" style="width:36px;">-</button>
+</div>
+
+<div style="float: right; margin: 0px 2px 2px 0px;">
+    <button id="test-classification_btn_sc" class="btn btn-primary" ng-click="saveAndClose()" >Save & Close</button>
+</div>
+<div style="float: right; margin: 0px 2px 2px 0px;">
+    <button id="test-classification_btn_s" class="btn btn-primary" ng-click="save()" ng-disabled="!page.unsaved">Save</button>
+</div>
+<div style="float: right; margin: 0px 2px 2px 0px;">
+    <button id="test-classification_btn_c" class="btn btn-primary" ng-click="cancelWithoutSaving()" ng-disabled="!page.unsaved" title="Cancel without saving!">Cancel</button>
+</div>
+<div style="clear: both;"></div>

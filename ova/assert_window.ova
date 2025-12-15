@@ -1,0 +1,57 @@
+/*
+
+assert_window
+
+The assert_window checker ensures that test_expr is asserted 1 as long as
+the window is open. Window open and close events are signaled by
+start_event and end_event expressions. The verification starts on the
+next clock tick following start_event.
+
+SYNTAX
+
+assert_window [#(severity_level, options, msg, category)]
+   instance_name (clk, reset_n, start_event, test_expr, end_event);
+
+ARGUMENTS
+
+severity_level: Severity of the failure, default 0.
+
+options: Currently, the only supported option is options=1, which
+         defines the assertion is an assumption for formal tools.
+
+msg: Error message that will be printed when the assertion fires.
+
+category: Checker type, default 0.
+
+clk: Sampling clock of the checker.
+
+reset_n: Signal indicating completed initialization.
+
+start_event: Start of the window.
+
+test_expr: Signal being verified at the positive edge of clk.
+
+end_event: End of the window.
+
+*/
+
+unit assert_window #(parameter integer severity_level=0,
+                                    options=0;
+                  parameter string msg="VIOLATION";
+                  parameter integer category=0)
+                 (logic clk,
+                  logic reset_n,
+                  logic start_event,
+                  logic test_expr,
+                  logic end_event);
+
+clock posedge clk {
+
+event assert_window_e: if (reset_n && start_event) then
+        #1 (istrue (test_expr) in (#[0..] end_event) );
+}
+
+assert assert_window: check(assert_window_e, msg, severity_level, category);
+
+endunit
+                  

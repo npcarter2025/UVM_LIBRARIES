@@ -1,0 +1,40 @@
+
+<caption><h3><b>Versions Information<b></h3></caption>
+{% include 'ztrack/zExtractBESummaryTable.html' with tableName="zTrackVersionsTable"  rows=versionsArray %}
+
+<br>
+<hr class=btn-primary>
+
+<caption><h3><b>Compilation Stages Summary<b></h3></caption>
+<table class="display compact cell-border" cellspacing="0" width="100%" id="{{ tableName }}" >
+    <thead>
+        <tr>
+            {% for columnName in columnNames %}
+            {% if columnName == "Stage Name" %}
+            <th style="word-break:break-word;" data-toggle="tooltip" data-placement="right" title="Name of compilation stage" >{{ columnName }}</th>
+            {% else %}
+            <th style="word-break:break-word;">{{ columnName }}</th>
+            {% endif %}
+            {% endfor %}
+        </tr>
+    </thead>
+    <tfoot>
+        <tr>
+            {% for columnName in columnNames %}
+            <td>{{ columnName }}</td>
+            {% endfor %}
+        </tr>
+    </tfoot>
+    <tbody>
+        {% for row in rows %}
+        <tr>
+            {% for td in row %}
+            <td>{{ td }}</td>
+            {% endfor %}
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+<div id="datatbles">
+    {% include 'ztrack/dataTable.html' with tableName=tableName %}
+</div>

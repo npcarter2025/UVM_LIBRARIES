@@ -1,0 +1,9 @@
+template tri_state(en=1, clk, inp, outp, 
+                   msg = "assertion triggered",
+			severity = %severity%, category = %category% ) : {
+   clock clk {
+      event ova_e_tri_state : if (en) then
+									(inp == outp);
+   }
+   assert ova_c_tri_state : check( ova_e_tri_state, msg, severity, category);
+}

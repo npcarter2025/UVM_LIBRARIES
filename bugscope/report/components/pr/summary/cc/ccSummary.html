@@ -1,0 +1,69 @@
+<div style="margin-left: 4px; float: left;" id="test-popup_title">
+    <span style="display: inline-block; font-size: 32px; margin-left: 6px;"><b>All Modules</b></span>
+</div>
+
+<div style="float: right; margin-top: 2px; margin-right: 2px;">
+    <button class="btn btn-warning" ng-click="cancel()">X</button>
+</div>
+
+<div style="clear: both;"></div>
+
+<div class="btn-group" dropdown style="margin-right: 4px; margin-top: 10px; float: right;">
+    <button id="test-dashboardSel_btn" type="button" class="btn btn-primary dropdown-toggle" >
+        {{page.sel_tick}} <span class="caret"></span>
+    </button>
+    <ul class="dropdown-menu" role="menu">
+        <li ng-repeat="t in page.sel_ticks"><a class="test-dashboardSel_round" id="test-dashboardSel_round_{{$index+1}}" ng-click="sel(t.round)" ng-style="t.round != page.round ? {cursor: 'pointer'} : {background: '#CCCCCC'}">{{t.sel_ticks}}</a></li>
+    </ul>
+</div>
+
+<div style="clear: both;"></div>
+
+<div style="margin: 10px 4px 20px 4px; overflow-y: scroll; max-height: 400px;" class="hoverTableRow">
+    <table class='data-table'>
+        <tr>
+            <th rowspan="2" style='width:1%;    '><a ng-click="page.predicate = 'idx'; page.reverse=!page.reverse">No.</a></th>
+            <th rowspan="2" style='width:85%;   '><a ng-click="page.predicate = 'name'; page.reverse=!page.reverse;">Module (Parameters)</a></th>
+            <th colspan="4" style='width:1%; text-align: center;'>Current Code Coverage</th>
+            <th colspan="4" style='width:1%; text-align: center;'>Accumulated Code Coverage</th>
+        </tr>
+        <tr>
+            <th style="padding: 0px 4px 0px 4px; text-align: center;"><a ng-click="sort_ptc('curr_ptc')">PERCENTAGE</a></th>
+            <th style='padding: 0px 4px 0px 4px;' ng-repeat="ty in page.types"><a ng-click="sort_ty('curr', ty.name)">{{ty.name}}</a></th>
+            <th style="padding: 0px 4px 0px 4px; text-align: center;"><a ng-click="sort_ptc('accu_ptc')">PERCENTAGE</a></th>
+            <th style='padding: 0px 4px 0px 4px;' ng-repeat="ty in page.types"><a ng-click="sort_ty('accu', ty.name)">{{ty.name}}</a></th>
+        </tr>
+        <tr id="test-dashboardCC_R_{{$index+1}}" ng-repeat="m in page.modules | orderBy:page.predicate:page.reverse">
+            <td>{{m.idx}}</td>
+            <td title="Parameters: {{m.param_val}}">
+                            <a id="test-dashboardCC_row_{{$index+1}}" style="text-decoration: none;" ui-sref="home.module.param({ name: '{{m.name}}' ,param_key : '{{m.param_key}}' })" ng-click="cancel()">
+                                {{m.name}}{{m.brief_param_val}}
+                            </a>
+                        </td>
+            <td style="text-align: center;">
+                <a style="cursor: pointer;"
+                   ng-click="popCcProp(m, 'curr', '')">{{m.curr_ptc}}</a>
+            </td>
+            <td ng-repeat="ty in page.types" style="text-align: center;">
+                <a class="test-dashboardCC_type" style="{{cssA(m['curr'][ty.name])}}"
+                   ng-click="m['curr'][ty.name] == '0' || popCcProp(m, 'curr', ty.name)">{{m['curr'][ty.name]}}</a>
+            </td>
+            <td style="text-align: center;">
+                <a style="cursor: pointer;"
+                   ng-click="popCcProp(m, 'accu', '')">{{m.accu_ptc}}</a>
+           </td>
+            <td ng-repeat="ty in page.types" style="text-align: center;">
+                <a class="test-dashboardCC_type" style="{{cssA(m['accu'][ty.name])}}"
+                   ng-click="m['accu'][ty.name] == '0' || popCcProp(m, 'accu', ty.name)">{{m['accu'][ty.name]}}</a>
+            </td>
+        </tr>
+        <tr>
+            <th></th>
+            <th>Summary</th>
+            <th>{{page.summary_of_curr['ptc']}}</th>
+            <th ng-repeat="ty in page.types">{{page.summary_of_curr[ty.name]}}</th>
+            <th>{{page.summary_of_accu['ptc']}}</th>
+            <th ng-repeat="ty in page.types">{{page.summary_of_accu[ty.name]}}</th>
+        </tr>
+    </table>
+</div>

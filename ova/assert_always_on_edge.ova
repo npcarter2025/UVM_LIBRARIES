@@ -1,0 +1,144 @@
+/*
+
+assert_always_on_edge
+
+The checker continuously monitors the test_expr at every specified 
+edge of the sampling_event that coincides with the positive edge of 
+clock, clk. test_expr should always evaluate TRUE at the 
+sampling_event. If test_expr evaluates to FALSE the assertion will 
+fire. 
+
+SYNTAX 
+
+assert_always_on_edge [#(severity_level, edge_type, options, msg, 
+                         category, coverage_level)] 
+instance_name (clk, reset_n,  sampling_event, test_expr);
+
+ARGUMENTS
+
+severity_level: Severity of the failure, default 0.
+
+edge_type: Selects the transition for sampling_event.
+              0 - no edge (default)
+              1 - positive edge
+              2 - negative edge
+              3 - any edge
+
+options: Currently, the only supported option is options=1, 
+         which defines the assertion is an assumption for formal 
+         tools.
+
+msg: Error message will be printed if the assertion fires.
+
+category: Checker type, default 0.
+
+clk: Sampling clock of the checker.
+
+reset_n: Signal indicating completed initialization.
+
+sampling_event: Expression defines when to evaluate test_expr. Transition
+                of sampling_event are selected by edge_type.
+
+test_expr: Expression being verified at the positive edge of clk AND if
+      sampling_event matches transition selected by edge_type.
+
+Coverage modes :
+
+Level_1 (bit 0 set in coverage_level)
+
+Cover property cover_always_on_edge indicates the number of times
+test_expr was asserted on the specified edge of sampling_event.
+
+*/
+
+`ifdef OVA_COV_GLOBAL_ENABLE
+`else
+`define OVA_COV_GLOBAL_ENABLE 1
+`endif
+
+unit assert_always_on_edge #(parameter integer severity_level=0, edge_type=0, 
+		       options=0; parameter string msg="VIOLATION";
+                       parameter integer category=0, 
+                       coverage_level=`OVA_COV_GLOBAL_ENABLE)
+		 ( logic clk, logic reset_n, 
+		   logic sampling_event, logic test_expr);
+
+clock posedge clk {
+
+   for (i=0; i == edge_type; i = i + 1) {
+`ifdef OVA_ASSERT_OFF
+`else
+     event assert_always_on_edge_e: 
+                           if (reset_n) then test_expr; 
+`endif
+
+`ifdef OVA_COVER_ON
+     for( g= 1; g==coverage_level[0]; g=g+1) {
+       event cover_always_on_edge_e: 
+                             reset_n && test_expr; 
+     }
+`endif
+   }
+
+   for (i=1; i == edge_type; i = i - edge_type)  {
+
+`ifdef OVA_ASSERT_OFF
+`else
+     event assert_always_on_edge_e: 
+               if (reset_n && posedge sampling_event) then test_expr;
+`endif
+
+`ifdef OVA_COVER_ON
+     for( g= 1; g==coverage_level[0]; g=g+1) {
+       event cover_always_on_edge_e: 
+                 reset_n && ( posedge sampling_event) && test_expr;
+     }
+`endif
+   }
+
+   for (i=2; i == edge_type; i = i - edge_type) {
+
+`ifdef OVA_ASSERT_OFF
+`else
+     event assert_always_on_edge_e: 
+               if (reset_n && negedge sampling_event) then test_expr;
+`endif
+
+`ifdef OVA_COVER_ON
+     for( g= 1; g==coverage_level[0]; g=g+1) {
+       event cover_always_on_edge_e: 
+                 reset_n && (negedge sampling_event) && test_expr;
+     }
+`endif
+   } 
+
+   for (i=3; i == edge_type; i = i - edge_type) {
+
+`ifdef OVA_ASSERT_OFF
+`else
+     event assert_always_on_edge_e:
+               if (reset_n &&  edge sampling_event) then test_expr;
+`endif
+`ifdef OVA_COVER_ON
+     for( g= 1; g==coverage_level[0]; g=g+1) {
+       event cover_always_on_edge_e: 
+                 reset_n && ( edge sampling_event) && test_expr;
+     }
+`endif
+   }
+}
+
+`ifdef OVA_ASSERT_OFF
+`else
+assert assert_always_on_edge : 
+         check(assert_always_on_edge_e, msg, severity_level, category);
+`endif
+
+`ifdef OVA_COVER_ON
+for( g= 1; g==coverage_level[0]; g=g+1) {
+  cover rvmSEQ__1cover_always_on_edge: 
+    (cover_always_on_edge_e, , severity_level, category);
+}
+`endif
+
+endunit

@@ -1,0 +1,31 @@
+template next_state(en=1, clk, exp, cs, no_ns, ns, 
+                        min_hold=1, max_hold=0, disallow=0,
+                        width=1, msg ="assertion triggered",severity = %severity%, category = %category% ) : {
+
+// trigger on state change
+   bool ova_b_enable: (en && (exp == cs) && (past(exp) != cs));
+
+// construct disjunction of state value comparisons
+   ova_states[0]: (exp == ns[width-1 : 0]);
+   for (i=1; i<no_ns; i=i+1) {
+      ova_states[i]: ova_states[i-1] || (exp == ns[width*(i+1)-1 : width*i]);
+   }
+   bool ova_b_states : ova_states[no_ns-1]; // cast as bool
+// is the next state one of the expected ones?
+   clock clk {
+      event ova_e_next_states: (exp == cs)*[min_hold .. max_hold]#1
+                                  ova_b_states;
+   }
+
+   for (k=disallow; k==0; k=k+1) {
+	  assert ova_c_next_state: check(
+           if (ova_b_enable) then
+                     ova_e_next_states, msg,severity, category ); // it should be
+   }
+
+   for (k=disallow; k==1; k=k-1) {
+	  assert ova_f_next_state: forbid(
+			   ova_b_enable &&
+                     ova_e_next_states, msg,severity, category ); // it should not be
+   }
+}

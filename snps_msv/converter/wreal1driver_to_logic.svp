@@ -1,0 +1,18 @@
+module wreal1driver_to_logic
+import snps_msv_nettype_pkg::*; 
+(input wreal1driver inp, output  oup);
+  parameter real Hi=5.0;
+  parameter real Lo=0.0;
+  parameter real X=`wrealXState;
+  parameter real Z=`wrealZState;
+`protected
+0eA;_MfP((AQZ.ZGU1:PZV,/>O+BfB[M^JF0H/9+9@[GebgD1J/H,)8a<9@46#.6
+2f-9Wcf1H7HYaG)Q&_<@ZX6U/SRM5:)J(B?+DR\3aff_+e?DP5V/1CC1?UdQ64@#
+f8HCS#JYYTD1(Q)+#84QU^1KQG<O@/SgZg5adQ<]+aL]3S^-=CT1=/J-^dc9ZDAV
+((X3[@A#,T<YNe_+SXZY7,6IR]_NcT3dfVK;c?XTa]/g./<LE8CfI3^WGWWU_/&g
+R---g(318GVQ5e5]>OXT-LJ4UW&T\=MGUZCE?W2I&8DXB<30I^MRM\YRNPBT=@3;
+?0c@,9LS)J-a7O4H/GSNMPJ46$
+`endprotected
+
+endmodule
+

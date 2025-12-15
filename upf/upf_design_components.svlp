@@ -1,0 +1,1043 @@
+(* snps_top_upf_component, upf_bind_helper *)
+module upf_bind_helper;
+endmodule
+
+(* snps_top_upf_component, upf_mx_bind_helper *)
+module upf_mx_bind_helper;
+endmodule
+
+(* snps_top_upf_component, upf_vh_bind_helper *)
+module upf_vh_bind_helper;
+endmodule
+
+(* snps_top_upf_component, power_scope_helper *)
+module power_scope_helper;
+endmodule
+
+(* snps_top_upf_component, upf_bind_checker *)
+module upf_bind_checker;
+endmodule
+
+(* snps_top_upf_component, upf_supply_helper *)
+module upf_supply_helper;
+endmodule
+
+(* snps_top_upf_component, power_transform_wrapper *)
+module power_transform_wrapper;
+endmodule
+
+`celldefine
+(* snps_upf_component, upf_isolation_cell *)
+module SNPS_UPF_Isolation_Clamp_With_Clock
+       (
+        (* isolation_cell_output_data_pin, UPF_clamp_value = "clockclamp" *)  output logic out,
+        (* isolation_cell_input_data_pin  *)                input logic in,
+        (* isolation_cell_enable_pin, active_high *)        input logic isolationEnable,
+        (* isolation_cell_power_pin, active_high *)         input logic power,
+        (* isolation_cell_ground_pin, active_low *)         input logic ground,
+        (* isolation_cell_clamp_pin *)                      input logic clamp,
+        (* isolation_cell_is_latch *)                       input int   isLatch,
+        (* isolation_cell_is_nor *)                         input int   isNor,
+        (* isolation_cell_clock_pin *)                      input logic clk,
+        (* isolation_cell_clock_count *)                    input int   clk_count,
+        (* isolation_cell_delay *)                          input int   delay
+       );
+
+  reg clamping_done = 1'b0;
+  logic latchedVal;
+
+  always @ (isolationEnable, power, ground, in)
+  begin
+      if (isolationEnable === 1'bx)
+          out = 1'bx;
+      else if ((isNor !== 1'b1) && (power !== 1'b1))
+          out = 1'bx;
+      else if (ground !== 1'b0)
+          out = 1'bx;
+      else if (isolationEnable) begin
+          if ((clamping_done === 1'b0) && (clk_count || delay)) begin
+              clamping_done = 1'b1;
+              if (in !== clamp) begin
+                  out = 1'bx;
+                  repeat (clk_count) @ (clk);
+                  if (delay) #delay;
+              end
+          end
+          out = isLatch ? latchedVal : clamp;
+      end
+      else begin
+          if (clamping_done === 1'b1) begin
+              clamping_done = 1'b0;
+              if (in !== clamp) begin
+                  out = 1'bx;
+                  repeat (clk_count) @ (clk);
+                  if (delay) #delay;
+              end
+          end
+          out = in;
+      end
+  end
+
+  always @(isolationEnable) begin
+      if (isolationEnable === 1'b1) begin
+          latchedVal = in;
+      end
+  end
+
+endmodule
+`endcelldefine
+
+//**********************************************
+//Vectorized Modules for IsolationClampWithClock
+//**********************************************
+
+`celldefine
+(* snps_upf_component, upf_isolation_cell *)
+module SNPS_UPF_Isolation_Clamp_With_Clock_2
+       (
+        (* isolation_cell_output_data_pin, UPF_clamp_value = "clockclamp" *)  output logic [1:0]out,
+        (* isolation_cell_input_data_pin  *)                input logic [1:0]in,
+        (* isolation_cell_enable_pin, active_high *)        input logic isolationEnable,
+        (* isolation_cell_power_pin, active_high *)         input logic power,
+        (* isolation_cell_ground_pin, active_low *)         input logic ground,
+        (* isolation_cell_clamp_pin *)                      input logic [1:0]clamp,
+        (* isolation_cell_is_latch *)                       input int   isLatch,
+        (* isolation_cell_is_nor *)                         input int   isNor,
+        (* isolation_cell_clock_pin *)                      input logic clk,
+        (* isolation_cell_clock_count *)                    input int   clk_count,
+        (* isolation_cell_delay *)                          input int   delay
+       );
+
+  reg clamping_done = 1'b0;
+  logic [1:0]latchedVal;
+
+  always @ (isolationEnable, power, ground, in)
+  begin
+      if (isolationEnable === 1'bx)
+          out = 2'bxx;
+      else if ((isNor !== 1'b1) && (power !== 1'b1))
+          out = 2'bxx;
+      else if (ground !== 1'b0)
+          out = 2'bxx;
+      else if (isolationEnable) begin
+          if ((clamping_done === 1'b0) && (clk_count || delay)) begin
+              clamping_done = 1'b1;
+              if (in !== clamp) begin
+                  out = 2'bxx;
+                  repeat (clk_count) @ (clk);
+                  if (delay) #delay;
+              end
+          end
+          out = isLatch ? latchedVal : clamp;
+      end
+      else begin
+          if ((clamping_done === 1'b1) && (in !== clamp)) begin
+              clamping_done = 1'b0;
+              if (in !== clamp) begin
+                  out = 2'bxx;
+                  repeat (clk_count) @ (clk);
+                  if (delay) #delay;
+              end
+          end
+          out = in;
+      end
+  end
+
+  always @(isolationEnable) begin
+      if (isolationEnable === 1'b1) begin
+          latchedVal = in;
+      end
+  end
+
+endmodule
+`endcelldefine
+
+`celldefine
+(* snps_upf_component, upf_isolation_cell *)
+module SNPS_UPF_Isolation_Clamp_With_Clock_4
+       (
+        (* isolation_cell_output_data_pin, UPF_clamp_value = "clockclamp" *)  output logic [3:0]out,
+        (* isolation_cell_input_data_pin  *)                input logic [3:0]in,
+        (* isolation_cell_enable_pin, active_high *)        input logic isolationEnable,
+        (* isolation_cell_power_pin, active_high *)         input logic power,
+        (* isolation_cell_ground_pin, active_low *)         input logic ground,
+        (* isolation_cell_clamp_pin *)                      input logic [3:0]clamp,
+        (* isolation_cell_is_latch *)                       input int   isLatch,
+        (* isolation_cell_is_nor *)                         input int   isNor,
+        (* isolation_cell_clock_pin *)                      input logic clk,
+        (* isolation_cell_clock_count *)                    input int   clk_count,
+        (* isolation_cell_delay *)                          input int   delay
+       );
+
+  reg clamping_done = 1'b0;
+  logic [3:0]latchedVal;
+
+  always @ (isolationEnable, power, ground, in)
+  begin
+      if (isolationEnable === 1'bx)
+          out = 4'bxxxx;
+      else if ((isNor !== 1'b1) && (power !== 1'b1))
+          out = 4'bxxxx;
+      else if (ground !== 1'b0)
+          out = 4'bxxxx;
+      else if (isolationEnable) begin
+          if ((clamping_done === 1'b0) && (clk_count || delay)) begin
+              clamping_done = 1'b1;
+              if (in !== clamp) begin
+                  out = 4'bxxxx;
+                  repeat (clk_count) @ (clk);
+                  if (delay) #delay;
+              end
+          end
+          out = isLatch ? latchedVal : clamp;
+      end
+      else begin
+          if ((clamping_done === 1'b1) && (in !== clamp)) begin
+              clamping_done = 1'b0;
+              if (in !== clamp) begin
+                  out = 4'bxxxx;
+                  repeat (clk_count) @ (clk);
+                  if (delay) #delay;
+              end
+          end
+          out = in;
+      end
+  end
+
+  always @(isolationEnable) begin
+      if (isolationEnable === 1'b1) begin
+          latchedVal = in;
+      end
+  end
+
+endmodule
+`endcelldefine
+
+`celldefine
+(* snps_upf_component, upf_isolation_cell *)
+module SNPS_UPF_Isolation_Clamp_With_Clock_8
+       (
+        (* isolation_cell_output_data_pin, UPF_clamp_value = "clockclamp" *)  output logic [7:0]out,
+        (* isolation_cell_input_data_pin  *)                input logic [7:0]in,
+        (* isolation_cell_enable_pin, active_high *)        input logic isolationEnable,
+        (* isolation_cell_power_pin, active_high *)         input logic power,
+        (* isolation_cell_ground_pin, active_low *)         input logic ground,
+        (* isolation_cell_clamp_pin *)                      input logic [7:0]clamp,
+        (* isolation_cell_is_latch *)                       input int   isLatch,
+        (* isolation_cell_is_nor *)                         input int   isNor,
+        (* isolation_cell_clock_pin *)                      input logic clk,
+        (* isolation_cell_clock_count *)                    input int   clk_count,
+        (* isolation_cell_delay *)                          input int   delay
+       );
+
+  reg clamping_done = 1'b0;
+  logic [7:0]latchedVal;
+
+  always @ (isolationEnable, power, ground, in)
+  begin
+      if (isolationEnable === 1'bx)
+          out = 8'bxxxxxxxx;
+      else if ((isNor !== 1'b1) && (power !== 1'b1))
+          out = 8'bxxxxxxxx;
+      else if (ground !== 1'b0)
+          out = 8'bxxxxxxxx;
+      else if (isolationEnable) begin
+          if ((clamping_done === 1'b0) && (clk_count || delay)) begin
+              clamping_done = 1'b1;
+              if (in !== clamp) begin
+                  out = 8'bxxxxxxxx;
+                  repeat (clk_count) @ (clk);
+                  if (delay) #delay;
+              end
+          end
+          out = isLatch ? latchedVal : clamp;
+      end
+      else begin
+          if ((clamping_done === 1'b1) && (in !== clamp)) begin
+              clamping_done = 1'b0;
+              if (in !== clamp) begin
+                  out = 8'bxxxxxxxx;
+                  repeat (clk_count) @ (clk);
+                  if (delay) #delay;
+              end
+          end
+          out = in;
+      end
+  end
+
+  always @(isolationEnable) begin
+      if (isolationEnable === 1'b1) begin
+          latchedVal = in;
+      end
+  end
+
+endmodule
+`endcelldefine
+
+`celldefine
+(* snps_upf_component, upf_isolation_cell *)
+module SNPS_UPF_Isolation_Clamp_With_Clock_16
+       (
+        (* isolation_cell_output_data_pin, UPF_clamp_value = "clockclamp" *)  output logic [15:0]out,
+        (* isolation_cell_input_data_pin  *)                input logic [15:0]in,
+        (* isolation_cell_enable_pin, active_high *)        input logic isolationEnable,
+        (* isolation_cell_power_pin, active_high *)         input logic power,
+        (* isolation_cell_ground_pin, active_low *)         input logic ground,
+        (* isolation_cell_clamp_pin *)                      input logic [15:0]clamp,
+        (* isolation_cell_is_latch *)                       input int   isLatch,
+        (* isolation_cell_is_nor *)                         input int   isNor,
+        (* isolation_cell_clock_pin *)                      input logic clk,
+        (* isolation_cell_clock_count *)                    input int   clk_count,
+        (* isolation_cell_delay *)                          input int   delay
+       );
+
+  reg clamping_done = 1'b0;
+  logic [15:0]latchedVal;
+
+  always @ (isolationEnable, power, ground, in)
+  begin
+      if (isolationEnable === 1'bx)
+          out = 16'bxxxxxxxxxxxxxxxx;
+      else if ((isNor !== 1'b1) && (power !== 1'b1))
+          out = 16'bxxxxxxxxxxxxxxxx;
+      else if (ground !== 1'b0)
+          out = 16'bxxxxxxxxxxxxxxxx;
+      else if (isolationEnable) begin
+          if ((clamping_done === 1'b0) && (clk_count || delay)) begin
+              clamping_done = 1'b1;
+              if (in !== clamp) begin
+                  out = 16'bxxxxxxxxxxxxxxxx;
+                  repeat (clk_count) @ (clk);
+                  if (delay) #delay;
+              end
+          end
+          out = isLatch ? latchedVal : clamp;
+      end
+      else begin
+          if ((clamping_done === 1'b1) && (in !== clamp)) begin
+              clamping_done = 1'b0;
+              if (in !== clamp) begin
+                  out = 16'bxxxxxxxxxxxxxxxx;
+                  repeat (clk_count) @ (clk);
+                  if (delay) #delay;
+              end
+          end
+          out = in;
+      end
+  end
+
+  always @(isolationEnable) begin
+      if (isolationEnable === 1'b1) begin
+          latchedVal = in;
+      end
+  end
+
+endmodule
+`endcelldefine
+
+`celldefine
+(* snps_upf_component, upf_isolation_cell *) 
+module SNPS_UPF_Isolation_Nor
+       (
+        (* isolation_cell_output_data_pin, UPF_clamp_value = "nor" *)  output logic out,
+        (* isolation_cell_input_data_pin  *)                input logic in,
+        (* isolation_cell_enable_pin, active_high *)        input logic isolationEnable,
+        (* isolation_cell_power_pin, active_high *)         input logic power,
+        (* isolation_cell_ground_pin, active_low *)         input logic ground
+       );
+
+  logic temp;
+
+  assign out = (ground !== 1'b0) || (power !== 1'b1 && isolationEnable !== 1'b1) ? 1'bx : temp;
+
+  assign temp = (isolationEnable === 1'bx) ? 1'bx : (isolationEnable ? 1'b0 : in);
+
+endmodule
+`endcelldefine
+
+(* snps_upf_component, upf_isolation_cell *)
+primitive SNPS_UPF_Isolation_Clamp1_udp ( 
+        (* isolation_cell_output_data_pin, UPF_clamp_value = "1" *)  output out,
+        (* isolation_cell_input_data_pin  *)                input in,
+        (* isolation_cell_enable_pin, active_high *)        input isolationEnable,
+        (* isolation_cell_power_pin, active_high *)         input power,
+        (* isolation_cell_ground_pin, active_low *)         input ground
+       );
+
+
+table
+// UDP function code here
+//  in isolationEnable power ground out
+    ?   1   1   0   :   1;
+    1   0   1   0   :   1;
+    0   0   1   0   :   0;
+endtable
+
+endprimitive
+
+(* snps_upf_component, upf_isolation_cell *)
+primitive SNPS_UPF_Isolation_Clamp0_udp ( 
+        (* isolation_cell_output_data_pin, UPF_clamp_value = "0" *)  output out,
+        (* isolation_cell_input_data_pin  *)                input in,
+        (* isolation_cell_enable_pin, active_high *)        input isolationEnable,
+        (* isolation_cell_power_pin, active_high *)         input power,
+        (* isolation_cell_ground_pin, active_low *)         input ground
+       );
+table
+// UDP function code here
+//  in isolationEnable power ground out
+    ?   1   1   0   :   0;
+    1   0   1   0   :   1;
+    0   0   1   0   :   0;
+endtable
+
+endprimitive
+
+`celldefine
+(* snps_upf_component, upf_isolation_cell *)
+module SNPS_UPF_Isolation_Clamp0
+       (
+        (* isolation_cell_output_data_pin, UPF_clamp_value = "0" *)  output logic out,
+        (* isolation_cell_input_data_pin  *)                input logic in,
+        (* isolation_cell_enable_pin, active_high *)        input logic isolationEnable,
+        (* isolation_cell_power_pin, active_high *)         input logic power,
+        (* isolation_cell_ground_pin, active_low *)         input logic ground
+       );
+
+  logic temp;
+
+  assign out = (power === 1'b1 && ground === 1'b0) ? temp : 1'bx;
+
+  assign temp = (isolationEnable === 1'bx) ? 1'bx:(isolationEnable?1'b0 : in);
+
+endmodule
+`endcelldefine
+
+//New Modules for Clamp 0 added from here *************
+
+`celldefine
+(* snps_upf_component, upf_isolation_cell *)
+module SNPS_UPF_Isolation_Clamp0_2
+       (
+        (* isolation_cell_output_data_pin, UPF_clamp_value = "0" *)  output logic [1:0]  out,
+        (* isolation_cell_input_data_pin  *)                input logic [1:0]  in,
+        (* isolation_cell_enable_pin, active_high *)        input logic isolationEnable,
+        (* isolation_cell_power_pin, active_high *)         input logic power,
+        (* isolation_cell_ground_pin, active_low *)         input logic ground
+       );
+
+  logic [1:0]  temp;
+
+  assign out = (power === 1'b1 && ground === 1'b0) ? temp : 2'bxx;
+
+  assign temp = (isolationEnable === 1'bx) ? 2'bxx:(isolationEnable?2'b00 : in);
+
+endmodule
+`endcelldefine
+
+
+`celldefine
+(* snps_upf_component, upf_isolation_cell *)
+module SNPS_UPF_Isolation_Clamp0_4
+       (
+        (* isolation_cell_output_data_pin, UPF_clamp_value = "0" *)  output logic [3:0]  out,
+        (* isolation_cell_input_data_pin  *)                input logic [3:0]  in,
+        (* isolation_cell_enable_pin, active_high *)        input logic isolationEnable,
+        (* isolation_cell_power_pin, active_high *)         input logic power,
+        (* isolation_cell_ground_pin, active_low *)         input logic ground
+       );
+
+  logic [3:0] temp;
+
+  assign out = (power === 1'b1 && ground === 1'b0) ? temp : 4'bxxxx;
+
+  assign temp = (isolationEnable === 1'bx) ? 4'bxxxx:(isolationEnable?4'b0000 : in);
+
+endmodule
+`endcelldefine
+
+
+`celldefine
+(* snps_upf_component, upf_isolation_cell *)
+module SNPS_UPF_Isolation_Clamp0_8
+       (
+        (* isolation_cell_output_data_pin, UPF_clamp_value = "0" *)  output logic [7:0]  out,
+        (* isolation_cell_input_data_pin  *)                input logic [7:0]  in,
+        (* isolation_cell_enable_pin, active_high *)        input logic isolationEnable,
+        (* isolation_cell_power_pin, active_high *)         input logic power,
+        (* isolation_cell_ground_pin, active_low *)         input logic ground
+       );
+
+  logic [7:0]  temp;
+
+  assign out = (power === 1'b1 && ground === 1'b0) ? temp : 8'bxxxxxxxx;
+
+  assign temp = (isolationEnable === 1'bx) ? 8'bxxxxxxxx:(isolationEnable?8'b00000000 : in);
+
+endmodule
+`endcelldefine
+
+
+
+`celldefine
+(* snps_upf_component, upf_isolation_cell *)
+module SNPS_UPF_Isolation_Clamp0_16
+       (
+        (* isolation_cell_output_data_pin, UPF_clamp_value = "0" *)  output logic [15:0]  out,
+        (* isolation_cell_input_data_pin  *)                input logic [15:0]  in,
+        (* isolation_cell_enable_pin, active_high *)        input logic isolationEnable,
+        (* isolation_cell_power_pin, active_high *)         input logic power,
+        (* isolation_cell_ground_pin, active_low *)         input logic ground
+       );
+
+  logic [15:0] temp;
+
+  assign out = (power === 1'b1 && ground === 1'b0) ? temp : 16'bxxxxxxxxxxxxxxxx;
+
+  assign temp = (isolationEnable === 1'bx) ? 16'bxxxxxxxxxxxxxxxx:(isolationEnable?16'b0000000000000000 : in);
+
+endmodule
+`endcelldefine
+
+//New Modules end over here   *************
+
+`celldefine
+(* snps_upf_component, upf_isolation_cell *) 
+module SNPS_UPF_Isolation_Clamp1
+       (
+        (* isolation_cell_output_data_pin, UPF_clamp_value = "1" *)  output logic out,
+        (* isolation_cell_input_data_pin  *)                input logic in,
+        (* isolation_cell_enable_pin, active_high *)        input logic isolationEnable,
+        (* isolation_cell_power_pin, active_high *)         input logic power,
+        (* isolation_cell_ground_pin, active_low *)         input logic ground
+       );
+
+  logic temp;
+
+  assign out = (power === 1'b1 && ground === 1'b0) ? temp : 1'bx;
+
+  assign temp = (isolationEnable ===1'bx) ? 1'bx:(isolationEnable?1'b1 : in);
+
+endmodule
+`endcelldefine
+
+//*****************************
+//Vectorized Modules for Clamp1 
+//*****************************
+`celldefine
+(* snps_upf_component, upf_isolation_cell *) 
+module SNPS_UPF_Isolation_Clamp1_2
+       (
+        (* isolation_cell_output_data_pin, UPF_clamp_value = "1" *)  output logic [1:0]out,
+        (* isolation_cell_input_data_pin  *)                input logic [1:0]in,
+        (* isolation_cell_enable_pin, active_high *)        input logic isolationEnable,
+        (* isolation_cell_power_pin, active_high *)         input logic power,
+        (* isolation_cell_ground_pin, active_low *)         input logic ground
+       );
+
+  logic [1:0]temp;
+
+  assign out = (power === 1'b1 && ground === 1'b0) ? temp : 2'bxx;
+
+  assign temp = (isolationEnable ===1'bx) ? 2'bxx:(isolationEnable?2'b11 : in);
+
+endmodule
+`endcelldefine
+
+`celldefine
+(* snps_upf_component, upf_isolation_cell *) 
+module SNPS_UPF_Isolation_Clamp1_4
+       (
+        (* isolation_cell_output_data_pin, UPF_clamp_value = "1" *)  output logic [3:0]out,
+        (* isolation_cell_input_data_pin  *)                input logic [3:0]in,
+        (* isolation_cell_enable_pin, active_high *)        input logic isolationEnable,
+        (* isolation_cell_power_pin, active_high *)         input logic power,
+        (* isolation_cell_ground_pin, active_low *)         input logic ground
+       );
+
+  logic [3:0]temp;
+
+  assign out = (power === 1'b1 && ground === 1'b0) ? temp : 4'bxxxx;
+
+  assign temp = (isolationEnable ===1'bx) ? 4'bxxxx:(isolationEnable?4'b1111 : in);
+
+endmodule
+`endcelldefine
+
+`celldefine
+(* snps_upf_component, upf_isolation_cell *) 
+module SNPS_UPF_Isolation_Clamp1_8
+       (
+        (* isolation_cell_output_data_pin, UPF_clamp_value = "1" *)  output logic [7:0]out,
+        (* isolation_cell_input_data_pin  *)                input logic [7:0]in,
+        (* isolation_cell_enable_pin, active_high *)        input logic isolationEnable,
+        (* isolation_cell_power_pin, active_high *)         input logic power,
+        (* isolation_cell_ground_pin, active_low *)         input logic ground
+       );
+
+  logic [7:0]temp;
+
+  assign out = (power === 1'b1 && ground === 1'b0) ? temp : 8'bxxxxxxxx;
+
+  assign temp = (isolationEnable ===1'bx) ? 8'bxxxxxxxx:(isolationEnable?8'b11111111 : in);
+
+endmodule
+`endcelldefine
+
+`celldefine
+(* snps_upf_component, upf_isolation_cell *) 
+module SNPS_UPF_Isolation_Clamp1_16
+       (
+        (* isolation_cell_output_data_pin, UPF_clamp_value = "1" *)  output logic [15:0]out,
+        (* isolation_cell_input_data_pin  *)                input logic [15:0]in,
+        (* isolation_cell_enable_pin, active_high *)        input logic isolationEnable,
+        (* isolation_cell_power_pin, active_high *)         input logic power,
+        (* isolation_cell_ground_pin, active_low *)         input logic ground
+       );
+
+  logic [15:0]temp;
+
+  assign out = (power === 1'b1 && ground === 1'b0) ? temp : 16'bxxxxxxxxxxxxxxxx;
+
+  assign temp = (isolationEnable ===1'bx) ? 16'bxxxxxxxxxxxxxxxx:(isolationEnable?16'b1111111111111111 : in);
+
+endmodule
+`endcelldefine
+//**************************************
+//Vectorized Modules for Clamp1 end here
+//**************************************
+
+`celldefine
+(* snps_upf_component, upf_isolation_cell *) 
+module SNPS_UPF_Isolation_ClampZ
+       (
+        (* isolation_cell_output_data_pin, UPF_clamp_value = "Z" *)  output logic out,
+        (* isolation_cell_input_data_pin  *)                input logic in,
+        (* isolation_cell_enable_pin, active_high *)        input logic isolationEnable,
+        (* isolation_cell_power_pin, active_high *)         input logic power,
+        (* isolation_cell_ground_pin, active_low *)         input logic ground
+       );
+
+  wire temp;
+
+  assign out = (power === 1'b1 && ground === 1'b0) ? temp : 1'bx;
+
+  assign temp = (isolationEnable === 1'bx) ? 1'bx:(isolationEnable?1'bz : in);
+
+endmodule
+`endcelldefine
+
+//*****************************
+//Vectorized modules for ClampZ
+//*****************************
+
+`celldefine
+(* snps_upf_component, upf_isolation_cell *) 
+module SNPS_UPF_Isolation_ClampZ_2
+       (
+        (* isolation_cell_output_data_pin, UPF_clamp_value = "Z" *)  output logic [1:0]out,
+        (* isolation_cell_input_data_pin  *)                input logic [1:0]in,
+        (* isolation_cell_enable_pin, active_high *)        input logic isolationEnable,
+        (* isolation_cell_power_pin, active_high *)         input logic power,
+        (* isolation_cell_ground_pin, active_low *)         input logic ground
+       );
+
+  wire [1:0]temp;
+
+  assign out = (power === 1'b1 && ground === 1'b0) ? temp : 2'bxx;
+
+  assign temp = (isolationEnable === 1'bx) ? 2'bxx:(isolationEnable?2'bzz : in);
+
+endmodule
+`endcelldefine
+
+`celldefine
+(* snps_upf_component, upf_isolation_cell *) 
+module SNPS_UPF_Isolation_ClampZ_4
+       (
+        (* isolation_cell_output_data_pin, UPF_clamp_value = "Z" *)  output logic [3:0]out,
+        (* isolation_cell_input_data_pin  *)                input logic [3:0]in,
+        (* isolation_cell_enable_pin, active_high *)        input logic isolationEnable,
+        (* isolation_cell_power_pin, active_high *)         input logic power,
+        (* isolation_cell_ground_pin, active_low *)         input logic ground
+       );
+
+  wire [3:0]temp;
+
+  assign out = (power === 1'b1 && ground === 1'b0) ? temp : 4'bxxxx;
+
+  assign temp = (isolationEnable === 1'bx) ? 4'bxxxx:(isolationEnable?4'bzzzz : in);
+
+endmodule
+`endcelldefine
+
+`celldefine
+(* snps_upf_component, upf_isolation_cell *) 
+module SNPS_UPF_Isolation_ClampZ_8
+       (
+        (* isolation_cell_output_data_pin, UPF_clamp_value = "Z" *)  output logic [7:0]out,
+        (* isolation_cell_input_data_pin  *)                input logic [7:0]in,
+        (* isolation_cell_enable_pin, active_high *)        input logic isolationEnable,
+        (* isolation_cell_power_pin, active_high *)         input logic power,
+        (* isolation_cell_ground_pin, active_low *)         input logic ground
+       );
+
+  wire [7:0]temp;
+
+  assign out = (power === 1'b1 && ground === 1'b0) ? temp : 8'bxxxxxxxx;
+
+  assign temp = (isolationEnable === 1'bx) ? 8'bxxxxxxxx:(isolationEnable?8'bzzzzzzzz : in);
+
+endmodule
+`endcelldefine
+
+`celldefine
+(* snps_upf_component, upf_isolation_cell *) 
+module SNPS_UPF_Isolation_ClampZ_16
+       (
+        (* isolation_cell_output_data_pin, UPF_clamp_value = "Z" *)  output logic [15:0]out,
+        (* isolation_cell_input_data_pin  *)                input logic [15:0]in,
+        (* isolation_cell_enable_pin, active_high *)        input logic isolationEnable,
+        (* isolation_cell_power_pin, active_high *)         input logic power,
+        (* isolation_cell_ground_pin, active_low *)         input logic ground
+       );
+
+  wire [15:0]temp;
+
+  assign out = (power === 1'b1 && ground === 1'b0) ? temp : 16'bxxxxxxxxxxxxxxxx;
+
+  assign temp = (isolationEnable === 1'bx) ? 16'bxxxxxxxxxxxxxxxx:(isolationEnable?16'bzzzzzzzzzzzzzzzz : in);
+
+endmodule
+`endcelldefine
+
+//**************************************
+//Vectorized Modules for ClampZ end here
+//**************************************
+
+`celldefine
+(* snps_upf_component, upf_isolation_cell *) 
+module SNPS_UPF_Isolation_ClampHold
+       (
+        (* isolation_cell_output_data_pin, UPF_clamp_value = "Hold" *)  output logic out,
+        (* isolation_cell_input_data_pin  *)                input logic in,
+        (* isolation_cell_enable_pin, active_high *)        input logic isolationEnable,
+        (* isolation_cell_power_pin, active_high *)         input logic power,
+        (* isolation_cell_ground_pin, active_low *)         input logic ground
+       );
+
+    logic latchedVal;
+    assign out = latchedVal;
+    always @(isolationEnable, power, ground, in) begin
+       if ((power !== 1'b1 || ground !== 1'b0) || (isolationEnable === 1'bx || isolationEnable === 1'bz))
+           latchedVal = 1'bx;
+       else if (isolationEnable === 1'b0)
+           latchedVal = in;
+    end
+
+endmodule
+`endcelldefine
+
+/** The Clamp Cell for isolation with set_reset_latch
+
+* @input in input of latch
+* @output out output of latch
+* @input isolationEnable Active enable of latch 
+* @input isolationPower Power of the isolation supply
+* @input isolationGround Ground of the isolation supply
+* @input asyncSetReset Active value of the async-set-reset according to polarity
+*                      mentioned in 'set_isolation' command.
+* @input asyncClampValue This is a compile time constant,
+*                        if 1'b1 then async is a 'set', if 1'b0 then it is a 'reset',
+*                        otherwise inactive.
+* @note: This design component should be used when islation-strategy has 'async-set-reset' pin
+*/
+
+`celldefine
+(* snps_upf_component, upf_isolation_cell *)
+module SNPS_UPF_Isolation_ClampHold_Async
+(
+(* isolation_cell_output_data_pin, UPF_clamp_value = "Hold", with_async_set_reset *) output wire out,
+(* isolation_cell_input_data_pin *) input wire in,
+(* isolation_cell_enable_pin, active_high *) input wire isolationEnable,
+(* isolation_cell_power_pin, active_high *) input wire isolationPower,
+(* isolation_cell_ground_pin, active_low *) input wire isolationGround,
+(* isolation_cell_async_set_reset, active_high *) input wire asyncSetReset,
+(* isolation_cell_async_clamp_value, active_high *) input wire asyncClampValue
+);
+
+logic latchedVal;
+assign out = latchedVal;
+
+always_latch begin
+if ((isolationPower !== 1'b1 || isolationGround !== 1'b0) || (isolationEnable === 1'bx || isolationEnable === 1'bz))
+    latchedVal = 1'bx;
+else if (asyncSetReset === 1'b1)
+    latchedVal = asyncClampValue;
+else if (isolationEnable === 1'b0)
+    latchedVal = in;
+end
+endmodule
+`endcelldefine
+
+`celldefine
+(* snps_upf_component, upf_isolation_cell *)
+module SNPS_UPF_Isolation_udp_placeholder
+       (
+        (* isolation_cell_output_data_pin, UPF_clamp_value = "placeholder" *)  output logic out,
+        (* isolation_cell_input_data_pin  *)                input logic in,
+        (* isolation_cell_enable_pin, active_high *)        input logic isolationEnable,
+        (* isolation_cell_power_pin, active_high *)         input logic power,
+        (* isolation_cell_ground_pin, active_low *)         input logic ground
+       );
+
+  logic temp;
+  reg tmp1;
+  reg tmp2;
+
+  assign out = (power === 1'b1 && ground === 1'b0) ? temp : 1'bx;
+  SNPS_UPF_Isolation_Clamp0_udp i1(tmp1, in, isolationEnable, power, ground);
+  SNPS_UPF_Isolation_Clamp1_udp i2(tmp2, in, isolationEnable, power, ground);
+
+endmodule
+`endcelldefine
+
+`celldefine
+(* snps_upf_component, upf_clamp_toggle_check_on_enable *)
+module automatic SNPS_UPF_Isolation_ClampToggleCheckIsoEnable(input logic iso_out,
+                                                    input logic iso_enable);
+    import UPF::*;
+    import SNPS_UPF::*;
+
+    parameter logic iso_en_dis = 1'bz; // 1'b0: de-asserted, 1'b1: asserted, 1'bx: both
+    parameter bit encrypted = 1'b0;
+
+    time iso_out_time = 64'b0;
+    bit iso_out_time_set = 1'b0;
+
+    logic iso_out_last = iso_out;
+    logic iso_out_current = iso_out;
+
+    logic en_deasserted = 1'b0;
+    logic en_asserted = 1'b1;
+    logic en_changed = 1'bx;
+
+    string iso_info = "";
+    string INST_NAME = "";
+    string ISO_INFO = "";
+    int ZERO_DELAY = 0; /* to suppress zero delay lint error */
+
+    initial begin
+        #ZERO_DELAY UpfGetParentInstanceName(INST_NAME);
+        ISO_INFO = { INST_NAME , "." , iso_info };
+    end
+
+    /// Output of isolation cell toggled from 'St0' to 'HiZ' when isolation enable was asserted.
+    ///     Isolation output: %s, Enable: %s, Strategy: %s.
+
+    (* snps_read_only_synch *)
+    always @(iso_enable) begin
+        if ((iso_out_time_set == 1'b1) && ($time == iso_out_time)) begin
+            if ((iso_en_dis === en_deasserted) && (iso_enable === 1'b0))
+            begin
+                string str_deasserted = "de-asserted";
+                lpMsgReportInternal4(LP_ISO_OUT_TOGGLE, encrypted,
+                    snps_upf_logic_to_str(iso_out_last), snps_upf_logic_to_str(iso_out),
+                    str_deasserted, ISO_INFO);
+            end
+            else if ((iso_en_dis === en_asserted) && (iso_enable === 1'b1))
+            begin
+                string str_asserted = "asserted";
+                lpMsgReportInternal4(LP_ISO_OUT_TOGGLE, encrypted,
+                    snps_upf_logic_to_str(iso_out_last), snps_upf_logic_to_str(iso_out),
+                    str_asserted, ISO_INFO);
+            end
+            else if ((iso_en_dis === en_changed) && ((iso_enable === 1'b1) || (iso_enable === 1'b0)))
+            begin
+                string str_changed;
+                if (iso_enable === 1'b1) begin
+                    str_changed = "asserted";
+                end
+                else begin
+                    str_changed = "de-asserted";
+                end
+                lpMsgReportInternal4(LP_ISO_OUT_TOGGLE, encrypted,
+                    snps_upf_logic_to_str(iso_out_last), snps_upf_logic_to_str(iso_out),
+                    str_changed, ISO_INFO);
+            end
+        end
+    end
+
+    always @(iso_out) begin
+        #ZERO_DELAY 
+        if (iso_out !== iso_out_current) begin
+            // Value has changed effectively
+            if ($time > 0) begin
+                iso_out_time = $time;
+                iso_out_time_set = 1'b1;
+            end
+            iso_out_last = iso_out_current; // Latch last value
+            iso_out_current = iso_out;
+        end
+    end
+endmodule
+`endcelldefine
+
+`celldefine
+(* snps_upf_component, upf_buffer, ufe_decompile *)
+module SNPS_UPF_Buffer
+       (
+        (* buffer_output_data_pin *)  output wire out,
+        (* buffer_input_data_pin  *)  input wire in
+       );
+
+  alias out = in;
+endmodule
+`endcelldefine
+
+`celldefine
+(* snps_upf_component, upf_IO_buffer *)
+module SNPS_UPF_IO_Buffer
+       (
+        (* buffer_output_data_pin *)  inout wire out,
+        (* buffer_input_data_pin  *)  inout wire in
+       );
+
+  alias out = in;
+endmodule
+`endcelldefine
+
+`celldefine
+(* snps_upf_component, upf_real_buffer *)
+module SNPS_UPF_Real_Buffer
+       (
+        (* buffer_output_data_pin *)  output real out,
+        (* buffer_input_data_pin  *)  input real in
+       );
+  always @(in) begin
+    out = in;
+  end
+endmodule
+`endcelldefine
+
+`celldefine
+(* snps_upf_component, upf_alias *)
+module SNPS_UPF_Alias (in_out, in_out);
+    inout wire in_out;
+endmodule
+`endcelldefine
+
+`celldefine
+(* snps_upf_component, upf_srsn_buffer *)
+module SNPS_UPF_SupplyNet_Buffer
+       (
+        (* supply_net_buffer_output_data_pin *)  output wire out,
+        (* supply_net_buffer_input_data_pin  *)  input wire in,
+        (* supply_net_buffer_power_pin *)        input wire power,
+        (* supply_net_buffer_ground_pin *)       input wire ground
+       );
+
+  assign out = in;
+  assign out = (power === 1'b1 && ground === 1'b0) ? 1'bz : 1'bx;
+endmodule
+`endcelldefine
+
+`celldefine
+(* snps_upf_component, upf_spa_buffer *)
+module SNPS_UPF_SupplySet_Buffer (out, in, simstate);
+  import UPF::*;
+  import SNPS_UPF::*;
+
+  (* supply_set_buffer_output_data_pin *) output wire out; 
+  (* supply_set_buffer_input_data_pin *)  input wire in; 
+  (* supply_set_buffer_control_pin *)     input UPF::power_state_simstate simstate;
+
+  assign out = in;
+  assign out = (simstate == CORRUPT) ? 1'bx : 1'bz;
+endmodule
+`endcelldefine
+
+`celldefine
+(* snps_upf_component, upf_srsn_io_buffer *)
+module SNPS_UPF_SupplyNet_IO_Buffer
+       (
+        (* supply_net_buffer_output_data_pin *)  inout wire out,
+        (* supply_net_buffer_input_data_pin *)   inout wire in,
+        (* supply_net_buffer_power_pin *)        input wire power,
+        (* supply_net_buffer_ground_pin *)       input wire ground
+       );
+
+  assign out = (power === 1'b1 && ground === 1'b0) ? 1'bz : 1'bx;
+  alias out = in;
+endmodule
+`endcelldefine
+
+`celldefine
+(* snps_upf_component, upf_spa_io_buffer *)
+module SNPS_UPF_SupplySet_IO_Buffer (out, in, simstate);
+  import UPF::*;
+  import SNPS_UPF::*;
+
+  (* supply_set_buffer_output_data_pin *) inout wire out; 
+  (* supply_set_buffer_input_data_pin *)  inout wire in; 
+  (* supply_set_buffer_control_pin *)     input UPF::power_state_simstate simstate;
+
+  assign out = (simstate == CORRUPT) ? 1'bx : 1'bz;
+  alias out = in;
+endmodule
+`endcelldefine
+
+`celldefine
+(* snps_upf_component,   upf_srsn_real_buffer *)
+module SNPS_UPF_SupplyNet_Real_Buffer
+           ((* supply_net_buffer_output_data_pin *)  output real out,
+            (* supply_net_buffer_input_data_pin  *)  input real in,
+            (* supply_net_buffer_power_pin *)        input wire power,
+            (* supply_net_buffer_ground_pin *)       input wire ground);
+
+  always @(power, ground, in) begin
+    out = (power === 1'b1 && ground === 1'b0) ? in : 0.0;
+  end
+endmodule
+`endcelldefine
+
+(* snps_upf_component, upf_spa_real_buffer *)
+module SNPS_UPF_SupplySet_Real_Buffer (out, in, simstate);
+     import UPF::*;
+     import SNPS_UPF::*;
+
+     (* supply_set_buffer_output_data_pin *) output real out;
+     (* supply_set_buffer_input_data_pin *)  input real in;
+     (* supply_set_buffer_control_pin *)     input UPF::power_state_simstate simstate;
+
+  always @(simstate, in) begin
+    out = (simstate == CORRUPT) ? 0.0 : in;
+  end
+endmodule
+
+(* snps_upf_component,   upf_srsn_wreal_buffer *)
+module SNPS_UPF_SupplyNet_Wreal_Buffer
+           ((* supply_net_buffer_output_data_pin *)  output real out,
+            (* supply_net_buffer_input_data_pin  *)  input real in,
+            (* supply_net_buffer_power_pin *)        input wire power,
+            (* supply_net_buffer_ground_pin *)       input wire ground);
+
+  always @(power, ground, in) begin
+    out = (power === 1'b1 && ground === 1'b0) ? in : `wrealXState;
+  end
+endmodule
+
+(* snps_upf_component, upf_spa_wreal_buffer *)
+module SNPS_UPF_SupplySet_Wreal_Buffer (out, in, simstate);
+     import UPF::*;
+     import SNPS_UPF::*;
+
+     (* supply_set_buffer_output_data_pin *) output real out;
+     (* supply_set_buffer_input_data_pin *)  input real in;
+     (* supply_set_buffer_control_pin *)     input UPF::power_state_simstate simstate;
+
+  always @(simstate, in) begin
+    out = (simstate == CORRUPT) ? `wrealXState : in;
+  end
+endmodule
+

@@ -1,0 +1,54 @@
+<div class="panel-body" style="padding: 3px;">
+    <ul class="nav nav-tabs">
+        <li class="active"><a data-toggle="tab" href="#FEMaxTab">FE Max</a></li>
+        <li><a data-toggle="tab" href="#regMaxTab">Reg Max</a></li>
+        <li><a data-toggle="tab" href="#lutMaxTab">LUT Max</a></li>
+        <li><a data-toggle="tab" href="#memSizeMaxTab">MemSize Max</a></li>
+        <li><a data-toggle="tab" href="#m18x18MaxTab">M18X18 Max</a></li>
+        <li><a data-toggle="tab" href="#bufgMaxTab">BufG Max</a></li>
+        <li><a data-toggle="tab" href="#buftMaxTab">BufT Max</a></li>
+        <li><a data-toggle="tab" href="#nbioMaxTab">NB I/O Max</a></li>
+        <li><a data-toggle="tab" href="#nbbbMaxTab">NBBB Max</a></li>
+        <li><a data-toggle="tab" href="#nbzvMaxTab">NBZV Max</a></li>
+        <li><a data-toggle="tab" href="#nbmeMaxTab">NBME Max</a></li>
+        <li><a data-toggle="tab" href="#dp48MaxTab">DSP48 Max</a></li>
+    </ul>
+    <div class="tab-content" style="padding: 3px;">
+        <div id="FEMaxTab" class="tab-pane active">
+            {% include 'ztrack/zExtractFESummaryTable.html' with tableName='FEMax' columnNames=fe_max_cost_types rows=max_rows %}
+        </div>
+        <div id="regMaxTab" class="tab-pane">
+            {% include 'ztrack/zExtractFESummaryTable.html' with tableName='RegMax' columnNames=fe_type_max_cost_types rows=reg %}
+        </div>
+        <div id="lutMaxTab" class="tab-pane">
+            {% include 'ztrack/zExtractFESummaryTable.html' with tableName='LutMax' columnNames=fe_type_max_cost_types rows=lut %}
+        </div>
+        <div id="memSizeMaxTab" class="tab-pane">
+            {% include 'ztrack/zExtractFESummaryTable.html' with tableName='MemSizeMax' columnNames=fe_type_max_cost_types rows=memsize %}
+        </div>
+        <div id="m18x18MaxTab" class="tab-pane">
+            {% include 'ztrack/zExtractFESummaryTable.html' with tableName='M18x18Max' columnNames=fe_type_max_cost_types rows=m18x18 %}
+        </div>
+        <div id="bufgMaxTab" class="tab-pane">
+            {% include 'ztrack/zExtractFESummaryTable.html' with tableName='BufgMax' columnNames=fe_type_max_cost_types rows=bufg %}
+        </div>
+        <div id="buftMaxTab" class="tab-pane">
+            {% include 'ztrack/zExtractFESummaryTable.html' with tableName='BuftMax' columnNames=fe_type_max_cost_types rows=buft %}
+        </div>
+        <div id="nbioMaxTab" class="tab-pane">
+            {% include 'ztrack/zExtractFESummaryTable.html' with tableName='NbioMax' columnNames=fe_type_max_cost_types rows=nbio %}
+        </div>
+        <div id="nbbbMaxTab" class="tab-pane">
+            {% include 'ztrack/zExtractFESummaryTable.html' with tableName='NbbbMax' columnNames=fe_type_max_cost_types rows=nbbb %}
+        </div>
+        <div id="nbzvMaxTab" class="tab-pane">
+            {% include 'ztrack/zExtractFESummaryTable.html' with tableName='NbzvMax' columnNames=fe_type_max_cost_types rows=nbzv %}
+        </div>
+        <div id="nbmeMaxTab" class="tab-pane">
+            {% include 'ztrack/zExtractFESummaryTable.html' with tableName='NbmeMax' columnNames=fe_type_max_cost_types rows=nbme %}
+        </div>
+        <div id="dsp48maxTab" class="tab-pane">
+            {% include 'ztrack/zExtractFESummaryTable.html' with tableName='Dps48Max' columnNames=fe_type_max_cost_types rows=dsp48 %}
+        </div>
+    </div>
+</div>

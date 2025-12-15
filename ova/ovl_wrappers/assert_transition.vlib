@@ -1,0 +1,15 @@
+module assert_transition (clk, reset_n, test_expr, start_state, next_state);
+  parameter severity_level = 0;
+  parameter width=1;
+  parameter options = 0;
+  parameter msg="VIOLATION";
+  input clk, reset_n;
+  input [width-1:0] test_expr, start_state, next_state;
+
+parameter category = 0;
+
+//ova bind assert_transition #(severity_level, width, options, msg, category) (clk, reset_n, test_expr, start_state, next_state);
+
+
+
+endmodule

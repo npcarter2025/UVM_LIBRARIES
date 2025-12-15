@@ -1,0 +1,27 @@
+template hold_value(en=1, clk, exp, value, min=0, max=0,
+                    msg = "assertion triggered",
+			severity = %severity%, category = %category% ) : {
+   clock clk {
+      bool ova_b_toggle : (past(exp) != value) && (exp == value);
+
+      for (k=min; k==0; k=k+1) {
+         for (j=max; j==0; j=j+1){
+            event ova_e_hold_value :
+               if (en && ova_b_toggle) then #1 (past(exp)!= exp);
+         }
+         for (j=max; j>0; j=j-max){
+            event ova_e_hold_value :
+               if (en && ova_b_toggle) then #1
+                  ((past(exp)!= exp) ||
+                  ((exp == value)*[1..max] #1 (past(exp)!= exp)) );
+         }
+      }
+      for (k=min; k>0; k=k-min) {
+         event ova_e_hold_value :
+            if (en && ova_b_toggle) then #1
+                  ((exp == value)*[min..max] #1 (past(exp)!= exp));
+      }
+
+   }
+   assert ova_c_hold_value : check( ova_e_hold_value, msg,severity, category);
+}

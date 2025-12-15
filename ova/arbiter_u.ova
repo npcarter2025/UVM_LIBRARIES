@@ -1,0 +1,237 @@
+/*
+
+ova_arbiter
+
+Ensures that a resource arbiter provides grants to corresponding
+requests within <min_lat> and <max_lat> cycles, using various
+selection schemes.
+
+The checks are not enabled unless <en> remains true at throughout
+the request. The checks are performed on the active <clk> edge
+specification.
+
+<reqs> and <grants> are vectors of size [no_chnl-1:0] where the bits
+correspond to the corresponding channels in <reqs> and <grants>. They
+are assumed to be 1 when asserted.
+
+<bw_prio> is the number of bits that are used to encode
+priority. <priority> is a [<bw_prio>*<no_chnl>-1 : 0] bitvector of
+<bw_prio>*<no_chnl> bits formed by concatenating non-negative integer
+priority values corresponding to the request lines. The right-most
+<bw_prio> bits in <priority> corresponds to channel 0, etc. The
+priority value 0 is the lowest priority. 
+
+If <priority_chk> is 0 (disabled) then priority is not taken into
+account in any of the other checks, however, the argument <priority>
+must still have the correct dimension even though the actual values do
+not matter (e.g., pass vector of 0's).  The priority vector may be a
+design signal, however, while a request is being processed the
+priority should not change, otherwise certain checks may produce
+incorrect results (success or failure).
+
+A grant is expected to be one clock cycle wide, unless the grant is
+for more than one consecutive request.
+
+It is assumed that a request must remain asserted until granted and
+that a request is removed on the clock tick the asserted grant is
+sampled, unless another request is immediately asserted. Its removal
+before a grant causes the grant to be cancelled, and this does cancel
+the check for a grant.
+
+<min_lat> specifies the delay between the selection of a request and
+the actual issuance of the corresponding grant. 
+
+If <min_lat> is 0 then the grant is expected in the same cycle as the
+selected request (a combinational arbiter).
+If priority arbitration check is enabled, then <min_lat> should
+be 0 or 1 only.
+
+<max_lat> > 0 specifies the maximum global grant latency regardless
+the selection criterion. That is, a persistent request must be granted
+within <max_lat> clock cycles. The check is useful in systems where a
+request must be granted within a certain latency even in the presence
+of other requests. 
+<max_lat> = 0 disables this global latency check.
+
+If <grant_one_chk> evaluates true, then the unit will check to ensure
+that only one grant is issued per clock cycle.
+
+<fairness_chk>, <priority_chk> and <fifo_chk> indicate which
+arbitration scheme is to be verified. These must be compile-time
+constants. If no arbitration scheme is asserted, no checks will be
+performed to verify the arbitration scheme.
+
+If <priority_chk> evaluates true, then this unit will ensure that
+grants are issued according to the priority indicated in the priority
+vector <priority>.
+
+If <fairness_chk> evaluates true, then this unit will ensure that
+no channel will be issued more than one grant while other channels
+have requests pending except if this is the only request at the
+highest priority when <priority_chk> is asserted.
+
+If <fifo_chk> evaluates true, then this unit will ensure that
+grants are issued according to the order that their requests were
+received unless <priority_chk> is asserted which means that the fifo
+check is performed only on requests of the current highest priority.
+
+Assumptions: 
+
+Fifo and fairness checks should not be enabled at the same time
+because they may contradict each other.  When <priority_chk> = 0 it is
+assumed that the priority vector is set to all 0 values.
+
+Defaults:
+
+<grant_one_check> = 1 enabled
+<fairness_chk>, <priority_chk> and <fifo_chk> = 0 disabled
+<min_lat> = 1
+<max_lat> = 0 no global latency check
+<no_chnl> = 2 two channels
+<bw_prio> = 1 one bit per channel for priority
+
+Failure modes:
+
+Upon failure assertion ova_c_one_cycle_gnt[i] will report failure in
+position <i> the grant signal was not one-cycle wide.
+
+assertion ova_c_req_granted[i] will report failure when in position
+<i> the grant signal did not arrive within the specified latency
+<max_lat> > 0.
+ 
+assertion ova_c_granted_only_if_req[i] will report failure when in
+position <i> the grant signal occurred without a request being
+asserted at the same time.
+
+Under <priority_chk>, the assertion ova_c_highest_grant[i] will report
+failure when the issued grant on line <i> was not that of the highest
+priority.
+
+Under <fifo_chk> the assertion ova_c_fifo_chk[i][j] will report
+failure if on line <j> the grant was asserted before the grant on line
+<i> while the requests came in the opposite order.
+
+Under <fairness_chk> the assertion ova_f_two_active[i][j] will report
+failure when there were continuous requests on lines <i> and <j>, the
+grant on line <i> arrived twice without a grant on line <j>.
+
+assertion ova_c_single_grant will report failure when there were more
+than one grant asserted at the same time.
+
+Coverage modes :
+
+Level_1 (bit 0 set in coverage_level) :
+
+ Cover cover_arbiter_req_granted counts the number of granted
+ requests, for each channel
+
+ Cover cover_abandoned_req counts the number of abandoned
+ request, for each channel
+
+Level_3 (bit 2 set in coverage_level) 
+
+ Cover cover_req_granted_exactly_after_min_lat indicates how
+ many times the req-to-grant latency was exactly equal to the
+ specified min_lat value.
+
+ Cover cover_req_granted_exactly_after_max_lat indicates how
+ many times the req-to-grant latency was exactly equal to the
+ specified max_lat value.
+
+Example:
+The instance
+ova_arbiter #(2, 1, 1, 0, 1, 0, 2, 10, `P_EDGE, "arbiter failed")
+             (1, clk, requests, grants, 2'b1_0);
+
+there are 2 request and 2 grant lines, enabled all the time, priority
+0 for channel 0 and 1 for channel 1, encoded over one bit;
+grant_one_chk=1, fairness_chk=0, priority_chk=1, fifo_chk=0,
+min_lat=2, max_lat=10. The (optional) message is "arbiter failed" and
+it is output in addition to the standard OVA message. Coverage Level 2
+is enabled by default.
+
+*/
+
+`ifdef OVA_COV_GLOBAL_ENABLE
+`else
+`define OVA_COV_GLOBAL_ENABLE 1
+`endif
+
+`include "arbiter.ova"
+
+unit ova_arbiter  #( parameter integer no_chnl=2, bw_prio=1, 
+                        grant_one_chk=1, fairness_chk=0, 
+                        priority_chk=0, fifo_chk=0, 
+                        min_lat=1, max_lat=0, edge_expr=0;
+               parameter string msg="assertion triggered";
+               parameter integer severity = %severity%, category = %category%, 
+               coverage_level = `OVA_COV_GLOBAL_ENABLE)
+               ( logic en, logic clk, logic [no_chnl-1:0] reqs, 
+               logic [no_chnl*bw_prio-1:0] priority,
+               logic [no_chnl-1:0] grants
+               );
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+
+
+   arbiter(en, clk_edge, reqs, priority,  bw_prio, 
+                     grants, no_chnl, 
+                     grant_one_chk, fairness_chk, 
+                     priority_chk, fifo_chk, min_lat, max_lat,
+                     msg,severity, category);
+
+ 
+`ifdef OVA_COVER_ON    
+  clock clk_edge {
+    for( i = 0; i< no_chnl; i=i+1) {
+      for (g=1; g==coverage_level[0]; g=g-1) { 
+        event e_cover_arbiter_req_granted[i] :  
+          istrue( en && reqs[i]) in ( b_req_start(i) #0 
+            (!grants[i])*[min_lat..max_lat] 
+              #1 ( grants[i]));
+      }
+      for (g=1; g==coverage_level[1]; g=g-1) { 
+        event e_cover_abandoned_req[i] : 
+          istrue( en) in( ( negedge reqs[i]) &&
+            !( past(grants[i])));
+      }
+      for (g=1; g==coverage_level[2]; g=g-1) {
+        event e_cover_req_granted_exactly_at_min_lat[i] :  
+          istrue( en) in ( (b_req_start(i)) #0 
+            ((!grants[i]) && reqs[i])*[min_lat] 
+              #1 ( grants[i]));
+        for( j=max_lat; j>0; j = j-max_lat) { 
+          event e_cover_req_granted_exactly_at_max_lat[i] :  
+            istrue( en) in  ( (b_req_start(i)) #0 
+              ((!grants[i]) && reqs[i])*[max_lat] 
+                #1 ( grants[i]));
+        }
+     }
+  }
+}
+
+for( i = 0; i< no_chnl; i=i+1) {
+  for (g=1; g==coverage_level[0]; g=g-1) { 
+    cover rvmSEQ__1cover_arbiter_req_granted[i] :  
+      ( e_cover_arbiter_req_granted[i], , severity, category);
+  }
+  for (g=1; g==coverage_level[1]; g=g-1) { 
+    cover rvmSEQ__2cover_abandoned_req[i] : 
+      ( e_cover_abandoned_req[i], , severity, category);
+  }
+  for (g=1; g==( coverage_level[2]); g=g-1) {
+    cover rvmLIMIT3cover_req_granted_exactly_at_min_lat[i] :  
+      ( e_cover_req_granted_exactly_at_min_lat[i], , severity, category);
+    for( j=max_lat; j>0; j = j-max_lat) { 
+      cover rvmLIMIT3cover_req_granted_exactly_at_max_lat[i] :  
+        ( e_cover_req_granted_exactly_at_max_lat[i], , severity, category);
+    }
+  }
+}
+
+`endif
+
+
+endunit 

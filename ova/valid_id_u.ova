@@ -1,0 +1,143 @@
+/*
+ova_valid_id
+
+The signal <issued_sig> asserted 1 validates a request identified by
+the value in <issued_id>. This request is expected to be acknowledged
+by <ret_id> validated by <ret_sig> asserted 1 within
+[<min_lat>.. <max_lat>] delay. 
+
+<id_bw> is the max. number of bits to encode an id and there are
+<max_ids> id's at most. In general set <max_ids> = 2^<id_bw>.
+
+When <issued_sig> is asserted 1 it ensures that <max_out_ids> is not
+exceeded and that <issued_id> is at most <max_out_per_id> outstanding
+(i.e., not returned) issued requests.  When <max_out_per_id> > 1 then
+the returns for an id cannot be distinguished, but for any issue there
+must be a return of the id within the latency interval.
+
+The assumption is that <issued_id> and <ret_id> will always be values
+encoded using <id_bw> number of bits. 
+
+When <reset_sig> is asserted 1 then the outstanding count of
+<reset_id> id is reset to 0. 
+<issued_sig> must not be asserted at the same time as <reset_sig>.
+<ret_id> must not be asserted at the same time as <reset_id>.
+
+If and <issued_id> exceeds the number outstanding id's <max_out_ids>
+an error is reported. Necessarily <max_out_ids> < 2^<id_bw> must hold!
+Only those id's are counted that have <en> asserted at issuance.
+
+When <ret_sig> is asserted 1, <ret_id> must match an outstanding id.
+A returned <ret_id> is counted only against issued id's in the
+previous clock cycles. It also ensures that <issued_id> is outstanding
+for at least <min_lat> cycles but no longer than <max_lat> cycles
+after issuance. To disable this feature, pass a constant 1'b0 value to
+<ret_sig>.
+
+The <issued_sig> and <ret_sig> control signals are active for only one
+clock or they are edge expressions (posedge ret_sig or negedge
+ret_sig, for example). 
+
+To trigger a check for an issued id, <en> must be asserted 1 at the
+time <issued_sig> is asserted and also at the time <ret_sig> is
+asserted.  If an id is returned and <en> is asserted while at issuance
+of this id <en> was deasserted, this return is flagged as an
+error.
+
+All checks are performed on the active <clk> edge specification.
+
+min_lat = 1, max_lat = 1 means that the id must be returned on the
+next clock cycle after issuance
+
+min_lat = m, max_lat = 0 means that the id must be returned any time
+after m clock ticks
+
+min_lat = m, max_lat = n means that the id must be returned within the
+interval m..n clock ticks after issuance.
+
+Defaults:
+
+<id_bw> = 2
+<max_out_ids> = 1 only one id can be outstanding at most
+<max_out_per_id> = 1 only one issue outstanding per id value
+<min_lat> = 1, <max_lat> = 0 meaning <ret_id> can be returned any 
+                             time in the future
+
+Failure modes:
+
+assertion ova_c_valid_id[i] will report
+	  (ret_sig && en && (ret_id == i))
+as the failing expression when id of value i has been issued, but that
+id has not been returned within the required latency interval
+[<min_lat> .. <max_lat>] clock cycles.
+
+assertion ova_c_issued_id_ok will report
+	  (ova_v_issued_id[issued_id] < max_out_per_id)
+as the failing expression when an id is issued and the same id is in
+circulation with the count exceeding <max_out_per_id>.
+
+assertion ova_c_ret_id_ok will report
+	  (ova_v_issued_id[ret_id] > 0)
+as the failing expression if an id is returned while there is no such
+id value still in circulation (i.e., this id has not been issued).
+
+assertion ova_c_max_issued_ids_ok will report
+	  ova_v_issued_count < max_out_ids
+as the failing expression when the total different id's in circulation
+exceeds the <max_out_ids> value.
+
+
+Example:
+
+ova_valid_id #(3, 6, 1, 1, 10, `P_EDGE, 
+			"latency 1 to 10, 6 out of 8 id's, 1 copy each") 
+			(!reset, clk, 
+			issued_valid, issued_id, 
+			ret_valid, ret_id, 
+			clear, clear_id);
+
+The checker is enabled when out of reset. All signals are sampled on
+posedge clk. There are 3 bits to encode id's. At most 6 id's can be in
+circulation at any time and that only one copy of each. The count of
+the copies of an id is reset when clear is asserted with the
+corresponding id value on clear_id. An issued id is valid when
+issued_valid is asserted, similarly, a returned id is valid when
+ret_valid is asserted. An issued id must be returned in 1 to 10 clock
+cycles. A custom message is appended to the standard failure message.
+
+*/
+
+`include "valid_id.ova"
+
+unit ova_valid_id #(
+			   parameter integer id_bw=2, max_ids=4, 
+								 max_out_ids=1, max_out_per_id=1,
+								 min_lat=1, max_lat=0, edge_expr=0;
+               parameter string msg ="assertion triggered";
+		parameter integer severity = %severity%, category =%category% 
+			   )
+			   (
+			   logic en, 
+			   logic clk, 
+               logic issued_sig, 
+			   logic [id_bw-1:0] issued_id, 
+               logic ret_sig, 
+			   logic [id_bw-1:0] ret_id, 
+               logic reset_sig, 
+			   logic [id_bw-1:0] reset_id
+               );
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+   valid_id(en, clk_edge, id_bw, max_ids, 
+					 max_out_ids, max_out_per_id,
+                     issued_sig, issued_id, 
+                     ret_sig, ret_id, 
+                     reset_sig, reset_id,
+                     min_lat, max_lat,
+                     msg,severity, category ) ;
+
+endunit
+
+

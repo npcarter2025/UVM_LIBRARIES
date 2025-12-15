@@ -1,0 +1,128 @@
+#ifndef TX__VR
+#define TX__VR
+
+#include <rvm_std_lib.vrh>
+
+
+class TX extends rvm_data {
+
+   static rvm_log log = new("TX", "class");
+
+   // ToDo: Modify/add symbolic transaction identifiers to match
+   enum kinds_e = READ, WRITE;
+   rand kinds_e kind;
+
+   // ToDo: Add relevant class properties to define all transactions
+
+   // ToDo: Modify/add symbolic transaction identifiers to match
+   enum status_e = IS_OK, ERROR;
+   rand status_e status;
+
+   constraint TX_valid {
+      // ToDo: Define constraint to make descriptor valid
+      status == IS_OK;
+   }
+
+   // ToDo: Add constraint blocks to prevent error injection
+
+   task new()
+   {
+      super.new(this.log);
+   }
+
+   virtual function string psdisplay(string prefix = "")
+   {
+      // ToDo: Implement this method
+   }
+
+   virtual function bit is_valid(bit     silent = 1,
+                                 integer kind   = -1)
+   {
+      // ToDo: Implement this method
+   }
+
+   virtual function rvm_data allocate()
+   {
+      TX tr = new;
+      allocate = tr;
+   }
+
+   virtual function rvm_data copy(rvm_data cpy = null)
+   {
+      TX to;
+
+      // Copying to a new instance?
+      if (cpy == null) {
+         to = new;
+      } else {
+         // Copying to an existing instance. Correct type?
+         if (!cast_assign(to, cpy, CHECK)) {
+            rvm_fatal(this.log, "Attempting to copy to a non TX instance");
+            copy = null;
+            return;
+         }
+      }
+
+      super.copy_data(to);
+
+      to.kind = this.kind;
+
+      // ToDo: Copy additional class properties
+
+      copy = to;       
+   }
+
+   virtual function bit compare(rvm_data   to,
+                                var string diff,
+                                integer    kind = -1)
+   {
+      TX tr;
+       
+      compare = 0;
+      if (to == null) {
+         rvm_fatal(this.log, "Cannot compare to NULL instance");
+         return;
+      }
+
+      if (!cast_assign(tr,to, CHECK)) {
+         rvm_fatal(this.log, "Attempting to compare to a non TX instance");
+         return;
+      }
+
+      if (this.kind != tr.kind) {
+         sprintf(diff, "Kind %0s != %0s", this.kind, tr.kind);
+         compare = 0;
+         return;
+      }
+
+      // ToDo: Compare additional class properties
+
+      compare = 1;
+   }
+
+   virtual function integer byte_size(integer kind = -1)
+   {
+      // ToDo: Implement this method
+   }
+
+   virtual function integer byte_pack(var bit [7:0] bytes[*],
+                                      integer       offset = 0,
+                                      integer       kind   = -1)
+   {
+      // ToDo: Implement this method
+   }
+
+   virtual function integer byte_unpack(bit [7:0] bytes[*],
+                                        integer   offset = 0,
+                                        integer   kind   = -1)
+   {
+      // ToDo: Implement this method
+   }
+
+} // Class: TX
+
+rvm_channel(TX)
+rvm_atomic_gen(TX, "TX")
+rvm_scenario_gen(TX, "TX")
+
+#endif

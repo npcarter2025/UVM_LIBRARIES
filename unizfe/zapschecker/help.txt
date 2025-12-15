@@ -1,0 +1,35 @@
+Design consistency checker -Scalene
+usage zapscheker.py [OPTION] [args]
+
+
+zapschecker.py [OPTIONAL] -o <output_dir>
+zapschecker.py -elabcheckzw -zs zcui_dir -t top_module
+zapschecker.py -rhinodbcheck -zn zcui_dir_nonscalene -zs zcui_dir_scalene -t top_module
+zapschecker.py -rtldbcheck -zn zcui_dir_nonscalene -zs zcui_dir_scalene -t top_module
+zapschecker.py -all -zn zcui_dir_nonscalene -zs zcui_dir_scalene -t top_module
+zapschecker.py -h
+zapschecker.py -guide
+zapschecker.py -fileMergerCheck -zs <scalene_dir> -zn  <non_scalene_dir> -fileMergerCheck -t <top_module>
+zapschecker.py -zemi3XtorCheck -zs <scalene_dir> -zn  <non_scalene_dir> - zemi3XtorCheck -t <top_module>
+zapschecker.py -gatherZebuStatsCheck -zs <scalene_dir> -zn  <non_scalene_dir> -t <top_module>
+zapschecker.py -zRtlToEquiCheck -zs <scalene_dir> -zn  <non_scalene_dir> -t <top_module>
+zapschecker.py -zMemCheck -zs <scalene_dir> -zn  <non_scalene_dir> -t <top_module>
+zapschecker.py -protectedSignalsCheck -zs <scalene_dir> -zn  <non_scalene_dir> -t <top_module>
+zapschecker.py -enableForceChecker -zs <scalene_dir> -zn  <non_scalene_dir> -t <top_module> -o <output_dir>
+
+
+where,
+-elabcheckzw   : elab tree check on already worked space. pass zcui directory as -zw ,design top as -t, zebu env file as -env . this check has prerequisit that outside the zcui dir there must be two db files called treeelab_eldb.db and fulldr_eldb.db. In order to take this add '-parallelcomp=cmp_inst_tree' option to vcs command.
+-rhinodbcheck  : rhino db similarity check. pass zcui directories for scalene as -zn and non scalene as -zs with hw top as -t and finally zebu env file as -env
+-guide         : display user guide
+-h             : display auto generated guide
+-rtldbcheck    : Rtl db similarity check. pass zcui directories for scalene as -zn and non scalene as -zs with hw top as -t and finally zebu env file as -env
+-zMemCheck     : compare memory inference scalene to nonscalene
+-zemi3XtorCheck: invoke zemi3Xtor check
+-gatherZebuStatsCheck :invoke gather zebu stats
+-zRtlToEquiCheck: invoke zRtlToEqui check
+-fileMergerCheck: check merged files in scalene to general flow
+-protectedSignalsCheck: generates a file named as missing_protected_signals.db if protected signals/modules not matching between nonscalene and scalene
+-enableForceChecker: invoke force checker
+-all           : run all checkers except elabdb check
+-o <output_dir>: this is optional argument to give log directory. by default dump directory is logs.

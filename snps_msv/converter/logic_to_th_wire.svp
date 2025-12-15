@@ -1,0 +1,21 @@
+
+module logic_to_th_wire
+import snps_msv_nettype_pkg::*; 
+(input inp, output th_wire oup);
+  parameter real Hi=5.0;
+  parameter real Lo=0.0;
+  parameter real X=`wrealXState;
+  parameter real Z=`wrealZState;
+  parameter real res=1.0;
+`protected
+1GV<3=#ef(/S8=,f])GE>8_Q&B:9-NDI5\=(R3HNKTD/XP;4S6H]-)4^1?5=G[D4
+_dT@d^c#E</6fV;bB-acD=J__1,2D9#6,X#)#V2/,Kb;1XPIFfb2+FQOF6R7_::8
+=EX2FZGY3,0RcaKCeb=?L<e]?Y;Y(<&;O-EY_+gb>][]:dO\=ZBd8P_-c6]#8f<B
+K4;1=4Q8@H\C,D?<c>dO9M0F#b/fXD7J(A_Z9d.7H.4ACM(&7-.T(Sa/5KKef=D.
+#==CZ6T>F4(YXCdK3ZB&1(#@dMT:/b,JCT.(KDYSJa7bOd(T.;L[J_\7UQ_6:;SS
+JdW43N06#9])4+-WI3PgO.9O<N8DX/RTdf^.U/1FGF&)U+K+;.//WUeO.P@M8QPA
+(RaU94K_ZOH-;FRBE6X.:5I]ODKa;&#+/]AAAF4_A_UW>@W]b:H77+YI/AT_7=Ua
+R/&0(2]c)B[YZbR,NUZ7&dI]6$
+`endprotected
+
+endmodule

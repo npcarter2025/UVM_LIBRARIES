@@ -1,0 +1,150 @@
+<html lang="en">
+    <head>
+        {% include 'ztrack/includes.html' %}
+    </head>
+    <body>
+        <div id="wrapper">
+            {% include 'ztrack/main_navbar.html' %}
+            <div style="min-height: 336px;" id="page-wrapper">
+                <div class="panel panel-primary">
+                    <div class="panel-heading">Module Cost Analysis Per Stage</div>
+                    <div class="panel-body">
+                        <ul class="nav nav-tabs">
+                            <li class="active"><a data-toggle="tab" href="#perStageTab">Per Stage Resources</a></li>
+                            <li><a data-toggle="tab" href="#moduleInstanceCostTab">Module Instance Cost</a></li>
+                            <li><a data-toggle="tab" href="#zTopBuildCostTab">zTopBuild Cost</a></li>
+                            <li><a data-toggle="tab" href="#zCoreBuildCostTab">zCoreBuild Cost</a></li>
+                            <li><a data-toggle="tab" href="#FPGACostTab">FPGA Cost</a></li>
+                        </ul>
+                        <div class="tab-content">
+                            <div id="perStageTab" class="tab-pane active">
+                                <caption><h3><b>Per Stage Resources</b></h3></caption>
+                                <table class="display compact cell-border" cellspacing="0" width="100%" id="perStage">
+                                </table>
+                            </div>
+
+                            <div id="moduleInstanceCostTab" class="tab-pane">
+                                <caption><h3><b>Module Instance Cost</b></h3></caption>
+                                <table class="display compact cell-border" cellspacing="0" width="100%" id="moduleInstanceCost" >
+                                    <thead>
+                                        <tr>
+                                            {% for columnName in instCostKeys %}
+                                            <th>{{ columnName }}</th>
+                                            {% endfor %}
+                                        </tr>
+                                    </thead>
+                                    <tfoot>
+                                        <tr>
+                                            {% for columnName in instCostKeys %}
+                                            <td>{{ columnName }}</td>
+                                            {% endfor %}
+                                        </tr>
+                                    </tfoot>
+                                    <tbody>
+                                        {% for row in moduleInstCostsHashValues %}
+                                        <tr>
+                                            {% for value in row %}
+                                            <td>{{ value }}</td>
+                                            {% endfor %}
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div id="zTopBuildCostTab" class="tab-pane">
+                                <caption><h3><b>zTopBuild Cost</b></h3></caption>
+                                <table class="display compact cell-border" cellspacing="0" width="100%" id="zTopBuildCost" >
+                                    <thead>
+                                        <tr>
+                                            {% for columnName in zTopBuildKeys %}
+                                            <th>{{ columnName }}</th>
+                                            {% endfor %}
+                                        </tr>
+                                    </thead>
+                                    <tfoot>
+                                        <tr>
+                                            {% for columnName in zTopBuildKeys %}
+                                            <td>{{ columnName }}</td>
+                                            {% endfor %}
+                                        </tr>
+                                    </tfoot>
+                                    <tbody>
+                                        {% for row in zTopBuildValues %}
+                                        <tr>
+                                            {% for value in row %}
+                                            <td>{{ value }}</td>
+                                            {% endfor %}
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div id="zCoreBuildCostTab" class="tab-pane">
+                                <caption><h3><b>zCoreBuild Cost</b></h3></caption>
+                                <table class="display compact cell-border" cellspacing="0" width="100%" id="zCoreBuildCost" >
+                                    <thead>
+                                        <tr>
+                                            {% for columnName in zCoreBuildKeys %}
+                                            <th>{{ columnName }}</th>
+                                            {% endfor %}
+                                        </tr>
+                                    </thead>
+                                    <tfoot>
+                                        <tr>
+                                            {% for columnName in zCoreBuildKeys %}
+                                            <td>{{ columnName }}</td>
+                                            {% endfor %}
+                                        </tr>
+                                    </tfoot>
+                                    <tbody>
+                                        {% for row in zCoreBuildValues %}
+                                        <tr>
+                                            {% for value in row %}
+                                            <td>{{ value }}</td>
+                                            {% endfor %}
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div id="FPGACostTab" class="tab-pane">
+                                <caption><h3><b>FPGA Cost</b></h3></caption>
+                                <table class="display compact cell-border" cellspacing="0" width="100%" id="FPGACost" >
+                                    <thead>
+                                        <tr>
+                                            {% for columnName in FPGAKeys %}
+                                            <th>{{ columnName }}</th>
+                                            {% endfor %}
+                                        </tr>
+                                    </thead>
+                                    <tfoot>
+                                        <tr>
+                                            {% for columnName in FPGAKeys %}
+                                            <td>{{ columnName }}</td>
+                                            {% endfor %}
+                                        </tr>
+                                    </tfoot>
+                                    <tbody>
+                                        {% for row in FPGAValues %}
+                                        <tr>
+                                            {% for value in row %}
+                                            <td>{{ value }}</td>
+                                            {% endfor %}
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="datatbles">
+                        {% include 'ztrack/dataTable.html' with tableName="moduleInstanceCost"  %}
+                        {% include 'ztrack/dataTable.html' with tableName="zTopBuildCost"  %}
+                        {% include 'ztrack/dataTable.html' with tableName="zCoreBuildCost"  %}
+                        {% include 'ztrack/dataTable.html' with tableName="FPGACost"  %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </body>
+</html>

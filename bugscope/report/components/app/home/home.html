@@ -1,0 +1,34 @@
+<div style="margin-top: 6px; margin-left: 0px;">
+    <table>
+        <tr>
+            <th width="2px">
+                <div class="well well-lg" id="divThPageLeft">
+                    <a title="Max" id="maxA">
+                        <img ng-hide="!page.is_nav_collapsed" src="components/app/img/max.png" class="maxminImg" ng-click="page.is_nav_collapsed = false"/>
+                    </a>
+                    <a title="Min" id="minA">
+                        <img ng-hide="page.is_nav_collapsed" src="components/app/img/min.png" class="maxminImg" ng-click="page.is_nav_collapsed = true" />
+                    </a>
+                    <div style="clear:both;"> </div>
+                    <div collapse="page.is_nav_collapsed" style="width: 160px; margin: 0px; padding-left: 6px;">
+                        <input type="checkbox" value="L0" ng-model="page.app_fcty.lv_sel0" class="lv-checkbox"/>
+                        <label class="lv-label">L0</label>
+                        <input type="checkbox" value="L1" ng-model="page.app_fcty.lv_sel1" class="lv-checkbox"/>
+                        <label class="lv-label">L1</label>
+                        <input type="checkbox" value="L2" ng-model="page.app_fcty.lv_sel2" class="lv-checkbox"/>
+                        <label class="lv-label">L2</label>
+                    </div>
+                    <div ui-nicescroll collapse="page.is_nav_collapsed" style="margin-top: -4px; overflow-y: scroll; max-height: 504px;" ng-hide="page.is_nav_modules_changed">
+                        <div ui-jstree="modules" tree-options="page.tree_options">
+                        </div>
+                    </div>
+                </div>
+            </th>
+            <th width="100%;">
+                <div id="divMainBody" class="well well-lg">
+                    <div ui-view></div>
+                </div>
+            </th>
+        </tr>
+    </table>
+</div>

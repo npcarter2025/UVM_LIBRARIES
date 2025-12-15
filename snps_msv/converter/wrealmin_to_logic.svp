@@ -1,0 +1,18 @@
+module wrealmin_to_logic
+import snps_msv_nettype_pkg::*; 
+(input wrealmin inp, output  oup);
+  parameter real Hi=5.0;
+  parameter real Lo=0.0;
+  parameter real X=`wrealXState;
+  parameter real Z=`wrealZState;
+`protected
+^]C.Z@:K6C3^:M8Eeg&O#e5aE-2g#>@_5Q:Y=ZIL])#RU^D9J9JC4)ZPWMZR74W^
+gCM9g.@KBZcK._#&,Cb2D82(E\X2(:R4S;EKG2>-[J^Q^FT)GDF@b7DPF6+5-aVA
+8_H_+<[W>d)N9:eE#1cX0VQRF>aJ;NG4.J\:F1dP8^2RCU&ZZV?4#/L:?;#NB/aL
+&Z3CO00Ta^Y;ICOcg]49C6g<:RMB-6TW[BW1B6,E8[1fQgG#VL\K_77T9)O=RT34
+g;0;ZbH;N[=+HD^VHG9+Z/^6IDg@&:9O]L<a-,\=#]4_,XeW,F:aP13e1?M;.((I
+7]SVKSS18bCG7:LVV?+FZ3^66$
+`endprotected
+
+endmodule
+

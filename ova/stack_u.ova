@@ -1,0 +1,223 @@
+/*
+
+ova_stack
+
+This unit implements checking of operations on a stack.
+
+The size of the stack is <depth>, a compile-time integer constant < 2
+** 16.  The width of the elements is <elem_sz>, a compile-time
+constant.
+
+<reset> asserted 1 initializes the stack to empty.
+
+All operations including <reset> are synchronous the a tick of <clk>
+which must be an edge expression.
+
+When <push> is asserted 1: Ensures no stack overflow.  <push_lat>
+specifies the number of ticks of <clk> between the asserting of <push>
+and when <push_data> is valid. It must be a compile-time non-negative
+integer constant (not an interval).
+
+If <hi_water_mark> is a positive value, then the depth of the stack
+after the push will be checked to see if <hi_water_mark> is exceeded
+(>=).  Once high water has been exceeded once, this check is disabled
+until the stack falls below the mark again (<). <hi_water_mark> can
+be a constant or a design variable.
+
+If the stack depth is exceeded a failure is reported and all further
+checks are disabled until the stack is reset.
+
+When <pop> is enabled: Ensures the stack was not empty when popped. If
+a pop is performed on an empty stack, all checking of pop operations
+is disabled until <reset> is applied or a push occurs.
+
+If <value_chk> evaluates 1, it ensures <pop_data> is what was on the
+<top> of the stack.  <pop_lat> specifies the number of cycles of <clk>
+between the asserting of <pop> and when <pop_data> is valid. It must
+be a compile-time non-negative integer constant (not an interval).
+
+If <push_pop_chk> evaluates 1, ensures that push and pop operations do
+not occur simultaneously. If push and pop do occur simultaneously, the
+effect is the same as if push were done first followed by a pop (i.e.,
+the stack is not changed). If <value_chk> = 1 then <pop_data> is
+compared with <push_data> in that case.
+
+Defaults:
+
+<depth> = 2
+<elem_sz> = 1
+<hi_water_mark> = 0 meaning not checked
+<push_lat> = 0 meaning at the same time as deferred <push> sampled 1
+<pop_lat> = 0 meaning at the same time as deferred <pop> sampled 1
+<value_chk> = 1 enabled
+<push_pop_chk> = 1 enabled
+
+Failure modes:
+
+Assertion ova_c_stack_overflow will report a failure when <push> is
+issued and the stack is full. The reported time of failure is on the
+clock tick following the failed deferred push operation.
+
+Assertion ova_c_stack_underflow will report a failure when <pop> is
+issued and the stack is empty(and no simultaneous <push>). The
+reported time of failure is on the clock tick following the failed
+deferred push operation.
+
+Assertion ova_c_stack_value_chk will report
+	  (ova_v_stack[ova_v_stack_ptr-1] == pop_data)
+when the <pop_data> value does not match the expected top-of-stack
+value, provided the stack is not empty. It will report
+	  (push_data == pop_data)
+when the stack is empty and there is a simultaneous <push> and the value
+pushed on the stack does not match the value popped off the stack.
+
+Assertion ova_c_stack_hi_water_chk will report a failure if the stack
+is filled above the high-water mark.
+
+Assertion ova_c_push_pop_fail will report a failure if <push> and <pop>
+are enabled simultaneously (and push_pop_chk is 1).
+
+Coverage modes :
+
+Level_1 (bit 0 set in coverage_level) : 
+
+ Cover cover_number_of_pushes indicates how many times there
+ was a push operation.
+
+ Cover cover_number_of_pops indicates how many times there
+ was a pop operation.
+
+ Cover cover_push_followed_eventually_by_pop indicates how
+ many times a push was followed eventually by a pop without an
+ intervening push.
+
+Level_3 (bit 2 set in coverage_level) :
+
+ Cover cover_simultaneous_push_pop indicates how many times
+ there were simultaneous push and pop operations.
+
+ Cover cover_simultaneous_push_pop_when_empty indicates how
+ many times there were simultaneous push and pop operations while the
+ stack was empty.
+
+ Cover cover_simultaneous_push_pop_when_full indicates how
+ many times there were simultaneous push and pop operations while the
+ stack was full.
+
+ Cover cover_stack_hi_water_chk indicates how many times the
+ high water mark was reached.
+
+ Cover cover_number_of_full indicates how many times the
+ stack became full after a push.
+
+ Cover cover_number_of_empty indicates how many times the
+ stack became empty after a pop.
+
+Example:
+
+ova_stack #( 10, 16, 8, 0, 0,  1, 0, , , , , 7)
+   stack_inst (sys_reset, clk, push, data_in, pop, data_out);
+
+When sys_reset is asserted the stack is initialized. It is 10 elements
+deep and 16 bits wide. The water mark is set at 8 which means that the
+water-mark check is enabled. The push and pop latencies are both 0
+which means that data_in must be present at the same time as push is
+asserted and data_out must be present at the same time as pop is
+asserted. The value check is enabled meaning that data_out will be
+checked against the data expected on the top of the stack. Levels 1, 2
+and 3 are enabled in the unit instance (coverage_level = 7).
+
+*/
+
+
+`ifdef OVA_COV_GLOBAL_ENABLE
+`else
+`define OVA_COV_GLOBAL_ENABLE 1
+`endif
+`include "stack.ova"
+
+unit ova_stack #( parameter integer depth=2, elem_sz=1, hi_water_mark=0, 
+		  push_lat=0, pop_lat=1,  
+		  value_chk=1, push_pop_chk=1, edge_expr=0;
+		  parameter string msg="assertion triggered";
+		  parameter integer severity = %severity%, 
+                  category = %category%, coverage_level=`OVA_COV_GLOBAL_ENABLE)
+		( logic reset, logic clk,logic push, 
+                  logic [elem_sz-1:0] push_data, 
+                  logic pop, logic [elem_sz-1:0] pop_data);
+ 
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+
+
+   stack(reset, clk_edge, depth, elem_sz, hi_water_mark, 
+                   push, push_lat, push_data, 
+                   pop, pop_lat, pop_data, 
+		   value_chk, push_pop_chk, 
+		   msg,severity, category );
+
+
+`ifdef OVA_COVER_ON
+   clock clk_edge { 
+      for( g=1; g== coverage_level[0]; g=g+1) {
+        event ova_e_cover_number_of_pushes :
+          ( ( !reset) && push);
+        event ova_e_cover_number_of_pops :
+          ( ( !reset) && pop);
+	event ova_e_cover_push_followed_eventually_by_pop :
+          istrue ( !reset) in (
+            ( push && pop) ||
+              ( push #1 !push*[1..] #0 pop));
+      }
+      for( g=1; g== coverage_level[2];g=g+1) {
+        event ova_e_cover_simultaneous_push_pop :
+          ( (!reset) && push && pop);
+
+        event ova_e_cover_simultaneous_push_pop_when_empty :
+          ( (!reset) && push && pop && ova_v_empty_chk_failed);
+
+        event ova_e_cover_simultaneous_push_pop_when_full :
+          ( ( !reset) && push && pop && ova_v_full_chk_failed);
+
+        event ova_e_cover_number_of_empty :
+          istrue( !reset) in( ova_b_deferred_pop #0 
+            ( ova_v_stack_ptr != 0) #1 ( ova_v_stack_ptr == 0));
+
+        event ova_e_cover_number_of_full :
+          istrue( !reset) in( ova_b_deferred_push #0 
+            ( ova_v_stack_ptr != depth) #1 ( ova_v_stack_ptr == depth));
+      } 
+   }
+   for( g=1; g== coverage_level[0]; g=g+1) {
+     cover rvmSEQ__1cover_number_of_pushes : 
+       ( ova_e_cover_number_of_pushes, , severity, category);
+     cover rvmSEQ__1cover_number_of_pops : 
+       ( ova_e_cover_number_of_pops, , severity, category);
+     cover rvmSEQ__1cover_push_followed_eventually_by_pop : 
+       ( ova_e_cover_push_followed_eventually_by_pop, , severity, category);
+   }
+   for( g=1; g== coverage_level[2];g=g+1) {
+     cover rvmLIMIT3cover_simultaneous_push_pop : 
+       ( ova_e_cover_simultaneous_push_pop, , severity, category);
+
+     cover rvmLIMIT3cover_simultaneous_push_pop_when_empty : 
+       ( ova_e_cover_simultaneous_push_pop_when_empty, , severity, category);
+
+     cover rvmLIMIT3cover_simultaneous_push_pop_when_full : 
+       ( ova_e_cover_simultaneous_push_pop_when_full, , severity, category);
+
+     cover rvmLIMIT3cover_number_of_empty : 
+       ( ova_e_cover_number_of_empty, , severity, category);
+
+     cover rvmLIMIT3cover_number_of_full : 
+       ( ova_e_cover_number_of_full, , severity, category);
+
+     cover rvmLIMIT3cover_stack_hi_water_chk :  
+       ( ova_e_stack_hi_water, , severity, category);
+   } 
+`endif // OVA_COVER_ON
+endunit
+
+

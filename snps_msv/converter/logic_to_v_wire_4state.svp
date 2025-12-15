@@ -1,0 +1,20 @@
+module logic_to_v_wire_4state
+import snps_msv_nettype_pkg::*; 
+(input inp, output v_wire_4state oup);
+  parameter real Hi=5.0;
+  parameter real Lo=0.0;
+  parameter real X=`wrealXState;
+  parameter real Z=`wrealZState;
+`protected
+BMbf3gcXX/2&XUGeH/Y_<EG28\)R9=&VP^1OA?[.4?IK+P8Y=O?@5)8D<d?4)Z\S
+VD]D>&\>^5^R27f-K.\.],\X-J:gf0d8+Y:2BF@d8?5JSIVU6#97TY(T^B7&D4K@
+^,f>_.(Ob\C&N^g9TNAf=Y/9T;:[/O2F(=X3E/)AaRKWW+H1a.AdfR3//DTS(RMd
+E.V@LA7gg^<EOMALXQBHNYRN#O)=#7QX2D.1cg-?WIDJ6\)S=XX8I6&0;;GId77[
+BW[DeCJ,ATX4K7MKT))D\]T),M6-8]8de6K.J]\@YIJK)dbMd1F3D@)]?[eY9KYT
+?557=]S,C:=/TRe8>YC,HM7MSGCb@dd4YQ_[@1OPI/?&Z;0UcEcSc#c=.+/2H8&9
+7E+^[1YL@]:)GVd>de6g/^CL8WPf0-_)E\]H8fc>?;-C6/Z<@JWRYb#I)E[XgGY_
+EXC_Z0VBT4K(c(D.a#O1OZCL2$
+`endprotected
+
+endmodule
+

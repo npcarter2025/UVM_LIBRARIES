@@ -1,0 +1,11 @@
+$SYNOPSYS/$ARCH/license/bin/machine_id
+$SYNOPSYS/$ARCH/sim/bin/simdepends
+$SYNOPSYS/$ARCH/sim/bin/synyp-exec
+$SYNOPSYS/$ARCH/sim/bin/vhdlsim
+$SYNOPSYS/$ARCH/sim/bin/window.X11
+$SYNOPSYS/admin/setup/.synopsys_vss.setup
+$SYNOPSYS/auxx/dc.err
+$SYNOPSYS/doc/sim/help/vhdlsim.hlp
+$SYNOPSYS/doc/sim/man/man1/show_vss_setup.1
+$SYNOPSYS/doc/sim/man/man1/simdepends.1
+$SYNOPSYS/doc/sim/man/man1/vhdlsim.1

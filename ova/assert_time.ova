@@ -1,0 +1,95 @@
+/*
+
+assert_time
+
+assert_time checker continuously monitors the start_event at every 
+positive edge of the clock, clk. When start_event is TRUE, the checker 
+ensures that the expression, test_expr, is TRUE up to num_cks number 
+of clock ticks. 
+
+SYNTAX  
+
+assert_time [#(severity_level, num_cks, flag, options, msg, category)] 
+   instance_name (clk, reset_n, start_event, test_expr);
+
+ARGUMENTS:
+ 
+severity_level: Severity of the failure, default 0.
+
+num_cks: Number of clock ticks for test_expr to remain TRUE  
+         after start_event is asserted.
+
+Flag: 0 - Ignores any asserted start_event after the first one has been 
+          detected.
+      1 - Re-start monitoring test_expr, if start_event is asserted in any 
+          subsequent clock cycle while monitoring test_expr.
+      2 - Issue an error if an asserted start_event occurs in any clock 
+          cycle while monitoring test_expr.
+
+options: Currently, the only supported option is options=1, which
+         defines the assertion is an assumption for formal tools.
+
+msg: Error message that will be printed when the assertion fires.
+
+category: Checker type, default 0.
+
+clk: Sampling clock of the assertion.
+
+reset_n: Signal indicating completed initialization.
+
+start_event: Starting event that triggers monitoring of test_expr.
+
+test_expr: One-bit variable verified at the positive edge of clk.
+
+*/
+
+unit assert_time #( parameter integer severity_level=0,
+			           num_cks=1, 
+				   flag=0, 
+				   options=0; 
+                 parameter string msg="VIOLATION";
+                 parameter integer category=0)
+	       (logic clk, 
+	        logic reset_n, 
+	        logic start_event, 
+	        logic test_expr);
+
+clock posedge clk {
+
+   bool IGNORE_NEW_START: flag == 0;
+   bool RESET_ON_START: flag == 1;
+   bool ERR_ON_START: flag == 2;
+
+   var in_progress; init in_progress = 0;
+   in_progress <= !reset_n ? 0 : 
+     ( ( (IGNORE_NEW_START || ERR_ON_START) && 
+                                  start_event && !in_progress) ||
+       (RESET_ON_START && start_event) ) ? 1'b1 : 
+            ended end_time ? 1'b0 : in_progress;
+
+   event end_time:
+     (reset_n && (start_event && (!in_progress || RESET_ON_START) ) ) #0
+     (#1 ( (!start_event || ERR_ON_START)*[num_cks]) || 
+       #[1..num_cks] (start_event && RESET_ON_START) );
+
+   event assert_time_e: 
+	  if (reset_n && ( (!in_progress && start_event) ||
+                    (in_progress && RESET_ON_START && start_event) ) )  
+          then #0 (#1 (test_expr == 1'b1)*[num_cks])  || 
+                   #[1..num_cks] (RESET_ON_START && start_event);
+
+   for (k=flag; k==2; k=k-1) {
+	  event assert_time_ERR_ON_START_e: 
+	    reset_n && in_progress && start_event;
+   }
+}
+
+for (k=flag; k==2; k=k-1) {
+   assert assert_time_ERR_ON_START: 
+     forbid (assert_time_ERR_ON_START_e, msg, severity_level, category);
+}
+
+assert assert_time: check(assert_time_e, msg, severity_level, category);
+
+endunit
+

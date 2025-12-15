@@ -1,0 +1,15 @@
+template data_used(en=1, clk, trigger, src, sleft, sright,
+                   dest, dleft, dright, start=1, finish=1,
+                   msg = "assertion triggered",
+			severity = %severity%, category = %category% ) : {
+
+  clock clk {
+    var [sleft:sright] ova_v_src_value;
+
+    ova_v_src_value <= (trigger) ? src[sleft:sright] : ova_v_src_value;
+
+    event ova_e_data_used : if (en && trigger) then
+              #[start..finish] (dest[dleft:dright] === ova_v_src_value);
+  }
+  assert ova_c_data_used : check(ova_e_data_used, msg,severity, category);
+}

@@ -1,0 +1,87 @@
+/*
+
+ ova_deasserted
+
+ Once <start> expression evaluates true, ensures that the boolean <exp> 
+ is deasserted  (0 or false) until <stop> expression evaluates true.  
+ The check is performed on the active <clk> specification.  
+ <delay> is the number of cycles after <start> expression evaluates true 
+ before <exp> will be deasserted. 
+
+ The check is not performed unless <en> evaluates true. 
+ en is checked only at the start of the sequence.
+
+ Valid constant parameter values:
+ <delay> must be a non-negative integer.
+
+ Default values:
+ <delay> = 0, meaning that the check is performed 
+ starting the same clock tick when <start> becomes true.
+
+ Failure modes:
+ On failure the assertion ova_c_deasserted will indicate the following
+ as the failing expression: (!exp*[1..] #1 stop)
+
+Coverage modes :
+
+Level_1 (bit 0 set in coverage_level) :
+
+ Cover cover_num_of_start_events indicates how many times start
+ occurred.
+
+ Cover cover_num_of_matches indicates how many times exp remained
+ deasserted within the required interval from start plus delay to
+ stop.
+
+ For example: 
+
+ deasserted #(.delay(4), .coverage_level(1)) 
+    deasserted_inst(1, clk, hold, start_sig, stop_sig);
+
+ will report the following expression as failing
+ (!hold*[1..] #1 stop_sig). Coverage Level 1 is enabled.
+
+*/
+
+
+`ifdef OVA_COV_GLOBAL_ENABLE
+`else
+`define OVA_COV_GLOBAL_ENABLE 1
+`endif
+`include "deasserted.ova"
+
+unit ova_deasserted #( parameter integer  delay=0, edge_expr=0;
+                  parameter string msg = "assertion triggered";
+		  parameter integer severity = %severity%, 
+                  category = %category% , coverage_level=`OVA_COV_GLOBAL_ENABLE)
+		  ( logic en, logic clk, logic exp, 
+		  logic start, logic stop );
+
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+
+
+   deasserted(en, clk_edge, exp, start, stop, delay,
+                    msg, severity, category );
+
+
+ `ifdef OVA_COVER_ON
+  clock clk_edge {
+     for( g=1; g==coverage_level[0]; g=g+1) {
+       event ova_e_num_of_start_events : en && start;
+       event ova_e_num_of_matches : istrue( en) in ( 
+         start #delay  (!exp*[1..] #1 stop));      
+     }
+   }
+   for( g=1; g==coverage_level[0]; g=g+1) {
+     cover rvmSEQ__1cover_num_of_start_events :
+       ( ova_e_num_of_start_events, , severity, category);
+     cover rvmSEQ__1cover_num_of_matches :
+       ( ova_e_num_of_matches, , severity, category);
+   }
+`endif
+
+endunit
+

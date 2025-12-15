@@ -1,0 +1,226 @@
+/*
+ova_fifo 
+
+Implements a checker for a single-clock, single in- and single
+out-port queue.  The width of the fifo elements is set using the
+parameter <elem_sz>, and the width of the head and tail pointers is 
+set using <ptr_width>.
+
+<reset> asserted 1 initializes the queue to empty.  All operations are
+synchronous to <clk> ticks, including reset.
+
+When <enq> is asserted 1: If <oflow_chk> evaluates true, ensures that
+queue does not overflow the max size given in <depth>. 
+<depth> can be at most 2**16.
+
+<enq_lat> is a compile-time non-negative integer constant that
+indicates the number of cycles between <enq> being asserted 1 and
+<enq_data> being valid.  At that point all enqueue data is dropped and
+further checking is disabled until dequeue occurs. If an enqueue and
+dequeue happen simultaneously then no overflow is reported.
+
+If <hi_water_mark> is a positive value, then the depth of the queue
+after enqueue will be checked to see if <hi_water_mark> is exceeded.
+Once high water has been exceeded once, this check is disabled until
+the fifo size falls below the mark again. If <hi_water_mark> = 0 then
+the high-water mark check is disabled and only overflow is checked
+when the depth of the queue is exceeded (provided that <oflow_chk> =
+1).
+
+When <deq> is asserted 1: If <uflow_chk> evaluates true, ensures that
+queue was not empty (underflow). If a dequeue on empty is detected
+then the check is disabled until the next enqueue operation.
+
+If <value_chk> evaluates true, ensures <deq_data> is the same as that
+at the head of the queue.  <deq_lat> is a compile-time non-negative
+integer constant that indicates the number of cycles between <deq>
+being asserted and <deq_data> being valid. 
+
+If an enqueue and dequeue operation happens simultaneously on an empty
+queue, then the behavior depends on the <pass_thru> argument to the
+unit instance (it must be a compile-time constant):
+
+If <pass_thru> = 0 then the dequeue happens before enqueue, hence the
+empty condition is detected and reported and an underflow (provided
+that <uflow_chk> = 1). If <value_chk> = 1 then the value check fails.
+
+If <pass_thru> = 1 then it is assumed that enqueue happens first and
+the data is immediately dequeued and compared with <deq_data> if
+<value_chk> is enabled. Also, there is no underflow error reported.
+
+If an enqueue and dequeue operation happens simultaneously on a full
+queue then no overflow is reported and the new element is enqueued
+while the element at the head of the queue is dequeued without
+changing the size of the queue.
+
+Defaults:
+
+<depth> = 2 
+<elem_sz> = 1
+<hi_water_mark> = 0 high-water mark check disabled
+<oflow_chk> = 1  overflow check enabled
+<uflow_chk>  = 1 underflow check enabled
+<value_chk> = 1 checking of dequeued data enabled
+<pass_thru> = 0 simultaneous enqueue and dequeue on empty reports underflow
+<enq_lat> = 0 enqueue data at the same time as <enq> asserted
+<deq_lat> = 0 dequeue data checked at the same time as <deq> asserted
+<ptr_width> = 16
+
+Failure modes:
+
+assertion ova_f_fifo_overflow will report a failure when enq is issued
+while the fifo is full.
+
+assertion ova_f_fifo_underflow will report a failure when the deq
+command is issued and the fifo is empty at that time (and no
+simultaneous <enq> with <pass_thru> enabled).
+
+assertion ova_c_fifo_value_chk will report 
+  (ova_v_q[ova_v_head_ptr] == deq_data)
+as the failing expression when there is a dequeue and the fifo is not empty.
+It will report
+  (enq_data == deq_data)
+as the failing expression if there is a dequeue and pass_thru is
+enabled (=1), otherwise if there is a dequeue on an empty fifo it will
+report
+   0
+as the failing expression (false).
+
+assertion ova_f_fifo_hi_water_chk will report a failure if the fifo is
+filled above the high-water mark.
+
+Coverage modes :
+
+Level_1 (bit 0 set in coverage_level) : 
+
+ Cover cover_number_of_enqs indicates the number of enqueue operations.
+
+ Cover cover_number_of_deqs indicates the number of dequeue operations.
+
+ Cover cover_simultaneous_enq_deq indicates the number of
+ simultaneous enqueue and dequeue operations.
+
+ Cover cover_enq_followed_eventually_by_deq matches whenever
+ there is an enqueue followed eventually by a dequeue.
+
+Level_3 (bit 2 set in coverage_level) :
+
+ Cover cover_fifo_hi_water_chk indicates how many time the
+ high water mark was reached on an enqueue.
+
+ Cover cover_simultaneous_enq_deq_when_empty indicates how
+ many times there were simultaneous enqueue and dequeue operations on
+ an empty queue.
+
+ Cover cover_simultaneous_enq_deq_when_full indicates how many
+ times there were simultaneous enqueue and dequeue operations on a
+ full queue.
+
+ Cover cover_number_of_empty indicates how many times empty
+ is reached on dequeue.
+
+ Cover cover_number_of_full indicates how many times empty is
+ reached on enqueue.
+
+Example:
+
+   ova_fifo  #(10, 16 , , , , , , , 1, , , , , 5) (reset, clk, 
+					enqueue, data_in, 
+					dequeue, data_out );
+
+It means that a fifo is initialized anytime reset is 1 (synchronously
+with posedge clk), there are up to 10 elements in the fifo, the size
+of the data is 16 bits, high_water mark is by default 0 (disabled),
+data_in is enqueued when enqueue is 1 with no latency, data_out must
+be equal to that at the head of the fifo when dequeue is 1 with
+latency, and overflow, underflow and value checks are enabled with
+pass through when empty allowed. Coverage Levels 1 and 3 are enabled.
+The default pointer width of 16 is selected.
+
+*/
+
+
+`ifdef OVA_COV_GLOBAL_ENABLE
+`else
+`define OVA_COV_GLOBAL_ENABLE 1
+`endif
+`include "fifo.ova"
+
+unit ova_fifo  #( parameter integer depth=2, elem_sz=1, hi_water_mark=0, 
+			  enq_lat=0, deq_lat=0, 
+			  oflow_chk=1, uflow_chk=1, 
+			  value_chk=1, pass_thru=0, edge_expr=0;
+			parameter string msg="assertion triggered";
+			parameter integer severity = %severity%, 
+                             category = %category%, coverage_level=`OVA_COV_GLOBAL_ENABLE,
+                             ptr_width = 16)
+			( logic reset, logic clk,  logic enq, 
+			logic [elem_sz-1:0] enq_data, 
+			logic deq, logic [elem_sz-1:0] deq_data);
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+   fifo(reset, clk_edge, depth, hi_water_mark, elem_sz, 
+                  enq, enq_lat, enq_data, deq, deq_lat,
+                  deq_data, oflow_chk, uflow_chk, value_chk,
+		  pass_thru, msg, severity, category, ptr_width) ;
+
+
+`ifdef OVA_COVER_ON
+   clock clk_edge { 
+      for( g=1; g== coverage_level[0]; g=g+1) {
+        event ova_e_enq_cnt :
+          (!reset) && enq;
+        event ova_e_deq_cnt :
+          (!reset) && deq;
+        event ova_e_simulatneous_enq_deq_cnt :
+          (!reset) && enq && deq;
+        event ova_e_enq_followed_eventually_by_deq :
+          istrue( !reset) in( ( pass_thru && enq && deq) ||
+            (enq #1 !enq*[1..] #0 deq));
+      }
+      for( g= 1; g== coverage_level[2]; g=g+1) {
+        event ova_e_simultaneous_enq_deq_when_empty :
+          ( (!reset) && enq && deq && ( ova_v_q_size == 0));
+
+        event ova_e_simultaneous_enq_deq_when_full :
+          ( (!reset) && enq && deq && ( ova_v_q_size == depth));
+
+        event ova_e_number_of_empty :
+          istrue(!reset) in( ova_b_deferred_deq #0 
+            ( ova_v_q_size != 0) #1 ( ova_v_q_size == 0));
+
+        event ova_e_number_of_full :
+          istrue(!reset) in( ova_b_deferred_enq #0 
+            ( ova_v_q_size != depth) #1 ( ova_v_q_size == depth));
+       }
+   } 
+   for( g=1; g== coverage_level[0]; g=g+1) {
+     cover rvmSEQ__1cover_number_of_enqs: 
+       ( ova_e_enq_cnt, , severity, category); 
+     cover rvmSEQ__1cover_number_of_deqs : 
+       ( ova_e_deq_cnt, , severity, category); 
+     cover rvmSEQ__1SEQ__1cover_simultaneous_enq_deq : 
+       ( ova_e_simulatneous_enq_deq_cnt, , severity, category); 
+     cover rvmSEQ__1cover_enq_followed_eventually_by_deq: 
+       ( ova_e_enq_followed_eventually_by_deq, , severity, category);
+   }
+   for( g=1; g== coverage_level[2]; g=g+1) {
+     cover rvmLIMIT3cover_fifo_hi_water_chk : 
+       (ova_e_fifo_hi_water, ,severity, category); 
+
+     cover rvmLIMIT3cover_simultaneous_enq_deq_when_empty : 
+       ( ova_e_simultaneous_enq_deq_when_empty, , severity, category); 
+
+     cover rvmLIMIT3cover_simultaneous_enq_deq_when_full : 
+       ( ova_e_simultaneous_enq_deq_when_full, , severity, category); 
+
+     cover rvmLIMIT3cover_number_of_empty : 
+       ( ova_e_number_of_empty, , severity, category); 
+
+     cover rvmLIMIT3cover_number_of_full : 
+       ( ova_e_number_of_full, , severity, category); 
+
+   }
+    `endif // OVA_COVER_ON
+endunit

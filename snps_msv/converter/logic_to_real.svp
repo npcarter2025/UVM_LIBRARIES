@@ -1,0 +1,14 @@
+module logic_to_real (input inp, output real oup);
+  import snps_msv_nettype_pkg::*;
+  parameter real Hi=5.0;
+  parameter real Lo=0.0;
+  parameter real X=`wrealXState;
+  parameter real Z=`wrealZState;
+`protected
+.[(2ZQX>^7C9f\]#ZJWEF\DM0e7T;)c)f9YOdJHJPNO69]AaeT6O2)PHS137TMfS
+:-^e<79d@WST8XS/e&Zbd)6?078M<?460VO?@.6eI1]+A7Y]9f+cFU6:fMF4(\O_
+&73Z7gKdLHNL,0S#THc8#8,VV8g32cY(Y-OI?H?]3NUG>]=[3,O=I[;29S)bDaA+
+6,1&ab:FE4:-MTcNH/(@W7+BVTREJASLV[3^L<^dS&0[HUd,_@WP1QZ<[4bMMf/HS$
+`endprotected
+
+endmodule

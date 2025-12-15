@@ -1,0 +1,155 @@
+//
+// Template for VMM-compliant RAL-based verification environment
+//
+// <RAL>       Name of top-level RAL model
+// <XACT>      Name of RAL access transactor
+// [filename]  tb_env
+//
+
+
+#ifndef RAL_ENV__SV
+#define RAL_ENV__SV
+
+#include <vmm_ral.vrh>
+
+// ToDo: Add additional required #include directives
+
+class test_cfg {
+
+   // ToDo: Define test configuration parameters (e.g. how long to run)
+
+   task new()
+   {
+   }
+
+   function string psdisplay(string prefix = "")
+   {
+   }
+}
+
+
+class scoreboard {
+   test_cfg cfg;
+   rvm_log  log;
+
+   task new(test_cfg cfg)
+   {
+      this.cfg = cfg;
+      this.log = new("Scoreboard", "");
+   }
+}
+
+
+class RAL extends vmm_ral_block {
+   task new()
+   {
+      super.new(null, "", 0, vmm_ral::LITTLE_ENDIAN, 0);
+   }
+}
+
+class XACT extends vmm_rw_xactor {
+   task new()
+   {
+      super.new("", "");
+   }
+}
+
+class tb_env extends vmm_ral_env {
+   test_cfg cfg;
+
+   RAL ral_model;
+   XACT host;
+
+   // ToDo: Declare transactor instances as data members
+
+   scoreboard sb;
+
+
+   task new()
+   {
+      super.new();
+      this.cfg = new;
+
+      this.ral_model = new();
+      super.ral.set_model(this.ral_model);
+   }
+
+
+   virtual task gen_cfg()
+   {
+      super.gen_cfg();
+
+      if (!this.cfg.randomize()) begin
+         rvm_fatal(log, "Failed to randomize test configuration");
+      end
+   }
+
+
+   virtual task build()
+   {
+      super.build();
+
+      rvm_note(this.log, this.cfg.psdisplay());
+
+      this.host = new( /* ToDo: Supply suitable arguments */ );
+      super.ral.add_xactor(this.host);
+
+      // ToDo: Instantiate transactors, using XMRs to access interface instances
+      // ToDo: Register any required callbacks
+
+      this.sb = new(this.cfg);
+
+      // ToDo: Start transactors needed to configure the DUT
+      this.host.start_xactor();
+   }
+
+
+   virtual task hw_reset_t()
+   {
+      // ToDo: Apply hardware reset to DUT
+   }
+   
+      
+   virtual task cfg_dut_t()
+   {
+      super.cfg_dut_t();
+
+      // ToDo: Configure DUT
+   }
+
+
+   virtual task start_t()
+   {
+      super.start_t();
+
+      // ToDo: Start all transactors
+   }
+
+
+   virtual task wait_for_end_t()
+   {
+      super.wait_for_end_t();
+
+      // ToDo: Figure out when it is time to end the test
+   }
+
+
+   virtual task stop_t()
+   {
+      super.stop_t();
+
+      // ToDo: Stop all generators
+
+      // ToDo: Let the DUT drain of all pending data
+   }
+
+
+   virtual task cleanup_t()
+   {
+      super.cleanup_t();
+
+      // ToDo: check that nothing was lost
+   }
+}
+
+#endif

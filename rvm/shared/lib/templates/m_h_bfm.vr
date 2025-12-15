@@ -1,0 +1,212 @@
+//
+// Template for RVM-compliant half-duplex physical-level monitor
+//
+// <XACT>       Name of transactor
+// <TR>         Name of output transaction descriptor class
+//
+
+#ifndef XACT__VR
+#define XACT__VR
+
+#include <rvm_std_lib.vrh>
+#include "TR.vr"
+
+typedef class XACT;
+
+class XACT_callbacks extends rvm_xactor_callbacks {
+
+  // ToDo: Add additional relevant callbacks
+  // ToDo: Add "_t" suffix if callbacks can be blocking
+
+   // Called at start of observed transaction
+   virtual task pre_trans(XACT xactor,
+                          TR tr)
+   {}
+
+   // Called before acknowledging a transaction
+   virtual task pre_ack(XACT xactor,
+                        TR tr)
+   {}
+
+   // Called at end of observed transaction
+   virtual task post_trans(XACT xactor,
+                           TR tr)
+   {}
+}
+
+
+class XACT_cfg {
+   // ToDo: Add transactor configuration class properties
+   rand integer mode;
+}
+
+
+#define XACT_if(intf, path, _inp, _outp, _inop, _ck) \
+interface intf { \
+   input  inp  PSAMPLE #-1          hdl_node "path._inp"; \
+   output outp             PHOLD #1 hdl_node "path._inp"; \
+   inout  inop PSAMPLE #-1 PHOLD #1 hdl_node "path._inop"; \
+   input  ck   CLOCK                hdl_node "path._ck"; \
+}
+
+port XACT_port {
+   // ToDo: Add pins to virtual port declaration
+   inp;
+   outp;
+   inop;
+}
+
+#define XACT_if_bind(intf, pbind) \
+bind XACT_port pbind { \
+   inp  inp; \
+   outp outp; \
+   inop inop; \
+}
+
+
+class XACT extends rvm_xactor {
+
+  integer OBSERVING;
+  
+  protected XACT_cfg cfg;
+  local XACT_cfg reset_cfg;
+  protected TR rx_factory;
+  local TR reset_rx_factory;
+
+  TR_channel out_chan;
+  XACT_port sigs;
+
+  task new(string     instance,
+           integer    stream_id,
+           XACT_port  sigs,
+           XACT_cfg   cfg = null,
+           TR_channel out_chan = null,
+           TR         rx_factory = null);
+  
+  virtual task reconfigure(XACT_cfg cfg);
+  virtual task reset_xactor(integer rst_type = 0);
+  protected virtual task main_t();
+
+  //
+  // AO callback methods, called before corresponding OO callback method
+  //
+  task pre_trans(TR tr)
+  {}
+  task pre_ack(TR tr)
+  {}
+  task post_trans(TR tr)
+  {}
+}
+
+
+task XACT::new(string     instance,
+               integer    stream_id,
+               XACT_port  sigs,
+               XACT_cfg   cfg = null,
+               TR_channel out_chan = null,
+               TR         rx_factory = null)
+{
+   super.new("XACT Transactor", instance, stream_id);
+
+   this.OBSERVING = this.notify.configure(*, this.notify.ON_OFF_TRIGGER);
+
+   this.sigs = sigs;
+
+   if (cfg == null) cfg = new;
+   this.cfg = cfg;
+   this.reset_cfg = cfg;
+
+   if (out_chan == null) out_chan = new("XACT Output Channel", instance);
+   this.out_chan = out_chan;
+
+   if (rx_factory == null) rx_factory = new;
+   this.rx_factory = rx_factory;
+   this.reset_rx_factory = rx_factory;
+}
+
+
+task XACT::reconfigure(XACT_cfg cfg)
+{
+   if (!this.notify.is_on(this.XACTOR_IDLE)) {
+      rvm_warning(this.log, "Transactor should be reconfigured only when IDLE");
+   }
+
+   this.cfg = cfg;
+   
+   // ToDo: Notify any running threads of the new configuration
+}
+
+
+task XACT::reset_xactor(integer rst_type = 0)
+{
+   super.reset_xactor(rst_type);
+
+   // ToDo: Reset output signals
+   this.sigs.$outp = 0 async;
+
+   this.out_chan.flush();
+
+   // ToDo: Reset other state information
+
+   if (rst_type != XACTOR_SOFT_RST) begin
+      // ToDo: Reset state if FIRM or above
+   end
+
+   if (rst_type == XACTOR_PROTOCOL_RST) begin
+      // ToDo: Reset state if PROTOCOL
+   end
+   
+   if (rst_type == XACTOR_HARD_RST) begin
+      // ToDo: Reset state if HARD or above
+      this.cfg = this.reset_cfg;
+      this.rx_factory = this.reset_rx_factory;
+   end
+}
+
+
+task XACT::main_t()
+{
+   super.main_t();
+
+   while (1) {
+      TR tr;
+
+      // ToDo: Set output signals to their idle state
+      this.sigs.$outp = 0 async;
+      
+      // ToDo: Wait for start of transaction
+
+      cast_assign(tr, this.rx_factory.copy());
+      this.pre_trans(tr);
+      rvm_OO_callback(XACT_callbacks,
+                      pre_trans(this, tr));
+
+      tr.notify.indicate(tr.STARTED);
+      this.notify.indicate(this.OBSERVING, tr);
+
+      rvm_trace(this.log, "Starting transaction...");
+
+      // ToDo: Observe first half of transaction
+      
+      tr.status = TR::IS_OK;
+      this.pre_ack(tr);
+      rvm_OO_callback(XACT_callbacks,
+                      pre_trans(this, tr));
+
+      // ToDo: React to observed transaction with ACK/NAK
+
+      rvm_trace(this.log, "Completed transaction...");
+      rvm_debug(this.log, tr.psdisplay("   "));
+
+      this.notify.reset(this.OBSERVING);
+      tr.notify.indicate(tr.ENDED);
+
+      this.post_trans(tr);
+      rvm_OO_callback(XACT_callbacks,
+                      post_trans(this, tr));
+
+      this.out_chan.sneak(tr);
+   }
+}
+
+#endif

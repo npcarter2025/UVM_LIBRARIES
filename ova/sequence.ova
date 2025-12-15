@@ -1,0 +1,28 @@
+template sequence(en=1, clk, exp, no_vals, vals, 
+                      min_hold=0, max_hold=0, disallow=0, 
+                      bw=2, msg="assertion triggered", severity = %severity%, category = %category% ) : { 
+
+   bool ova_b_seq_en : en && (past(exp) != vals[bw-1 : 0]) && 
+		 			 		  (exp == vals[bw-1 : 0]);
+   ova_seq[0]: ova_b_seq_en;
+   for(i=1; i<no_vals; i=i+1) {
+		 ova_seq[i]: 
+			ova_seq[i-1] #0 
+               (((exp == vals[bw*i-1 : bw*(i-1)])*[min_hold .. max_hold]) #1 
+							(exp == vals[bw*(i+1)-1 : bw*i])) ;
+   }
+   clock clk {
+	  event ova_e_seq : ova_seq[no_vals-1]; // cast as event
+   }
+
+   for (i=disallow; i==0; i=i+1) {
+	  assert ova_c_sequence : 
+          check( if (ova_b_seq_en ) then
+                                     ova_e_seq, msg, severity, category);
+   }
+   for (i=disallow; i==1; i=i-1) {
+	  assert ova_f_sequence : 
+          forbid( ova_b_seq_en && 
+                                     ova_e_seq, msg,severity, category);
+   }
+}

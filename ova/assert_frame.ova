@@ -1,0 +1,154 @@
+/*
+
+assert_frame
+
+assert_frame checker validates proper cycle timing relationships between two 
+events in the design. When a start_event evaluates TRUE, then the 
+test_expr must evaluate TRUE within a minimum and maximum number of 
+clock cycles. 
+
+SYNTAX
+
+assert_frame 
+   [#(severity_level, min_cks, max_cks, flag, options, msg, category)]
+   instance_name (clk, reset_n, start_event, test_expr);
+
+ARGUMENTS
+
+severity_level : Severity of the failure, default 0.
+
+min_cks : Minimum number of clock cycles, within which the test_expr should 
+          not become TRUE. When min_cks is 0 then test_expr can occur 
+          at the same time as start_event or after as controlled by max_cks.
+          Default 0.
+
+max_cks : Maximum number of clock cycles, before which test_expr must become 
+          TRUE. This check will be disabled when max_cks is not specified. 
+          If both min_cks and max_cks are 0 then test_expr must occuer at 
+          the same time as there is a 0 to 1 transition on start_event.
+          Default 0.
+
+flag : 0 - Ignores any asserted start_event after the first one has been
+           detected (default); 
+
+       1 - Re-start monitoring test_expr if start_event is asserted in any
+           subsequent clock while monitoring test_expr; 
+
+       2 - Issue an error if an asserted start_event occurs in any clock 
+           cycle while monitoring test_expr.
+
+options : Currently, the only supported option is options=1, which
+          defines the assertion is an assumption for formal tools.
+
+msg : Error message that will be printed when the assertion fires.
+
+category : Checker type, default.
+
+clk : Sampling clock of the checker.
+
+reset_n : Signal indicating completed initialization.
+
+start_event : Starting event that triggers monitoring of the test_expr. 
+              The start_event is a cycle transition from 0 to 1.
+
+test_expr : Expression being verified at the positive edge of clk.
+
+*/
+
+unit assert_frame #( parameter integer severity_level=0,
+                                           min_cks=0,
+                                           max_cks=0,
+                                           flag=0,
+                                           options=0;
+                  parameter string msg="VIOLATION";
+                  parameter integer category=0)
+                         (logic clk,
+                          logic reset_n,
+                          logic start_event,
+                          logic test_expr);
+clock posedge clk {
+
+   bool IGNORE_NEW_START: flag == 0;
+   bool RESET_ON_START: flag == 1;
+   bool ERR_ON_START: flag == 2;
+
+for (i=min_cks; i>0; i=i-min_cks) {
+for (i=max_cks; i>0; i=i-max_cks) {
+
+   var [31:0] in_progress; init in_progress = 0;
+   in_progress <= !reset_n ? 0 : ( ( ( (IGNORE_NEW_START || ERR_ON_START) &&
+     posedge start_event && (in_progress == 0) ) ||
+     (RESET_ON_START && posedge start_event) ) && !(test_expr == 1'b1) ) ? 1 :
+     (test_expr == 1'b1) ? 0 : ( (in_progress < max_cks) 
+     && (in_progress > 0) )? in_progress+1 : in_progress;
+
+   event assert_frame_min_max_check_e:
+           if (reset_n) then
+           ( ( ( ( (in_progress >= min_cks) || (test_expr == 1'b0) ) && 
+     ( (in_progress < max_cks) || (in_progress == max_cks && test_expr == 1) ) ) || 
+               (in_progress == 0) ) && 
+               ( (test_expr == 1'b0) || !(posedge start_event) ) );
+} //for (i=max_cks; i>0; i=i-max_cks) 
+} //for (i=min_cks; i>0; i=i-min_cks)
+
+for (i=min_cks; i==0; i=i+1) {
+for (i=max_cks; i>0; i=i-max_cks) {
+
+   var [31:0] in_progress; init in_progress = 0;
+   in_progress <= !reset_n ? 0 : ( ( ( (IGNORE_NEW_START || ERR_ON_START) &&
+     posedge start_event && (in_progress == 0) ) ||
+     (RESET_ON_START && posedge start_event) ) && !(test_expr == 1'b1) ) ? 1 :
+     ( (test_expr == 1'b1) ? 0 : ( ( (in_progress < max_cks) 
+     && (in_progress > 0) )? in_progress+1 : in_progress) );
+
+   event assert_frame_min_max_check_e : 
+           if (reset_n) then 
+           (in_progress < max_cks) || (test_expr == 1 && in_progress == max_cks);
+
+} //for (i=max_cks; i>0; i=i-max_cks)
+} //for (i=min_cks; i==0; i=i+1)
+
+for (i=min_cks; i>0; i=i-min_cks) {
+for (i=max_cks; i==0; i=i+1) {
+
+   var [31:0] in_progress; init in_progress = 0;
+   in_progress <= !reset_n ? 0 : ( ( ( (IGNORE_NEW_START || ERR_ON_START) &&
+     posedge start_event && (in_progress == 0) ) ||
+     (RESET_ON_START && posedge start_event) ) && !(test_expr == 1'b1) ) ? 1 :
+     (test_expr == 1'b1) ? 0 : ( (in_progress < min_cks)  
+     && (in_progress > 0) )? in_progress+1 : in_progress;
+
+   event assert_frame_min_max_check_e : 
+           if (reset_n) then 
+           ( ( (in_progress >= min_cks) || (test_expr == 0) || 
+                                           (in_progress == 0) ) && 
+             ( (test_expr == 1'b0) || !(posedge start_event) ) );
+   
+} //for (i=max_cks; i==0; i=i+1)
+} //for (i=min_cks; i>0; i=i-min_cks)
+
+for (i=(min_cks+max_cks); i==0; i=i+1) {
+   event assert_frame_min_max_check_e : 
+           if (reset_n && posedge start_event)  
+                  then test_expr;
+}
+
+for (i=(min_cks+max_cks); i>0; i=i-(min_cks+max_cks)) {
+   for (k=flag; k==2; k=k-1) {
+          event assert_frame_ERR_ON_START_e:
+            reset_n && (in_progress > 0) && (posedge start_event);
+   }
+} //for (i=(min_cks+max_cks); i>0; i=i+1)
+} // clock posedge clk 
+
+for (i=(min_cks+max_cks); i>0; i=i-(min_cks+max_cks)) {
+for (k=flag; k==2; k=k-1) {
+   assert assert_frame_ERR_ON_START:
+     forbid (assert_frame_ERR_ON_START_e, msg, severity_level, category);
+} //for (i=(min_cks+max_cks); i>0; i=i+1)
+}
+
+assert assert_frame_min_max_check :
+  check(assert_frame_min_max_check_e, msg, severity_level, category);
+
+endunit                            

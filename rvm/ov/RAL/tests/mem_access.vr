@@ -1,0 +1,119 @@
+#include "ral_env.vrh"
+
+#ifndef RAL_TB_ENV
+#define RAL_TB_ENV tb_env
+#endif
+
+
+program mem_access {
+
+   rvm_log log = new("Mem Access", "Test");
+   RAL_TB_ENV env = new;
+
+   vmm_ral_block_or_sys ral_model;
+   vmm_ral_mem mems[*];
+
+   ral_model = env.ral.get_model();
+   if (ral_model == null) {
+      rvm_fatal(log, "No RAL abstraction model was specified");
+   }
+
+   env.reset_dut_t();
+   ral_model.reset();
+
+   // Access each location in all memories
+   ral_model.get_memories(mems);
+   foreach (mems, i) {
+      vmm_ral::access_e mode;
+      string domains[*];
+      integer n_bits;
+
+      // Can only deal with memories with backdoor access
+      if (mems[i].get_backdoor() == null) {
+         rvm_warning(log, psprintf("Memory \"%s\" does not have a backdoor mechanism available",
+                                   mems[i].get_fullname()));
+         continue;
+      }
+
+      n_bits = mems[i].get_n_bits();
+
+      // Memories may be accessible from multiple physical interfaces (domains)
+      mems[i].get_domains(domains);
+
+      // Walk the memory via each domain
+      foreach (domains, j) {
+         vmm_rw::status_e status;
+         bit [VMM_RAL_DATA_WIDTH-1:0] val, exp, v;
+         integer k;
+      
+         rvm_note(log, psprintf("Accessing memory %s in domain \"%s\"...\n",
+                                mems[i].get_fullname(), domains[j]));
+
+         mode = mems[i].get_access(domains[j]);
+
+         // The access process is, for address k:
+         // - Write random value via front door
+         // - Read via backdoor and expect same random value if RW
+         // - Write complement of random value via back door
+         // - Read via front door and expect inverted random value
+         for (k = 0; k < mems[i].get_size(); k++) {
+            val = random() & ((1'b1<<n_bits)-1);
+            if (mode == vmm_ral::RO) {
+               status = mems[i].peek_t(k, exp);
+               if (status != vmm_rw::IS_OK) {
+                  rvm_error(log, psprintf("Status was %s when reading \"%s[%0d]\" through backdoor.",
+                                          status, mems[i].get_fullname(), k));
+               }
+            }
+            else exp = val;
+
+            status = mems[i].write_t(k, val, vmm_ral::BFM, domains[j]);
+            if (status != vmm_rw::IS_OK) {
+               rvm_error(log, psprintf("Status was %s when writing \"%s[%0d]\" through domain \"%s\".",
+                                       status, mems[i].get_fullname(), k, domains[j]));
+            }
+
+            val = 64'bx;
+            status = mems[i].peek_t(k, val);
+            if (status != vmm_rw::IS_OK) {
+               rvm_error(log, psprintf("Status was %s when reading \"%s[%0d]\" through backdoor.",
+                                       status, mems[i].get_fullname(), k));
+            }
+            else {
+               if (val !== exp) {
+                  rvm_error(log, psprintf("Backdoor \"%s[%0d]\" read back as 'h%h instead of 'h%h.",
+                                          mems[i].get_fullname(), k, val, exp));
+               }
+            }
+
+            exp = ~exp & ((1'b1<<n_bits)-1);
+            status = mems[i].poke_t(k, exp);
+            if (status != vmm_rw::IS_OK) {
+               rvm_error(log, psprintf("Status was %s when writing \"%s[%0d-1]\" through backdoor.",
+                                       status, mems[i].get_fullname(), k));
+            }
+
+            status = mems[i].read_t(k, val, vmm_ral::BFM, domains[j]);
+            if (status != vmm_rw::IS_OK) {
+               rvm_error(log, psprintf("Status was %s when reading \"%s[%0d]\" through domain \"%s\".",
+                                       status, mems[i].get_fullname(), k, domains[j]));
+            }
+            else {
+               if (mode == vmm_ral::WO) {
+                  if (val !== 0) {
+                     rvm_error(log, psprintf("Front door \"%s[%0d]\" read back as 'h%h instead of 'h%h.",
+                                             mems[i].get_fullname(), k, val, 0));
+                  }
+               } else {
+                  if (val !== exp) {
+                     rvm_error(log, psprintf("Front door \"%s[%0d]\" read back as 'h%h instead of 'h%h.",
+                                             mems[i].get_fullname(), k, val, exp));
+                  }
+               }
+            }
+         }
+      }
+   }
+   
+   env.log.report();
+}

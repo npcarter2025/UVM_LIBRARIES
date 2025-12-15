@@ -1,0 +1,15 @@
+
+module assert_quiescent_state (clk, reset_n, state_expr, 
+		check_value, sample_event);
+  parameter severity_level = 0;
+  parameter width=1;
+  parameter options = 0;
+  parameter msg="VIOLATION";
+  input clk, reset_n, sample_event;
+  input [width-1:0] state_expr, check_value;
+
+parameter category = 0;
+
+//ova bind assert_quiescent_state #(severity_level, width, options, msg, category) (clk, reset_n, state_expr, check_value, sample_event);
+
+endmodule

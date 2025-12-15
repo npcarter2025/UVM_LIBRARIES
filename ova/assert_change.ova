@@ -1,0 +1,182 @@
+/*
+
+assert_change
+
+Change assert_change checker continuously monitors the start_event at every 
+positive edge of the clock. When start_event is TRUE, the checker ensures 
+that the expression, test_expr changes values on a clock edge at some point 
+within the next num_cks number of clocks. This assertion will fire upon 
+a violation. 
+
+SYNTAX  
+
+assert_change [#(severity_level, width, num_cks, flag, options, msg, 
+                 category, coverage_level)] 
+instance_name (clk, reset_n, start_event, test_expr);
+
+ARGUMENTS
+ 
+severity_level: Severity of the failure, default 0.
+
+Width: Width of the expression, test_expr. Default vaue is 1.
+
+Num_cks: Number of clocks for test_expr to change its value before an error is   
+         triggered after start_event is asserted, default 1.
+
+Flag: 0 - Ignore any start_event assertion after the first one has been 
+          detected.
+      1 - Re-start monitoring test_expr, if start_event is asserted in any 
+          subsequent clock while monitoring test_expr.
+      2 - Issue an error if an asserted start_event occurs in any clock 
+          cycles while monitoring test_expr.
+
+options: Currently, the only supported option is options=1, which
+         defines the assertion is an assumption for formal tools.
+
+msg: Error message that will be printed when the assertion fires.
+
+category: Checker type, default 0.
+
+clk: Sampling clock of the checker.
+
+reset_n: Signal indicating completed initialization.
+
+start_event: Starting event that triggers monitoring of the test_expr.
+
+test_expr: Expression or variable being verified at the positive edge of clk.
+
+Coverage modes :
+
+Level_1 (bit 0 set in coverage_level) :
+
+Cover property cover_change indicates the number of times exp changed
+within num_cks.
+
+Cover property cover_start_event indicates the number of times
+start_event occured.
+
+Level_3 (bit 2 set in coverage_level) :
+
+Cover property cover_overlapping_start_events indicates how many times
+start_event occured while there was another evaluation attempt in
+progress.
+
+Cover property cover_change_after_1_clk indicates the number of time
+test_expr changed value at num_clks clock ticks after start_event.
+
+Cover property cover_change_after_num_cks indicates the number of time
+test_expr changed value at at the next clock ticks after start_event.
+
+*/
+`ifdef OVA_COV_GLOBAL_ENABLE
+`else
+`define OVA_COV_GLOBAL_ENABLE 1
+`endif
+
+unit assert_change #( parameter integer severity_level=0,
+	            width=1, num_cks=1, flag=0, options=0; 
+                   parameter string msg="VIOLATION";
+                   parameter integer category=0,
+                   coverage_level=`OVA_COV_GLOBAL_ENABLE)
+		  (logic clk, logic reset_n, logic start_event, 
+		   logic [width-1:0] test_expr);
+
+clock posedge clk {
+
+  bool IGNORE_NEW_START: flag == 0;
+  bool RESET_ON_START: flag == 1;
+  bool ERR_ON_START: flag == 2;
+
+  bool changed_test_expr : test_expr != past( test_expr);
+
+  var in_progress; init in_progress = 0;
+  in_progress <= !reset_n ? 0 : 
+    ( start_event && ( !in_progress)) ||
+      ( ended end_change) ? !( ended end_change) : 
+          in_progress;
+
+  event end_change:
+    istrue( reset_n) in ( ( ( start_event && !in_progress) #1
+      (test_expr == past(test_expr))*[0..num_cks] #1
+        (test_expr != past(test_expr))) || 
+        ( ( in_progress)*[num_cks]));
+
+`ifdef OVA_ASSERT_OFF
+`else
+  event assert_change_e: 
+    if( reset_n && start_event &&
+      ( (!in_progress) || RESET_ON_START)) then(   
+        #[1..(num_cks)] ( ( test_expr != past(test_expr) ) ||
+          ( ( start_event && RESET_ON_START) || ( !reset_n)) ) ); 
+
+  for (k=flag; k==2; k=k-1) {
+    event assert_change_ERR_ON_START_e: 
+      reset_n && in_progress && start_event;
+  }
+`endif
+
+`ifdef OVA_COVER_ON
+  for ( g = 1; g== coverage_level[0]; g=g-1) {
+    event cover_start_event_e :
+      ( reset_n && start_event);    
+    event cover_change_e :
+       if( RESET_ON_START) then( 
+         istrue( reset_n) in ( start_event #1
+             !( start_event || changed_test_expr)*[0..num_cks-1] #1 
+               !start_event && changed_test_expr)) else ( 
+         istrue( reset_n) in ( start_event && (!in_progress)     
+            #1 !changed_test_expr*[0..num_cks-1] #1 
+               changed_test_expr));
+  }
+
+  for ( g = 1; g== coverage_level[2]; g=g-1) {
+    event cover_overlapping_start_events_e :
+      reset_n && in_progress && ( posedge start_event);
+    event cover_change_after_1_clk_e :
+       if( RESET_ON_START) then (
+         istrue( reset_n) in( start_event #1 
+           ( changed_test_expr))) else
+               ( istrue( reset_n) in
+                 ( (!in_progress) && start_event #1 
+                   changed_test_expr));
+    event cover_change_after_num_cks_e : 
+       if( RESET_ON_START) then(
+         istrue( reset_n) in( start_event #1 
+           ( !( start_event || changed_test_expr))*[num_cks-1] #1
+                                 changed_test_expr)) else
+               ( istrue( reset_n) in
+                 ( ( (!in_progress) && start_event) #1
+                  !changed_test_expr*[num_cks-1] #1 
+                   changed_test_expr));
+  }
+`endif
+}
+
+`ifdef OVA_ASSERT_OFF
+`else
+for (k=flag; k==2; k=k-1) {
+   assert assert_change_ERR_ON_START: 
+     forbid (assert_change_ERR_ON_START_e, msg, severity_level, category);
+}
+
+assert assert_change: check( assert_change_e, msg, severity_level, category);
+`endif
+
+`ifdef OVA_COVER_ON
+  for ( g = 1; g== coverage_level[0]; g = g-1) {
+    cover rvmSEQ__1cover_start_event: 
+      ( cover_start_event_e, , severity_level, category);
+    cover rvmSEQ__1cover_change : 
+      ( cover_change_e,, severity_level, category);
+  }
+
+  for ( g = 1; g== coverage_level[2]; g = g-1) {
+    cover rvmSEQ__2cover_overlapping_start_events :
+      ( cover_overlapping_start_events_e, , severity_level, category);
+    cover rvmLIMIT3cover_change_after_1_clk : 
+      ( cover_change_after_1_clk_e, , severity_level, category); 
+    cover rvmLIMIT3cover_change_after_num_cks : 
+      ( cover_change_after_num_cks_e, , severity_level, category); 
+  }
+`endif
+endunit

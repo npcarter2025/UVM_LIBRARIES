@@ -1,0 +1,250 @@
+//
+// Template for RVM-compliant half-duplex functional-level transactor
+//
+// <XACT>       Name of transactor
+// <TR>         Name of high-level transaction descriptor class
+// <TX>         Name of low-level transaction descriptor class
+//
+
+#ifndef XACT__VR
+#define XACT__VR
+
+#include <rvm_std_lib.vrh>
+#include "TR.vr"
+#include "TX.vr"
+
+typedef class XACT;
+
+class XACT_callbacks extends rvm_xactor_callbacks {
+
+  // ToDo: Add additional relevant callbacks
+  // ToDo: Use "_t" suffix if callbacks can be blocking
+
+   // Called before a transaction is executed
+   virtual task pre_trans_t(XACT xactor,
+                            TR tr,
+                            var bit drop)
+   {}
+
+   virtual task pre_trans_exec(XACT xactor,
+                               TR tr,
+                               var TX tx[*])
+   {}
+
+   // Called at start of lower transaction
+   virtual task pre_exec_t(XACT xactor,
+                           TX tr,
+                           var bit drop)
+   {}
+
+   // Called at end of lower transaction
+   virtual task post_exec_t(XACT xactor,
+                            TX tr)
+   {}
+
+   virtual task post_trans_exec(XACT xactor,
+                                TR tr,
+                                var TX tx[*])
+   {}
+
+   // Called after a transaction has been executed
+   virtual task post_trans_t(XACT xactor,
+                             TR tr)
+   {}
+}
+
+
+class XACT_cfg {
+   // ToDo: Add transactor configuration class properties
+   rand integer mode;
+}
+
+
+class XACT extends rvm_xactor {
+
+  integer EXECUTING;
+  integer SUB_EXECUTING;
+  
+  protected XACT_cfg cfg;
+  local XACT_cfg reset_cfg;
+
+  TR_channel in_chan;
+  TX_channel exec_chan;
+
+  task new(string     instance,
+           integer    stream_id,
+           XACT_cfg   cfg = null,
+           TR_channel in_chan = null,
+           TX_channel exec_chan = null);
+  
+  virtual task reconfigure(XACT_cfg cfg);
+  virtual task reset_xactor(integer rst_type = 0);
+  protected virtual task main_t();
+  protected virtual task tx_driver_t();
+
+  //
+  // AO callback methods, called before corresponding OO callback method
+  //
+  task pre_trans_t(TR tr, var bit drop)
+  {}
+  task pre_trans_exec(TR tr, var TX tx[*])
+  {}
+  task pre_exec_t(TX tr, var bit drop)
+  {}
+  task post_exec_t(TX tr)
+  {}
+  task post_trans_exec(TR tr, var TX tx[*])
+  {}
+  task post_trans_t(TR tr)
+  {}
+}
+
+
+task XACT::new(string     instance,
+               integer    stream_id,
+               XACT_cfg   cfg = null,
+               TR_channel in_chan = null,
+               TX_channel exec_chan = null)
+{
+   super.new("XACT Transactor", instance, stream_id);
+
+   this.EXECUTING = this.notify.configure(*, this.notify.ON_OFF_TRIGGER);
+   this.SUB_EXECUTING = this.notify.configure(*, this.notify.ON_OFF_TRIGGER);
+
+   if (cfg == null) cfg = new;
+   this.cfg = cfg;
+   this.reset_cfg = cfg;
+
+   if (in_chan == null) in_chan = new("XACT Input Channel", instance);
+   this.in_chan = in_chan;
+   if (exec_chan == null) exec_chan = new("XACT Execution Channel", instance);
+   this.exec_chan = exec_chan;
+}
+
+
+task XACT::reconfigure(XACT_cfg cfg)
+{
+   if (!this.notify.is_on(this.XACTOR_IDLE)) {
+      rvm_warning(this.log, "Transactor should be reconfigured only when IDLE");
+   }
+
+   this.cfg = cfg;
+   
+   // ToDo: Notify any running threads of the new configuration
+}
+
+
+task XACT::reset_xactor(integer rst_type = 0)
+{
+   super.reset_xactor(rst_type);
+
+   this.in_chan.flush();
+   this.exec_chan.flush();
+
+   // ToDo: Reset other state information
+
+   if (rst_type != XACTOR_SOFT_RST) begin
+      // ToDo: Reset state if FIRM or above
+   end
+
+   if (rst_type == XACTOR_PROTOCOL_RST) begin
+      // ToDo: Reset state if PROTOCOL
+   end
+   
+   if (rst_type == XACTOR_HARD_RST) begin
+      // ToDo: Reset state if HARD or above
+      this.cfg = this.reset_cfg;
+   end
+}
+
+
+task XACT::main_t()
+{
+   super.main_t();
+
+   fork
+      tx_driver_t();
+   join
+}
+
+
+task XACT::tx_driver_t()
+{
+   while (1) {
+      TR tr;
+      TX tx[*];
+      bit drop;
+
+      this.wait_if_stopped_or_empty_t(this.in_chan);
+      tr = this.in_chan.activate_t();
+
+      drop = 0;
+      this.pre_trans_t(tr, drop);
+      rvm_OO_callback(XACT_callbacks,
+                      pre_trans_t(this, tr, drop));
+      if (drop) {
+         void = this.in_chan.remove();
+         continue;
+      }
+   
+      void = this.in_chan.start();
+      this.notify.indicate(this.EXECUTING, tr);
+
+      rvm_trace(this.log, "Starting transaction...");
+      rvm_debug(this.log, tr.psdisplay("   "));
+
+      // ToDo: Turn high-level transaction into a series of
+      //       low-level transactions
+
+      this.pre_trans_exec(tr, tx);
+      rvm_OO_callback(XACT_callbacks,
+                      pre_trans_exec(this, tr, tx));
+
+      foreach (tx, i) {
+         drop = 0;
+         this.pre_exec_t(tx[i], drop);
+         rvm_OO_callback(XACT_callbacks,
+                         pre_exec_t(this, tx[i], drop));
+         if (drop) continue;
+
+         this.notify.indicate(this.SUB_EXECUTING, tx[i]);
+
+         rvm_debug(this.log, "Executing lower-level transaction...");
+         rvm_verbose(this.log, tx[i].psdisplay("   "));
+         
+         this.exec_chan.put_t(tx[i]);
+
+         // ToDo: Add completion model if not blocking
+         
+         this.notify.reset(this.SUB_EXECUTING);
+
+         rvm_debug(this.log, "Executed lower-level transaction...");
+         rvm_verbose(this.log, tx[i].psdisplay("   "));
+         
+         this.post_exec_t(tx[i]);
+         rvm_OO_callback(XACT_callbacks,
+                         post_exec_t(this, tx[i]));
+      }
+
+      this.post_trans_exec(tr, tx);
+      rvm_OO_callback(XACT_callbacks,
+                      post_trans_exec(this, tr, tx));
+
+      // ToDo: Determine result of high-level transaction from the
+      //       results of the low-level transactions
+
+      this.notify.reset(this.EXECUTING);
+      void = this.in_chan.complete();
+
+      rvm_trace(this.log, "Completed transaction...");
+      rvm_debug(this.log, tr.psdisplay("   "));
+
+      this.post_trans_t(tr);
+      rvm_OO_callback(XACT_callbacks,
+                      post_trans_t(this, tr));
+
+      void = this.in_chan.remove();
+   }
+}
+
+#endif

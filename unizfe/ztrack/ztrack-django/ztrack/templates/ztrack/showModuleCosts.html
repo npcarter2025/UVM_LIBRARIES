@@ -1,0 +1,84 @@
+<html lang="en">
+    <head>
+        {% include 'ztrack/includes.html' %}
+    </head>
+    <body>
+        <div id="wrapper">
+            {% include 'ztrack/main_navbar.html' %}
+            <div style="min-height: 336px;padding: 3px;" id="page-wrapper">
+                <div class="panel panel-primary">
+                    <div class="panel-heading">Module Cost Analysis</div>
+                    <div class="panel-body">
+                        <ul class="nav nav-tabs">
+                            <li class="active"><a data-toggle="tab" href="#moduleInstCostTab">Module Instance Cost</a></li>
+                            <li><a data-toggle="tab" href="#moduleCostTab">Module Cost</a></li>
+                        </ul>
+                        <div class="tab-content">
+                            <div id="moduleInstCostTab" class="tab-pane active">
+                                <caption><h3><b>Module Instance Cost</b></h3></caption>
+                                <table class="display compact cell-border" cellspacing="0" width="100%" id="moduleInstCost" >
+                                    <thead>
+                                        <tr>
+                                            {% for columnName in instCostKeys %}
+                                            <th>{{ columnName }}</th>
+                                            {% endfor %}
+                                        </tr>
+                                    </thead>
+                                    <tfoot>
+                                        <tr>
+                                            {% for columnName in instCostKeys %}
+                                            <td>{{ columnName }}</td>
+                                            {% endfor %}
+                                        </tr>
+                                    </tfoot>
+                                    <tbody>
+                                        {% for row in moduleInstCostsHashValues %}
+                                        <tr>
+                                            {% for value in row %}
+                                            <td>{{ value }}</td>
+                                            {% endfor %}
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div id="moduleCostTab" class="tab-pane">
+                                <caption><h3><b>Module Cost</b></h3></caption>
+                                <table class="display compact cell-border" cellspacing="0" width="100%" id="moduleCost" >
+                                    <thead>
+                                        <tr>
+                                            {% for columnName in costKeys %}
+                                            <th>{{ columnName }}</th>
+                                            {% endfor %}
+                                        </tr>
+                                    </thead>
+                                    <tfoot>
+                                        <tr>
+                                            {% for columnName in costKeys %}
+                                            <td>{{ columnName }}</td>
+                                            {% endfor %}
+                                        </tr>
+                                    </tfoot>
+                                    <tbody>
+                                        {% for row in moduleCostsHashValues %}
+                                        <tr>
+                                            {% for value in row %}
+                                            <td>{{ value }}</td>
+                                            {% endfor %}
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="datatbles">
+                        {% include 'ztrack/dataTable.html' with tableName="moduleInstCost"  %}
+                        {% include 'ztrack/dataTable.html' with tableName="moduleCost"      %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </body>
+</html>

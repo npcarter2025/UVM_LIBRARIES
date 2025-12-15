@@ -1,0 +1,12 @@
+module wreal_to_wrealsum
+import snps_msv_nettype_pkg::*; 
+(input wreal inp, output wrealsum oup);
+`protected
+K6R@c)]/=SKI)G0RWQZ=YI\J55UX&\E[/NKMZE+G8+Y#(KZ1U7J0,)8_f8aQUNBD
+>D9)AT>V2<SDRAP_3]89WE+9.[]VQ0MSMN+&?[,IP4\1ePUNU?G)^KSaMcC1B^Fd
+&gV28:Z/VT[D0$
+`endprotected
+
+endmodule
+
+

@@ -1,0 +1,8 @@
+=== Stopped in SystemC kernel, between execution of user processes===
+
+When you see this file, then you are stopped in the SystemC kernel
+somewhere in between execution of user processes. To stop in a
+user-defined process do one of the following:
+
+* do a step or next
+* set breakpoint in a source file and continue simulation

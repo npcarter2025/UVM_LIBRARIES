@@ -1,0 +1,82 @@
+# Note: This file is generated, do not modify.
+
+E GLCMD-001 Problem with connection to license server:%s.&nl;Check for license server problems. 
+E GLCMD-002 Unable to checkout license feature:%s Msg:%s.&nl;Check for license server problems. 
+I GLCMD-003 Waiting for free license:%s. 
+E GLCMD-004 Could not find script:%s. 
+E GLCMD-005 Script %s generated an error. 
+# Note: This file is generated, do not modify.
+
+I GLDFG-001 Loading dfg from file:%s 
+I GLDFG-002 Dumping dotty to file:%s 
+E GLDFG-003 No file:%s found in function:%s 
+I GLDFG-004 Building random DFG with %d outputs and %d node generations 
+I GLDFG-005 Printing info for DFG %s 
+I GLDFG-006 Saving dfg to file:%s 
+I GLDFG-007 Can't find goal:%s 
+E GLDFG-008 Failed compressing counterexample.  
+E GLDFG-009 Failed writing to file %s 
+I GLDFG-010 Compress was ineffective, not writing counterexample.  
+# Note: This file is generated, do not modify.
+
+E GLRST-001 No file:%s found in function:%s 
+E GLRST-002 Unparsable reset file:%s found in function:%s 
+E GLRST-003 Can't assign port :%s net %d value %d 
+E GLRST-004 Loading reset state from file %s 
+I GLRST-005 Generating xml reset file from %s and DFG %s in %s 
+E GLRST-006 Error converting reset state 
+E GLRST-007 Error finding DFG node for reset state signal %s 
+I GLRST-008 Finished loading reset state  
+# Note: This file is generated, do not modify.
+
+I GLGCDB-001 Generating GCDB from file %s 
+E GLGCDB-002 No file:%s found in function:%s 
+E GLGCDB-003 Failed to read xml goal file from file %s  
+# Note: This file is generated, do not modify.
+
+E GLTCL-001 Internal Error: Tcl object:%s of type:%s not found in function:%s &nl;(Contact Synopsys Support)
+E GLTCL-002 Internal Error: Unable to create Tcl object:%s of type:% in function:%s &nl;(Contact Synopsys Support)
+W GLTCL-003 Unable to open file:%s for:%s in function:%s.  errno:%s 
+E GLTCL-004 Switches are mutually exclusive (%s) 
+E GLTCL-005 Tcl object:%s of type:%s in function:%s already exists 
+E GLTCL-006 Parameters for randomization have to have values >= 1 
+E GLTCL-007 Value %d is illegal for parameter %s 
+# Note: This file is generated, do not modify.
+
+E GLBMC-001 No file:%s found in function:%s 
+E GLBMC-002 Error writing file:%s in function:%s 
+E GLBMC-003 Could not find goal:%s in function:%s 
+I GLBMC-004 BMC CPU time is %d milliseconds 
+I GLBMC-005 Size of COI of goal ID %d is %d 
+E GLBMC-006 The thread number %d is not allowed, has to be in 1..4 
+E GLBMC-007 The argument %s is not recognized 
+E GLBMC-008 Can't unroll aiger on the word level. 
+E GLBMC-009 Not using init constraints is not supported in word-level flow. 
+# Note: This file is generated, do not modify.
+
+E GLCOMB-001 No file:%s found in function:%s 
+E GLCOMB-002 Error writing file:%s in function:%s 
+E GLCOMB-003 Could not find goal:%s in function:%s 
+I GLCOMB-004 BMC CPU time is %d milliseconds 
+E GLCOMB-005 The mode %d is not allowed for dagshrink.  
+E GLCOMB-006 The thread number %d is not allowed, has to be in 1..4 
+E GLCOMB-007 The argument %s is not recognized 
+# Note: This file is generated, do not modify.
+
+E GLVP-001 No file:%s found in function:%s 
+I GLVP-002 Trying to load alternate reset file 
+I GLVP-003 VP load CPU time is %d milliseconds 
+E GLVP-004 Gcdb is malformed.  
+E GLVP-005 Reset file has unrecognized suffix:%s 
+# Note: This file is generated, do not modify.
+
+E GLMG-001 Failed running command:%s 
+# Note: This file is generated, do not modify.
+
+E GLSPECRED-001 No file:%s found in function:%s 
+E GLSPECRED-002 Error writing file:%s in function:%s 
+E GLSPECRED-003 Could not find goal:%s in function:%s 
+I GLSPECRED-004 BMC CPU time is %d milliseconds 
+E GLSPECRED-005 The mode %d is not allowed for dagshrink.  
+E GLSPECRED-006 The thread number %d is not allowed, has to be in 1..4 
+E GLSPECRED-007 The depth %d is not allowed, has to be in 2.. 

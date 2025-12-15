@@ -1,0 +1,1178 @@
+//vg/monet/main/master/Applications/Database/DatabaseMessages.txt#9 - edit change 525887 (text)
+
+{ Category:DBM
+
+// Add Database related message here, using the syntax of following dummy message
+
+{	ID: DB_NYI000,
+	CODE_ID: DB_NYI_ERR,
+	Severity: Error,
+	Primary: "Feature '%s' not yet implemented",
+	Secondary: "Reason: %s." 
+}
+
+{	ID: DB_NYI001,
+	CODE_ID: DB_NYI_WARN,
+	Severity: Warning,
+	Primary: "Feature '%s' not yet implemented",
+	Secondary: "Reason: %s." 
+}
+
+{	ID: DB_NYI002,
+	CODE_ID: DB_NYI_INFO,
+	Severity: Info,
+	Primary: "Feature '%s' not yet implemented",
+	Secondary: "Reason: %s." 
+}
+
+{	ID: DB_COPT001,
+	CODE_ID: FLAT_WITH_HIER,
+	Severity: Error,
+	Primary: "Option error: command fails",
+	Secondary: "Option (%s) must be used together with option (%s)." 
+}
+
+{	ID: DB_COPT002,
+	CODE_ID: BAD_TYPE_WITH_HIER,
+	Severity: Error,
+	Primary: "Option error: command fails",
+	Secondary: "When Option (%s) is used, object type can only be one of (%s)." 
+}
+
+{	ID: DB_COPT003,
+	CODE_ID: DB_BAD_COLLECTION,
+	Severity: Error,
+	Primary: "Option error: invalid collection",
+	Secondary: "Input collection is missing or not of the correct type." 
+}
+
+{	ID: DB_COPT004,
+	CODE_ID: BAD_COLLECTION_OBJ_TYPE,
+	Severity: Error,
+	Primary: "Option error: invalid collection",
+	Secondary: "Input collection contains an unsupported object (%s)." 
+}
+
+{	ID: DB_COPT005,
+	CODE_ID: OPTION_NOT_IMPLEMENTED,
+	Severity: Warning,
+	Primary: "Option warning: not implemented",
+	Secondary: "Option (%s) not implemented at this time." 
+}
+
+{	ID: DB_COPT006,
+	CODE_ID: ERROR_OPENING,
+	Severity: Error,
+	Primary: "Cannot open the file '%s'."
+}
+
+{	ID: DB_COPT007,
+	CODE_ID: NO_DESIGN_LOAD,
+	Severity: Error,
+	Primary: "Design is not loaded yet."
+}
+
+{	ID: DB_COPT008,
+	CODE_ID: DESIGN_READING_FAILED,
+	Severity: Error,
+	Primary: "Design reading failed",
+	Secondary: "NLDM creation cannot happen." 
+}
+
+{	ID: DB_COPT009,
+	CODE_ID: SVR_READER_FAILED,
+	Severity: Error,
+	Primary: "SVR reader failed."
+}
+
+{	ID: DB_COPT010,
+	CODE_ID: SVAC_FAILED,
+	Severity: Error,
+	Primary: "SVAC Processing task failed."
+}
+
+{	ID: DB_COPT011,
+	CODE_ID: VCS_READER_FAILED,
+	Severity: Error,
+	Primary: "VCS reader failed."
+}
+
+{	ID: DB_COPT012,
+	CODE_ID: VCS_NO_SCM,
+	Severity: Error,
+	Primary: "VCS reader failed",
+	Secondary: "No scm file is generated, thus no NLDM is created." 
+}
+
+{	ID: DB_COPT013,
+	CODE_ID: FAIL_NLDM_FROM_CSM,
+	Severity: Error,
+	Primary: "Fail to create NLDM from csm file '%s'."
+}
+
+{	ID: DB_COPT014,
+	CODE_ID: SVAC_NO_ICD,
+	Severity: Error,
+	Primary: "SVAC Processing failed",
+	Secondary: "No icd file: '%s' is generated, thus no NLDM is created." 
+}
+
+{	ID: DB_COPT015,
+	CODE_ID: SVAC_NO_SVA,
+	Severity: Error,
+	Primary: "SVAC Processing failed",
+	Secondary: "No SVA verilog file: '%s' is generated, thus no NLDM is created." 
+}
+
+{	ID: DB_COPT016,
+	CODE_ID: SVAC_NO_BIND,
+	Severity: Error,
+	Primary: "SVAC Processing failed",
+	Secondary: "No SVA bind file: '%s' is generated, thus no NLDM is created." 
+}
+
+{	ID: DB_COPT017,
+	CODE_ID: VCS_READER_FAILED2,
+	Severity: Error,
+	Primary: "VCS reader task failed after SVAC Processing."
+}
+
+{	ID: DB_COPT018,
+	CODE_ID: FAIL_SETUP_WORK_DIRECTORY,
+	Severity: Error,
+	Primary: "Fail to setup work directory: <%s>.",
+	Secondary: "Thus analyzing on design file(s) can not be executed."
+}
+
+{	ID: DB_COPT019,
+	CODE_ID: VCS_ANALYZE_FAILED,
+	Severity: Error,
+	Primary: "VCS analyzer task failed."
+}
+
+{	ID: DB_COPT020,
+	CODE_ID: FAIL_GENERATE_SCM,
+	Severity: Error,
+	Primary: "Fail to generate scm config file."
+}
+
+{	ID: DB_COPT021,
+	CODE_ID: VCS_ELABORATER_FAILED,
+	Severity: Error,
+	Primary: "VCS elaborater task failed."
+}
+
+{
+        ID: VERDI_ELABORATER_FAILED,
+        CODE_ID: VERDI_ELABORATER_FAILED,
+        Severity: Error,
+        Primary: "VERDI elaborator task failed."
+}
+
+
+{	ID: DB_COPT022,
+	CODE_ID: ERROR_PARAMETER,
+	Severity: Error,
+	Primary: "Error in parsing given parameter(s): <%s>."
+}
+
+{	ID: DB_COPT023,
+	CODE_ID: NOT_SUPPORTED_DATA_TYPE,
+	Severity: Error,
+	Primary: "Data type of attribute: '%s' is not supported."
+}
+
+{	ID: DB_COPT024,
+	CODE_ID: NOT_SUPPORTED_OBJECT_TYPE,
+	Severity: Error,
+	Primary: "Object type is not supported." 
+}
+
+{	ID: DB_COPT025,
+	CODE_ID: FAIL_CREATE_ATTRIBUTE,
+	Severity: Error,
+	Primary: "Attribute: '%s' can not be created." 
+}
+
+{	ID: DB_COPT026,
+	CODE_ID: UNSUPPORTED_VALUE_TYPE,
+	Severity: Error,
+	Primary: "The value type is not supported." 
+}
+
+{	ID: DB_COPT027,
+	CODE_ID: NO_MATCH_ATTRIBUTE_TYPE,
+	Severity: Error,
+	Primary: "The attribute type doesn't match for this object." 
+}
+
+{	ID: DB_COPT028,
+	CODE_ID: NOT_SUPPORTED_ATTRIBUTE_TYPE,
+	Severity: Error,
+	Primary: "Type of attribute value: '%s' is not supported." 
+}
+
+{	ID: DB_COPT057,
+	CODE_ID: NOT_SUPPORTED_ATTRIBUTE_TYPE_2,
+	Severity: Error,
+	Primary: "Type of attribute: '%s' is not supported." 
+}
+
+{	ID: DB_COPT029,
+	CODE_ID: NOT_EXIST_ATTRIBUTE,
+	Severity: Error,
+	Primary: "Attribute: '%s' does not exist on %s '%s'." 
+}
+
+{	ID: DB_COPT030,
+	CODE_ID: WRONG_ATTRIBUTE,
+	Severity: Error,
+	Primary: "Wrong attribute: '%s' on objects: '%s'." 
+}
+
+{	ID: DB_COPT031,
+	CODE_ID: VERILOG_DUMPING_FAILED,
+	Severity: Error,
+	Primary: "Verilog dumping failed: File= '%s'." 
+}
+
+{	ID: DB_COPT032,
+	CODE_ID: DB_CELLS_DUMPING_FAILED,
+	Severity: Error,
+	Primary: "Db cells info dumping failed."
+}
+
+{	ID: DB_COPT033,
+	CODE_ID: GET_LIB_PIN_ONLY_SUPPORT,
+	Severity: Error,
+	Primary: "get_lib_pins only support -of_object <cells>."
+}
+
+{	ID: DB_COPT034,
+	CODE_ID: QUERYTYPE_NOT_SUPPORT,
+	Severity: Debug,
+	Primary: "'%s' is not supported."
+}
+
+{	ID: DB_COPT035,
+	CODE_ID: GETMYREF_MDMPIN_FAILED,
+	Severity: Error,
+	Primary: "getMyRef(MdmPin*) failed."
+}
+
+{	ID: DB_COPT036,
+	CODE_ID: GETMYREF_MDMPORT_FAILED,
+	Severity: Error,
+	Primary: "getMyRef(MdmPort*) failed."
+}
+
+{	ID: DB_COPT037,
+	CODE_ID: OPENING,
+	Severity: Info,
+	Primary: "Opening: '%s'."
+}
+
+{	ID: DB_COPT038,
+	CODE_ID: SVR_ALREADY_RUN,
+	Severity: Warning,
+	Primary: "SVR reader task is already running."
+}
+
+{	ID: DB_COPT0390,
+	CODE_ID: NLDM_CREATE_FROM_SCM,
+	Severity: Info,
+	Primary: "NLDM getting created from SCM."
+}
+
+{	ID: DB_COPT039,
+	CODE_ID: NLDM_CREATE_FROM_SVR,
+	Severity: Info,
+	Primary: "SVR Reader succeeded, NLDM created."
+}
+
+{	ID: DB_COPT040,
+	CODE_ID: CANCEL_SVR,
+	Severity: Info,
+	Primary: "SVR Reader Task cancelled."
+}
+
+{	ID: DB_COPT041,
+	CODE_ID: VCS_ALREADY_RUN,
+	Severity: Warning,
+	Primary: "VCS reader task is already running."
+}
+
+{	ID: DB_COPT042,
+	CODE_ID: SVAC_ALREADY_RUN,
+	Severity: Warning,
+	Primary: "SVAC processing task is already running."
+}
+
+{	ID: DB_COPT043,
+	CODE_ID: CALL_SVAC,
+	Severity: Info,
+	Primary: "Calling SVAC: '%s'."
+}
+
+{	ID: DB_COPT044,
+	CODE_ID: CALL_VCS,
+	Severity: Info,
+	Primary: "Calling VCS: '%s'."
+}
+
+{	ID: DB_COPT045,
+	CODE_ID: FINISH_VCS,
+	Severity: Info,
+	Primary: "Vcs analyzer task has finished."
+}
+
+{	ID: DB_COPT046,
+	CODE_ID: NLDM_FINISH_SCM,
+	Severity: Info,
+	Primary: "NLDM created successfully from scm file '%s'."
+}
+
+{	ID: DB_COPT047,
+	CODE_ID: CANCEL_VCS,
+	Severity: Info,
+	Primary: "VCS Reader Task cancelled."
+}
+
+{	ID: DB_COPT048,
+	CODE_ID: FINISH_SVAC,
+	Severity: Info,
+	Primary: "Finish SVAC Processing is called."
+}
+
+{	ID: DB_COPT049,
+	CODE_ID: CANCEL_SVAC,
+	Severity: Info,
+	Primary: "SVAC Processing Task cancelled."
+}
+
+{	ID: DB_COPT050,
+	CODE_ID: VCS_ELABORATER_RUN,
+	Severity: Warning,
+	Primary: "VCS elaborater task is already running."
+}
+
+{	ID: DB_COPT051,
+	CODE_ID: CANCEL_ELABORATER,
+	Severity: Info,
+	Primary: "Design Elaborater cancelled."
+}
+
+{	ID: DB_COPT052,
+	CODE_ID: LEAF_NOT_IMPLEMENTED,
+	Severity: Info,
+	Primary: "Option leaf is not yet implemented."
+}
+
+{	ID: DB_COPT053,
+	CODE_ID: NO_ATTRIBUTE_FOUND,
+	Severity: Warning,
+	Primary: "No attribute found: '%s'."
+}
+
+{	ID: DB_COPT054,
+	CODE_ID: CREATE_ATTRIBUTE,
+	Severity: Info,
+	Primary: "Creating new attribute."
+}
+
+{	ID: DB_COPT055,
+	CODE_ID: ATTRIBUTE_EXIST,
+	Severity: Warning,
+	Primary: "Attribute: '%s' already exist."
+}
+
+{	ID: DB_COPT056,
+	CODE_ID: NO_DESIGN_FOUND,
+	Severity: Warning,
+	Primary: "No design(s) found.",
+        Secondary: "Please load design and try again."
+}
+
+{	ID: DB_COPT058,
+	CODE_ID: DESIGN_ATTRIBUTE_UNSUPPORTED,
+	Severity: Warning,
+	Primary: "design attribute is not supported yet."
+}
+
+{	ID: DB_COPT059,
+	CODE_ID: CANNOT_REMOVE_ATTRIBUTE,
+	Severity: Warning,
+	Primary: "Can't remove attribute '%s' from object '%s'."
+}
+
+{	ID: DB_COPT060,
+	CODE_ID: ATTRIBUTE_CANNOT_CREATED,
+	Severity: Error,
+	Primary: "Attribute: '%s' cannot be created."
+}
+
+{	ID: DB_COPT061,
+	CODE_ID: WRONG_COLLECTION_TYPE,
+	Severity: Error,
+	Primary: "Wrong attribute type: '%s'."
+}
+
+{	ID: DB_COPT062,
+	CODE_ID: REGISTER_UNSUPPORT_BIT_BLAST,
+	Severity: Error,
+	Primary: "All_registers haven't supported bit-blast yet."
+}
+
+{	ID: DB_COPT063,
+	CODE_ID: CONNECT_UNSUPPORT_BIT_BLAST,
+	Severity: Error,
+	Primary: "All_connected haven't supported bit-blast yet."
+}
+
+{	ID: DB_COPT064,
+	CODE_ID: FANIN_OUT_UNSUPPORT_BIT_BLAST,
+	Severity: Error,
+	Primary: "All_fanin/all_fanout haven't supported bit-blast yet."
+}
+
+{	ID: DB_COPT065,
+ 	CODE_ID: CANNOT_SET_BUILT_IN_ATTRIBUTE,
+	Severity: Error,
+	Primary: "The '%s' attribute of a %s cannot be set with this command."
+}
+
+{	ID: DB_COPT066,
+ 	CODE_ID: ATTRIBUTE_ALREADY_DEFINED,
+	Severity: Error,
+	Primary: "'%s' is already defined in class '%s'."
+}
+
+{	ID: DB_COPT067,
+ 	CODE_ID: LOAD_SCM,
+	Severity: Info,
+	Primary: "Load SCM File: '%s'."
+}
+
+{	ID: DB_COPT068,
+ 	CODE_ID: CREATE_VIEW,
+	Severity: Info,
+	Primary: "Create View Name: '%s'."
+}
+
+{	ID: DB_COPT069,
+ 	CODE_ID: FAIL_LOAD_SCM,
+	Severity: Error,
+	Primary: "Unable to load Scm from file: '%s'."
+}
+
+{	ID: SET_ATTR_IGNORED,
+ 	CODE_ID: SET_ATTR_IGNORED,
+	Severity: Warning,
+	Primary: "The attribute '%s' cannot be set on %s '%s' because it has attribute '%s'."
+}
+
+{	ID: ADD_NET,
+ 	CODE_ID: ADD_NET,
+	Severity: Info,
+	Primary: "Creating net '%s' in design '%s'."
+}
+
+{	ID: ADD_NET_FAILED,
+ 	CODE_ID: ADD_NET_FAILED,
+	Severity: Error,
+	Primary: "Creating net '%s' in design '%s' failed."
+}
+
+{	ID: NET_ALREADY_EXISTS,
+ 	CODE_ID: NET_ALREADY_EXISTS,
+	Severity: Error,
+	Primary: "Net '%s' already exists in design '%s'"
+}
+
+{	ID: REMOVE_NET,
+ 	CODE_ID: REMOVE_NET,
+	Severity: Info,
+	Primary: "Removing net '%s' in design '%s'."
+}
+
+{	ID: NET_DOESNOT_EXISTS,
+ 	CODE_ID: NET_DOESNOT_EXISTS,
+	Severity: Error,
+	Primary: "Net '%s' doesn't exists in design '%s'"
+}
+
+{	ID: ADD_PORT,
+ 	CODE_ID: ADD_PORT,
+	Severity: Info,
+	Primary: "Creating port '%s' in design '%s'."
+}
+
+{	ID: ADD_PORT_FAILED,
+ 	CODE_ID: ADD_PORT_FAILED,
+	Severity: Error,
+	Primary: "Creating port '%s' in design '%s' failed."
+}
+
+{	ID: PORT_ALREADY_EXISTS,
+ 	CODE_ID: PORT_ALREADY_EXISTS,
+	Severity: Error,
+	Primary: "Port '%s' already exists in design '%s'"
+}
+
+{	ID: REMOVE_PORT,
+ 	CODE_ID: REMOVE_PORT,
+	Severity: Info,
+	Primary: "Removing port '%s' in design '%s'."
+}
+
+{	ID: PORT_DOESNOT_EXISTS,
+ 	CODE_ID: PORT_DOESNOT_EXISTS,
+	Severity: Error,
+	Primary: "Port '%s' doesn't exists in design '%s'"
+}
+
+{	ID: PIN__PORT_DOESNOT_EXISTS,
+ 	CODE_ID: PIN_PORT_DOESNOT_EXISTS,
+	Severity: Error,
+	Primary: "Pin or Port '%s' doesn't exists in design '%s'"
+}
+
+{	ID: ADD_CELL,
+ 	CODE_ID: ADD_CELL,
+	Severity: Info,
+	Primary: "Creating cell '%s' in design '%s'."
+}
+
+{	ID: ADD_CELL_FAILED,
+ 	CODE_ID: ADD_CELL_FAILED,
+	Severity: Error,
+	Primary: "Creating cell '%s' in design '%s' failed."
+}
+
+{	ID: CELL_ALREADY_EXISTS,
+ 	CODE_ID: CELL_ALREADY_EXISTS,
+	Severity: Error,
+	Primary: "Cell '%s' already exists in design '%s'"
+}
+
+{	ID: REMOVE_CELL,
+ 	CODE_ID: REMOVE_CELL,
+	Severity: Info,
+	Primary: "Removing cell '%s' in design '%s'."
+}
+
+{	ID: CELL_DOESNOT_EXISTS,
+ 	CODE_ID: CELL_DOESNOT_EXISTS,
+	Severity: Error,
+	Primary: "Cell '%s' doesn't exists in design '%s'"
+}
+
+{	ID: NET_CONNECTED,
+ 	CODE_ID: NET_CONNECTED,
+	Severity: Info,
+	Primary: "Net '%s' has been connected to '%s'"
+}
+
+{	ID: NET_DISCONNECTED,
+ 	CODE_ID: NET_DISCONNECTED,
+	Severity: Info,
+	Primary: "Net '%s' has been disconnected to '%s'"
+}
+
+{	ID: ADD_BUS,
+ 	CODE_ID: ADD_BUS,
+	Severity: Info,
+	Primary: "Creating bus '%s' in design '%s'."
+}
+
+{	ID: REMOVE_BUS,
+ 	CODE_ID: REMOVE_BUS,
+	Severity: Info,
+	Primary: "Removing bus '%s' in design '%s'."
+}
+
+{	ID: BUS_ALREADY_EXISTS,
+ 	CODE_ID: BUS_ALREADY_EXISTS,
+	Severity: Error,
+	Primary: "Bus '%s' already exists in design '%s'"
+}
+
+{	ID: BUS_DOESNOT_EXISTS,
+ 	CODE_ID: BUS_DOESNOT_EXISTS,
+	Severity: Error,
+	Primary: "Bus '%s' doesn't exists in design '%s'"
+}
+
+{	ID: ADD_BUS_FAILED,
+ 	CODE_ID: ADD_BUS_FAILED,
+	Severity: Error,
+	Primary: "Creating bus '%s' in design '%s' failed."
+}
+
+{	ID: INVALID_BIT_INDEX,
+ 	CODE_ID: INVALID_BIT_INDEX,
+	Severity: Error,
+	Primary: "Bit index given for option '%s' in command '%s' is invalid."
+}
+
+{	ID: DESIGN_SAVED,
+ 	CODE_ID: DESIGN_SAVED,
+	Severity: Info,
+	Primary: "Design has been successfully saved."
+}
+
+{	ID: DESIGN_RESTORE_FAILED,
+ 	CODE_ID: DESIGN_RESTORE_FAILED,
+	Severity: Error,
+	Primary: "Unable to restore session design."
+}
+
+{	ID: DB_COPT070,
+ 	CODE_ID: NOTHING_MATCHED,
+	Severity: Warning,
+	Primary: "Nothing implicitly matched '{}'."
+}
+
+{	ID: DB_COPT071,
+ 	CODE_ID: UNSUPPORTED_TYPE_IN_HET,
+	Severity: Error,
+	Primary: "Unsupported object type found in heterogeneous collection."
+}
+
+{	ID: DB_COPT072,
+ 	CODE_ID: FIND_LIBPIN_ONLY_BITBLAST,
+	Severity: Error,
+	Primary: "Find lib_pin is only supported when bit_blast_mode is true."
+}
+
+{	ID: DB_COPT073,
+ 	CODE_ID: UNSUPPORTED_TYPE,
+	Severity: Error,
+	Primary: "Object type not supported yet."
+}
+
+{	ID: DB_COPT074,
+ 	CODE_ID: GET_LIBPIN_ONLY_BITBLAST,
+	Severity: Error,
+	Primary: "Get lib_pin is only supported when bit_blast_mode is true."
+}
+
+{	ID: DB_COPT075,
+ 	CODE_ID: OBJ_IS_EMPTY,
+	Severity: Warning,
+	Primary: "Object is empty."
+}
+
+{	ID: DB_COPT076,
+ 	CODE_ID: DELIMITER_ERROR,
+	Severity: Error,
+    Primary: "hierarchy_delimiter could only be '/', '@', '^', '#', '.', '|'."
+}
+
+{	ID: DB_COPT081,
+ 	CODE_ID: TODO_MESSAGE,
+	Severity: Info,
+	Primary: "TODO tomr insert error message here: %s : %s"
+}
+
+{	ID: DB_COPT082,
+ 	CODE_ID: IS_NOT_ATTR_SETTABLE,
+	Severity: Error,
+	Primary: "Attribute is not settable."
+}
+
+{	ID: DB_COPT083,
+ 	CODE_ID: VALUE_TYPE_ERROR,
+	Severity: Error,
+	Primary: "Attribute type doesn't match for this object."
+}
+
+{	ID: DB_COPT084,
+	CODE_ID: RTL_NTL_LINK_FAIL,
+	Severity: Error,
+	Primary: "Could not link RTL and Netlist.",
+	Secondary: "%s" 
+}
+
+{	ID: DB_COPT085,
+ 	CODE_ID: NOT_VALID_DIR,
+	Severity: Error,
+	Primary: "'%s' is not a valid directory"
+}
+
+{	ID: DB_COPT086,
+ 	CODE_ID: FAIL_TO_APPEND_FILE,
+	Severity: Error,
+	Primary: "'%s' cannot be appended"
+}
+
+{	ID: DB_COPT087,
+ 	CODE_ID: FAIL_TO_READ_FILE,
+	Severity: Error,
+	Primary: "'%s' cannot be read"
+}
+
+{	ID: DB_COPT088,
+ 	CODE_ID: FANINOUT_TRAV_FAILED,
+	Severity: Error,
+	Primary: "traversal all_fanin/all_fanout failed"
+}
+
+{	ID: DB_COPT089,
+ 	CODE_ID: NO_WRITE_PERMISSION,
+	Severity: Error,
+	Primary: "'%s' doesn't have write permission"
+}
+
+
+{  
+    ID: DB_COPT090,
+    CODE_ID: DESIGN_LOADED,
+    Severity: Error,
+    Primary: "Design is already loaded.",
+    Secondary: "The app var %s must be set before read_file/analyze/elaborate commands."
+}
+
+{  
+    ID: DB_COPT091,
+    CODE_ID: READ_ONLY_OBJ_TYPE,
+    Severity: Warning,
+    Primary: "Unable to set attribute '%s' for librarys because it is read only"
+}
+
+{	ID: COM_OPT090,
+	CODE_ID: CONFLICTING_MAPPING,
+        Severity: Error,
+	Primary: "There are different mappings for %s"
+}
+
+{	ID: DB_UID095,
+ 	CODE_ID: DB_CANNOT_FIND_OBJ_IN_DESIGN,
+	Severity: Warning,
+	Primary: "Can't find '%s' in design '%s'."
+}
+
+{	ID: DB_UID096,
+ 	CODE_ID: ATTRIBUTE_TYPE_SPECIFY_ERROR,
+	Severity: Error,
+	Primary: "Cannot specify %s for '%s' type."
+}
+
+{	ID: PARAM_SPEC_SYNTAX_ERR,
+ 	CODE_ID: PARAM_SPEC_SYNTAX_ERR,
+	Severity: Error,
+	Primary: "Syntax error in parameter value list or near token '%s'"
+}
+
+{	ID: DB_UID097,
+	CODE_ID: MORE_THAN_ONE_OBJ,
+	Severity: Error,
+	Primary: "More than one object matched for '%s'."
+}
+
+{	ID: DB_UID098,
+        CODE_ID: POWER_SWITCH_RULE_1,
+        Severity: Error,
+	Primary: "Power switch cell must have at least one switch pin."
+}
+
+{	ID: DB_UID099,
+        CODE_ID: POWER_SWITCH_RULE_2,
+        Severity: Error,
+	Primary: "Power switch cell must have at least one controlled power or ground pin, and one regular power and ground pin."
+}
+
+{	ID: DB_UID100,
+        CODE_ID: POWER_SWITCH_RULE_3,
+        Severity: Error,
+	Primary: "The output power pin must have pg_function boolean expression containing input power or ground pin."
+}
+
+{	ID: DB_UID101,
+        CODE_ID: POWER_SWITCH_RULE_4,
+        Severity: Error,
+	Primary: "The pg_function must contain only the input power or ground pin."
+}
+
+{	ID: DB_UID102,
+        CODE_ID: POWER_SWITCH_RULE_5,
+        Severity: Error,
+	Primary: "The switch_function must be defined at either controlled output power or ground pins which is virtual VDD or vitural VSS pg_pin."
+}
+
+{	ID: DB_UID103,
+        CODE_ID: POWER_SWITCH_RULE_6,
+        Severity: Error,
+	Primary: "The switch_function must be defined to identify the control logic of its switch pins."
+}
+
+{	ID: DB_UID121,
+        CODE_ID: POWER_SWITCH_RULE_7,
+        Severity: Error,
+	Primary: "The switch pin '%s' cannot be a output pin."
+}
+
+{	ID: DB_UID104,
+        CODE_ID: LIB_HAS_BEEN_LOADED,
+        Severity: Error,
+	Primary: "Libraries are already loaded into memory; cannot remodel db libraries."
+}
+
+{	ID: DB_UID105,
+	CODE_ID: RETENTION_CELL_RULE_1,
+	Severity: Error,
+	Primary: "Retention pins must be valid logic pins, not PG pins."
+}
+
+{	ID: DB_UID106,
+	CODE_ID: RETENTION_CELL_RULE_2,
+	Severity: Error,
+	Primary: "Retention pins can be only applied to input pins."
+}
+
+{	ID: DB_UID107,
+	CODE_ID: LEVEL_SHIFTER_RULE_1,
+	Severity: Error,
+	Primary: "The input_voltage_range and output_voltage_range lower_bound value of level shifter '%s' must be less than or equal to the uppoer_bound value."
+}
+
+{	ID: DB_UID108,
+	CODE_ID: LEVEL_SHIFTER_RULE_2,
+	Severity: Error,
+	Primary: "Level shifter cell '%s' must be a cell satisfying one of the following conditions:",
+	Secondary: "Have two pins, including one input pin and one output pin.",
+	Secondary: "Have three pins, including one input pin, one enable_pin and one output pin."
+}
+
+{	ID: DB_UID109,
+	CODE_ID: LEVEL_SHIFTER_RULE_3,
+	Severity: Error,
+	Primary: "Each of the input/output pins of level shifter '%s' should define the related_power_pin and related_ground_pin as a pair."
+}
+
+{	ID: DB_UID110,
+	CODE_ID: LEVEL_SHIFTER_RULE_4,
+	Severity: Error,
+	Primary: "The related_power_pin value of the input side '%s' cannot be equal to the related_power_pin value of the output pin '%s'."
+}
+
+{	ID: DB_UID111,
+	CODE_ID: LEVEL_SHIFTER_RULE_5,
+	Severity: Error,
+	Primary: "PG pin '%s' is not a primary_power power or ground pin.",
+	Secondary: "The std_cell_main_rail must be defined in a primary_power power and ground pin."
+}
+
+{	ID: DB_UID112,
+	CODE_ID: LEVEL_SHIFTER_RULE_6,
+	Severity: Error,
+	Primary: "PG pin '%s' is not a related_power_pin.",
+	Secondary: "The std_cell_main_rail must be specified as the related_power_pin value of one of the level shifter signal pins."
+}
+
+{	ID: DB_UID113,
+	CODE_ID: LEVEL_SHIFTER_RULE_7,
+	Severity: Error,
+	Primary: "Lib pin '%s' is a PG pin.",
+	Secondary: "enable and data pins need to be valid logic pins, not PG pins."
+}
+
+{	ID: DB_UID114,
+	CODE_ID: LEVEL_SHIFTER_RULE_8,
+	Severity: Error,
+	Primary: "The input_voltage_range and output_voltage_range values of level shifter '%s' must be consistent."
+}
+
+{	ID: DB_UID115,
+	CODE_ID: LEVEL_SHIFTER_RULE_9,
+	Severity: Error,
+	Primary: "Lib pin '%s' is not a input pin.",
+	Secondary: "The enable_pin can only be specified for input pin only."
+}
+
+{	ID: DB_UID116,
+	CODE_ID: NEED_CELL_TYPE,
+	Severity: Error,
+	Primary: "Level shifter cell '%s' need specify cell type."
+}
+
+{	ID: DB_UID117,
+	CODE_ID: LEVEL_SHIFTER_RULE_10,
+	Severity: Error,
+	Primary: "Lib pin '%s' is not a input pin.",
+	Secondary: "The pin_opposite can only be specified for input pins only."
+}
+
+{	ID: DB_UID118,
+	CODE_ID: LEVEL_SHIFTER_RULE_11,
+	Severity: Error,
+	Primary: "'%s' does not specify an unique pin.",
+	Secondary: "The pin_opposite can contain unique pin pairs only."
+}
+
+{	ID: DB_UID120,
+	CODE_ID: NO_RELATED_PG_PIN,
+	Severity: Error,
+	Primary: "Isolation cell %s input and output pin %s %s must be specified."
+}
+
+{	ID: DB_UID122,
+	CODE_ID: NO_ENABLE_OR_DATA_PIN,
+	Severity: Error,
+	Primary: "Isolation cell %s must have at least one enable pin and one data(input) pin."
+}
+
+{	ID: DB_UID123,
+	CODE_ID: PIN_MUST_BE_LOGIC_PIN,
+	Severity: Error,
+	Primary: "Pin %s must be valid logic pin, not PG pin."
+}
+
+{	ID: DB_UID124,
+	CODE_ID: NO_LIB_PIN,
+	Severity: Error,
+	Primary: "Cannot find pin with name %s of cell %s.",
+        Secondary: "%s failed to set %s for cell %s."
+}
+
+{	ID: DB_UID125,
+	CODE_ID: NO_LIB_CELL,
+	Severity: Error,
+	Primary: "Cannot find library cell matching name %s.",
+        Secondary: "%s failed."
+}
+
+{	ID: DB_UID126,
+	CODE_ID: NO_LIB_PIN_IN_PAIR,
+	Severity: Error,
+	Primary: "%s PG pin %s is not defined in the library voltage map.",
+        Secondary: "%s failed to set %s as cell %s a PG pin."
+}
+
+{	ID: DB_UID127,
+	CODE_ID: NOT_IN_PAIR,
+	Severity: Error,
+	Primary: "Pin names and types should in pair."
+}
+
+{	ID: DB_UID128,
+	CODE_ID: NOT_PG_PIN,
+	Severity: Error,
+	Primary: "related_power/ground/bias_pin %s must be valid pg_pin."
+}
+
+{	ID: DB_UID129,
+	CODE_ID: NEED_EXACT_NAME,
+	Severity: Error,
+	Primary: "Cannot find pin with name %s of cell %s.",
+        Secondary: "Need to specify exact pin name."
+}
+
+{	ID: DB_UID130,
+	CODE_ID: SAME_POWER_GROUND,
+	Severity: Error,
+	Primary: "related_power_pin and related_ground_pin of %s cannot be set as the same pin."
+}
+
+{	ID: DB_UID131,
+	CODE_ID: NO_CHANGE,
+	Severity: Warning,
+	Primary: "%s did not change any attributes."
+}
+
+{	ID: DB_UID132,
+	CODE_ID: SAME_ENABLE_DATA,
+	Severity: Error,
+	Primary: "isolation_cell_enable_pin and isolation_cell_data_pin of %s cannot be set on the same pin."
+}
+
+{	ID: DB_UID133,
+	CODE_ID: GET_COMMAND_TOO_MANY_FAILURES,
+	Severity: Error,
+	Primary: "The failures of %s '%d' have been over limit %d.",
+        Secondary: "Please use command set_get_command_message_limit to set limit.",
+	Secondary: "Note: Failed searches cause a runtime penalty."
+}
+
+{	ID: DB_UID134,
+	CODE_ID: LIB_NAME_IGNORED,
+	Severity: Warning,
+	Primary: "Library name %s will be ignored and the change will be applicable to all cells having name %s across all libraries."
+}
+
+{	ID: DB_UID135,
+	CODE_ID: WILDCARD_IN_NAME,
+	Severity: Warning,
+	Primary: "No new PG pin will be created for %s",
+        Secondary: "New PG pin needs exact pin name."
+}
+
+{	ID: DB_UID136,
+	CODE_ID: SIGNAL_RANGE_ERROR,
+	Severity: Error,
+	Primary: "Signal range of '%s' is incorrect.",
+        Secondary: "Select ordering should be the same as the declaration in design."
+}
+
+{	ID: DB_UID137,
+	CODE_ID: CELL_WITHOUT_OUTPUT,
+	Severity: Error,
+	Primary: "Lib_cell '%s' has no output pin."
+}
+
+{	ID: DB_UID138,
+	CODE_ID: BRACKET_MISS_MATCHED,
+	Severity: Error,
+	Primary: "Brackets in %s are miss matched."
+}
+
+{	ID: DB_UID139,
+	CODE_ID: FUNCTION_SYNTAX_ERROR,
+	Severity: Error,
+	Primary: "The function expression '%s' is invalidate."
+}
+
+{	ID: DB_UID140,
+	CODE_ID: USER_ATTRIBUTE_ERROR,
+	Severity: Error,
+	Primary: "Cannot set user attribute on %s '%s'.",
+	Secondary: "%s is not instantiation in design."
+}
+
+{	ID: DB_UID141,
+	CODE_ID: PIN_MUST_BE_INPUT_PIN,
+	Severity: Error,
+	Primary: "Pin %s specified with %s attribute must be valid input pin."
+}
+
+{
+	ID: QUERY_ENCRYPTION,
+	CODE_ID: QUERY_ENCRYPTION,
+	Severity: Warning,
+	Primary: "query cannot complete due to encryption."
+}
+
+{
+	ID: DB_E_NO_DESIGN_OBJ,
+	CODE_ID: DB_E_NO_DESIGN_OBJ,
+	Severity: Error,
+	Primary: "Object '%s' does not exist in the design"
+
+}
+
+{
+	ID: NO_LIB_CELL_IN_DESIGN,
+	CODE_ID: NO_LIB_CELL_IN_DESIGN,
+	Severity: Warning,
+	Primary: "Lib cell matching name '%s' is defined in library, but not used in design.",
+	Secondary: "'%s' failed."
+
+}
+
+{  
+    ID: DB_UID142,
+    CODE_ID: VERDI_COMPILE_ERROR,
+    Severity: Error,
+    Primary: "Verdi compile finished with error.",
+    Secondary: "Please refer to '%s' for the errors."
+}
+
+{  
+    ID: DB_UID143,
+    CODE_ID: INIT_DBCEL_PROP_AFTER_BUILD,
+    Severity: Warning,
+    Primary: "Trying to initialize db cell properties for %s after design build",
+    Secondary: "This is not thread safe"
+}
+  
+{
+    ID: NO_LIB_ATTRIBUTE,
+    CODE_ID: NO_LIB_ATTRIBUTE,
+    Severity: Warning,
+    Primary: "Attribute '%s' has not been defined for lib_pin."
+}
+
+{
+	ID: UNMATCHED_COLLECTION,
+	CODE_ID: UNMATCHED_COLLECTION,
+	Severity: Warning,
+	Primary: "No %s object matched for collection."
+}
+
+{
+    ID: DB_QUERY_PATTERN_NO_MATCH,
+    CODE_ID: DB_QUERY_PATTERN_NO_MATCH,
+    Severity: Warning,
+    Primary: "No matching %s to the given pattern, %s"
+}
+
+{
+    ID: DB_QUERY_PATTERN_PART_MATCHED,
+    CODE_ID: DB_QUERY_PATTERN_PART_MATCHED,
+    Severity: Warning,
+    Primary: "No matching %s to the given pattern, %s. Matching object found upto the pattern %s"
+}
+
+{
+    ID: DB_UID145,
+    CODE_ID: WRONG_PORT_IN_ATTR_VALUE,
+    Severity: Error,
+    Primary: "Port '%s' in attribute value '%s' does not exist in the lib cell '%s'."
+}
+
+{
+    ID: DB_UID146,
+    CODE_ID: DB_SETTING_NOT_POPULATED,
+    Severity: Warning,
+    Primary: "DB attribute '%s' will not be populated by UPF parser after 'read_upf'.",
+    Secondary: "Please set this attribute before 'read_upf'."
+}
+
+{
+    ID: INVALID_COLECTION_FOR_RA,
+    CODE_ID: INVALID_COLECTION_FOR_RA,
+    Severity: Warning,
+    Primary: "Invalid collection for class: '%s'",
+    Secondary: "Please change class to '%s' or use a collection of type '%s'"
+}
+
+{
+    ID: INVALID_NAME,
+    CODE_ID: INVALID_NAME,
+    Severity: Warning,
+    Primary: "Invalid merged or demerged name"
+}
+
+{
+    ID: RA_NOT_SUPPORT_FOR_PATTERN,
+    CODE_ID: RA_NOT_SUPPORT_FOR_PATTERN,
+    Severity: Warning,
+    Primary: "ClassName: '%s' is only supported when given as a collection of the same type."
+}
+
+{
+    ID: COLLECTION_NOT_SUPPORTED,
+    CODE_ID: COLLECTION_NOT_SUPPORTED,
+    Severity: Warning,
+    Primary: "Given collection type is not supported."
+}
+
+{
+	ID:SYNOPSYS_SIM_SETUP_NOT_FOUND,
+	CODE_ID:SYNOPSYS_SIM_SETUP_NOT_FOUND,
+	Severity:Error,
+	Primary: "synopsys_sim.setup file not found."
+}
+}
+
+{ Category:HDL
+
+{  
+    ID: DB_UID144,
+    CODE_ID: PHYSICAL_ONLY_CELL_HAS_DB,
+    Severity: Warning,
+    Primary: "Cell '%s' specified as Physical Only has .db definition",
+    Secondary: "VCLP checks will be ignored on this cell"
+}
+
+}

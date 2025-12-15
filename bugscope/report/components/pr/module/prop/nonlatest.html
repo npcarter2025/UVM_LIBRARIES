@@ -1,0 +1,206 @@
+<div style="margin-left: 4px; float: left;" id="test-popup_title">
+    <span style="display: inline-block; font-size: 32px; margin-left: 6px;"><b>{{page.module}}</b></span>
+</div>
+
+<div style="float: right; margin-top: 2px; margin-right: 2px;">
+    <button id="test-popup_X" class="btn btn-danger" ng-click="cancel()">X</button>
+</div>
+
+<div style="clear: both;"></div>
+<div style="margin-left: 4px; float: left;">
+    <span style="display: inline-block; font-size: 10px; margin-left: 6px;">Parameters: <b>{{page.param_val}}</b></span>
+</div>
+<div style="clear: both;"></div>
+
+<div class="btn-group" dropdown style="margin-right: 4px; float: right;">
+    <button type="button" class="btn btn-primary dropdown-toggle" >
+        {{page.sel_tick}} <span class="caret"></span>
+    </button>
+    <ul class="dropdown-menu" role="menu">
+        <li ng-repeat="t in page.sel_ticks">
+            <a ng-click="sel(t.round)" ng-style="t.round != page.round ? {cursor: 'pointer'} : {background: '#CCCCCC'}">{{t.sel_ticks}}</a>
+        </li>
+    </ul>
+</div>
+
+<div style="margin-right: 4px; float: right;">
+    <button class="btn btn-primary" ng-click="resetFilters()">Show All</button>
+</div>
+
+<div style="margin-right: 4px; float: right;">
+    <input popover-title="Wildcard Match" popover="'*' matches zero or more characters. '?' matches exactly one character."
+           popover-trigger="mouseenter" type="text" class="form-control" ng-model="page.search_input" placeholder="Search Property"
+           wg-enter="search()"/>
+</div>
+<div style="clear: both;"></div>
+
+
+
+
+<div class="divMultiSel">
+    <table>
+        <tr>
+            <th>
+                <label>Legend</label>
+            </th>
+            <th>
+                <multi-select
+                input-model="page.filter_legend"
+                output-model="page.filter_result_legend"
+                button-label="name"
+                item-label="color name count"
+                tick-property="selected"
+                ></multi-select>
+            </th>
+        </tr>
+    </table>
+</div>
+<div class="divMultiSel">
+    <table>
+        <tr>
+            <th>
+                <label>Type</label>
+            </th>
+            <th>
+                <multi-select
+                input-model="page.filter_type"
+                output-model="page.filter_result_type"
+                button-label="name"
+                item-label="name count type"
+                tick-property="selected"
+                ></multi-select>
+            </th>
+        </tr>
+    </table>
+</div>
+<div class="divMultiSel">
+    <table>
+        <tr>
+            <th>
+                <label>Level</label>
+            </th>
+            <th>
+                <multi-select
+                input-model="page.filter_level"
+                output-model="page.filter_result_level"
+                button-label="name"
+                item-label="name count"
+                tick-property="selected"
+                ></multi-select>
+            </th>
+        </tr>
+    </table>
+</div>
+<div class="divMultiSel">
+    <table>
+        <tr>
+            <th>
+                <label>Domain</label>
+            </th>
+            <th>
+                <multi-select
+                input-model="page.filter_domain"
+                output-model="page.filter_result_domain"
+                button-label="name"
+                item-label="name domain"
+                tick-property="selected"
+                ></multi-select>
+            </th>
+        </tr>
+    </table>
+</div>
+<div class="divMultiSel">
+    <table>
+        <tr>
+            <th>
+                <label>Classification</label>
+            </th>
+            <th>
+                <multi-select
+                input-model="page.filter_classification"
+                output-model="page.filter_result_classification"
+                button-label="name"
+                item-label="name"
+                tick-property="selected"
+                ></multi-select>
+            </th>
+        </tr>
+    </table>
+</div>
+<div class="divMultiSel">
+    <table>
+        <tr>
+            <th>
+                <label>Severity</label>
+            </th>
+            <th>
+                <multi-select
+                input-model="page.filter_severity"
+                output-model="page.filter_result_severity"
+                button-label="name"
+                item-label="name"
+                tick-property="selected"
+                ></multi-select>
+            </th>
+        </tr>
+    </table>
+</div>
+<div style="clear: both;"></div>
+
+
+
+
+
+
+
+<div style="margin: 10px 4px 10px 4px;">
+    <tabset>
+        <tab>
+            <tab-heading id="test-filtered_count">
+                [ Filtered:<strong>{{page.props_filtered.length}}</strong>, Total:<strong>{{page.props_all.length}}</strong> ] <sup style="font-size: 10px; font-weight: bold;">Tips: click on property to show details</sup>
+            </tab-heading>
+            <div style="margin-top: 10px;" class="hoverTableRow" ui-fixedhead >
+                <table class='data-table'>
+                <thead style="display: block;">
+                    <tr id='head_row'>
+                        <th id='head_col_01'>No.</th>
+                        <th id='head_col_02'>Severity</th>
+                        <th id='head_col_03'>Classification</th>
+                        <th id='head_col_04'>Property {{page.search_info}}</th>
+                        <th id='head_col_05'>Type</th>
+                        <th id='head_col_06'>Level</th>
+                        <th id='head_col_07'>Domain</th>
+                        <th id='head_col_08'>Comment</th>
+                    </tr>
+                </thead>
+                <tbody style="display: block; height: 300px; overflow-y: scroll;" ui-infinitescroll="loadMore()" >
+                    <tr ng-repeat="pIdx in page.props_shown">
+                        <td style="background: {{page.props_all[pIdx].idx_bg_color}}; text-align: center;" title="{{page.props_all[pIdx].legend}}">{{$index+1}}</td>
+                        <td style="text-align: center;">{{page.props_all[pIdx].severity}}</td>
+                        <td style="text-align: center;">{{page.props_all[pIdx].classification}}</td>
+                        <td style="padding-left: 2px; padding-right: 2px;">
+                            <a id="test-row_{{$index+1}}_desc" style="text-decoration: none; cursor: pointer;" ng-click="showDescription(pIdx)">
+                                {{page.props_all[pIdx].expr_shown}}
+                            </a>
+                        </td>
+                        <td style="text-align: center;" title="{{page.type2str[page.props_all[pIdx].ty]}}">{{page.props_all[pIdx].ty}}</td>
+                        <td style="text-align: center;">{{page.props_all[pIdx].lv}}</td>
+                        <td style="text-align: center;"><div popover-title="clock, reset" popover="{{page.props_all[pIdx].clk}}, {{page.props_all[pIdx].rst}}" popover-trigger="mouseenter">{{page.props_all[pIdx].domain}}</div></td>
+                        <td><pre style="float: left; border: none; background: transparent; margin: 0px; padding: 0px;">{{page.props_all[pIdx].comment}}</pre></td>
+                    </tr>
+                    <tr class="table-foot" id='foot_row'>
+                        <th id='foot_col_01' style='width:1%;    '>No.</th>
+                        <th id='foot_col_02' style='width:80px;  '>Severity</th>
+                        <th id='foot_col_03' style='width:100px; '>Classification</th>
+                        <th id='foot_col_04' style='             '>Property {{page.search_info}}</th>
+                        <th id='foot_col_05' style='width:1%     '>Type</th>
+                        <th id='foot_col_06' style='width:1%     '>Level</th>
+                        <th id='foot_col_07' style='width:1%;    '>Domain</th>
+                        <th id='foot_col_08' style='width:10%;   '>Comment</th>
+                    </tr>
+                </tbody>
+                </table>
+            </div>
+        </tab>
+    </tabset>
+</div>

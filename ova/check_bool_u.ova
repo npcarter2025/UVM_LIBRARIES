@@ -1,0 +1,27 @@
+///////////////////////////////////////////////////////////////////////
+//
+// ova_check_bool
+//
+// Verify that the mandatory argument 'expr' is always true
+//
+///////////////////////////////////////////////////////////////////////
+
+`include "check_bool.ova"
+
+unit ova_check_bool  #(
+				  parameter integer edge_expr=0;
+				  parameter string msg = "assertion triggered";
+				  parameter integer severity = %severity%, category = %category%
+				  )
+				  (
+				  logic expr, 
+				  logic clk
+				  );
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+   bool b : expr; //typecasting it to bool to prevent events from being passed in
+   clock clk_edge { event cb_ev: b; }
+   assert cb: check(cb_ev, msg,severity, category);
+endunit

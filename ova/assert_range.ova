@@ -1,0 +1,60 @@
+/*
+
+assert_range 
+
+assert_range checker ensures that the value of test_expr will always 
+be within the 'min' and 'max' value range.
+
+SYNTAX 
+
+assert_range [#(severity_level, width, min, max, options, msg, category)] 
+   instance_name (clk, reset_n, test_expr);
+
+ARGUMENTS
+
+severity_level: Severity of the failure, default 0.
+
+width: Width of test_expr, default 1.
+
+min: Minimum value allowed for range check. Default 0.
+
+max: Maximum value allowed for range check. Default 1. 
+
+options: Currently, the only supported option is options=1, which
+         defines the assertion is an assumption for formal tools.
+
+msg: Error message that will be printed when the assertion fires.
+
+category: Checker type, default 0.
+
+clk: Sampling clock of the checker.
+
+reset_n: Signal indicating completed initialization.
+
+test_expr: Expression being verified at the positive edge of clk.
+
+*/
+
+unit assert_range #(parameter integer severity_level=0,
+                                   width=1,
+                                   min=0,
+                                   max=32'hff_ff_ff_ff,
+                                   options=0;
+                 parameter string msg="VIOLATION";
+                 parameter integer category=0) 
+                (logic clk,
+                 logic reset_n,
+                 logic [width-1:0] test_expr);
+
+clock posedge clk {
+
+var [width-1:0] temp_max; init temp_max = max;
+
+event assert_range_e: if (reset_n) then 
+                   (test_expr >= min && test_expr <= temp_max); 
+}
+
+assert assert_range: check(assert_range_e, msg, severity_level, category);
+
+endunit
+ 

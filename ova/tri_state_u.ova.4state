@@ -1,0 +1,44 @@
+/*
+ ova_tri_state
+
+ Ensures that <inp> = <outp> when <en> is asserted (is 1).  The check is
+ performed on active edge of <clk> specification.
+ <bw> is the number of bits in <inp> and in <outp>.
+
+ Default:
+   <bw> =1
+
+ Failure modes:
+ The assertion ova_c_tri_state will report 
+   (inp === outp)
+ as the failing expression when <en> is 1 and <inp> is not 
+ case equal to <outp>.
+
+ Example:
+   ova_tri_state #(2, `N_EDGE)(xfer, clk, data_in, data_out);
+ will report 
+   (data_in === data_out)
+ when xfer is 1, and data_in and data_out of two bits each do not
+ agree in all bit positions.
+*/
+
+`include "tri_state.ova"
+
+unit ova_tri_state   #(
+				  parameter integer bw=1, edge_expr=0;
+				  parameter string msg = "assertion triggered";
+				  parameter integer severity = %severity%, category = %category% 
+				  )
+				  (
+				  logic en, 
+				  logic clk, 
+				  logic [bw-1:0] inp, 
+				  logic [bw-1:0] outp
+                  );
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+   tri_state(en, clk_edge, inp, outp, msg,severity, category);
+
+endunit

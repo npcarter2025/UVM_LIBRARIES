@@ -1,0 +1,37 @@
+<style>
+tfoot {
+    display: table-header-group;
+}
+</style>
+
+<script>
+$(document).ready(function() {
+    $('#{{ tableName }} tfoot td').each( function () {
+        var title = $(this).text();
+        var size  = 0 ;
+        title.length > 5 ? size = 5 : size = title.length ;
+        $(this).html( '<input type="text" style="line-height: 0px;" id="filter_' + title + '" size=' + size + ' />' );
+    } );
+    var table = $('#{{ tableName }}').DataTable({
+        lengthMenu: [[-1,10, 25, 50], ["All",10, 25, 50]] ,
+        dom:        'Blt',
+        buttons: [
+            'colvis', 
+            {
+                extend: 'collection',
+                text: 'Save As',
+                buttons: [ 'excelHtml5', 'csvHtml5' ]
+            }
+        ]
+    });
+    table.columns().every( function () {
+        var that = this;
+        $('input', this.footer() ).on( 'keyup change', function () {
+            if ( that.search() !== this.value ) {
+                that.search( this.value ).draw();
+            }
+        });
+    });
+    $('[data-toggle="tooltip"]').tooltip();
+});
+</script>

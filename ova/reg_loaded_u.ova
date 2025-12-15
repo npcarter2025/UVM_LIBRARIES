@@ -1,0 +1,81 @@
+/*
+ ova_reg_loaded
+
+ Ensure that the register <dst_reg> is loaded with <src> data. The check
+ for <dst_reg> holding the memorized value of <src> starts
+ with <delay> cycles (minimum 1 which is default)
+ after the <trigger> condition evaluates true and within 
+ <end_cycle> cycles after the <trigger> evaluates true 
+ or when <stop> (whichever occurs first). 
+ If used to control the end time
+ <stop> should become true at least one clock cycle after <dst_reg> is loaded
+ which means minimum 2 cycles after <trigger>.
+ The <src> value is "captured" when <trigger> evaluates true. 
+ The check is made by comparing the
+ <src> value against the <dst_reg> contents during the "load window".  Once the
+ register has loaded the value during the window, the check terminates
+ with success.  
+ The check is not enabled unless <en> evaluates true.
+ <en> is checked only once at the beginning of each sequence.
+ The check is performed on the active <clk> edge specification.  
+ <bw> is the number of bits in <src> and <dst_reg>.
+
+ Assumptions:
+
+ 1- If the window is terminated only by <stop> (i.e., there is no timeout
+ and <end_cycle> does not apply), then <end_cycle> must be set to 0.
+
+ 2- The width <bw>  of the <src> and <dst_reg> should correspond to the actual
+ width of these operands. If <bw> is less than the actual width, 
+ then the check may fail if the bits above the <bw> are not 0. 
+ If <bw> is more than the actual width, then the additional bits are 
+ taken to be 0.
+ 
+ 3- <bw> of 0  is illegal.
+
+ Defaults:
+ <delay> = 1 and <end_cycle> = 1 meaning on the next clock tick
+
+ Failure modes:
+ The assertion ova_c_reg_loaded will report the following as the 
+ failing expression:
+   (istrue(!stop) in #[delay..end_cycle] (dst_reg == ova_v_reg_src))
+ <ova_v_reg_src> is the name of an OVA variable that stores the 
+ value of <src> when <trigger> is true.
+ The failure can be because <stop> became true or maximum delay
+ <end_cycle> was reached while <dst_reg> was not yet equal to the stored
+ value.
+
+ Example:
+   ova_reg_loaded #(1, 3, 8)(1, clk, load, data, reg_data, 0);
+ will report 
+   (istrue(!0) in #[1..3] (dst_reg == ova_v_reg_src))
+ meaning that the data_reg (of width 8 bits) was not loaded by the
+ value of data within 1 to 3 clock cycles from load evaluating true.
+*/
+
+`include "reg_loaded.ova"
+
+unit ova_reg_loaded  #(
+				  parameter integer delay=1, end_cycle=1, 
+									bw=2, edge_expr=0;
+				  parameter string msg = "assertion triggered";
+				  parameter integer severity = %severity%, category =%category% 
+				  )
+				  (
+				  logic en, 
+				  logic clk, 
+				  logic trigger, 
+				  logic [bw-1:0] src, 
+				  logic [bw-1:0] dst_reg, 
+				  logic stop 
+                  );
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+   reg_loaded(en, clk_edge, trigger, src, dst_reg, delay, 
+                    end_cycle, stop, bw, 
+                    msg,severity, category ) ;
+
+endunit

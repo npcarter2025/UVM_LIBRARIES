@@ -1,0 +1,1039 @@
+#!/usr/local/bin/perl5
+#-------------------------------------------------------------------------
+#
+# ABSTRACT:  Show the difference between two Zoix fault status report (sim.rpt)
+#
+# Product Notice
+#
+# Copyright (c) 2019-2021 Synopsys, Inc. This script and the associated
+# documentation are confidential and proprietary to Synopsys,
+# Inc. Your use or disclosure of this script is subject to the terms
+# and conditions of a written license agreement between you, or your
+# company, and Synopsys, Inc.
+#
+#---------------------------------------------------------------------------
+
+#-----------------------------------------------------------------------------
+# Important global variables:
+# @g_CFG           Collapsed Fault Group: cluster of equivalent faults, e.g.
+#                      DD 0 {PORT "tb_crc.SCHK.A_first"}
+#                      -- 0 {WIRE "tb_crc.SCHK.B_second"}
+#                      -- 0 {WIRE "tb_crc.SCHK.C_third[0]"}
+#                    Each fault in the CFG is stored as a string with fields
+#                    ($loc, $fval,$kind) separated by \n
+# $g_CFG_status    The status all faults in the DFG share. 'DD' in the example above
+#
+# %g_Status        Status of a specific fault in all reports, stored as string
+#                    like '1:DD 2:ND' if the fault is present in both reports.
+#                    Stored as '2:ND' if the fault exists only in report2.
+#                    Use upper-case for primary faults, lower-case for collapsed
+#                    faults.
+#
+# %g_Severity      How important is this difference? Maps diff-type to {priority, explanation}
+#                    e.g. "NC-NO" --> {2,"different explanations why the fault is not testable"}
+#                    Key is diff-type like "NC-NO", "only-1" or "only-2".
+#                    Priority: 0 unknown, 1 error, 2 warning, 3 info
+#-----------------------------------------------------------------------------
+
+#
+# Environment
+#
+$script_name = "fault_report_diff";
+$version    = "1.0";
+$regrmode = $ENV{"VCS_RUNNING_REGRESSION"} ne "" || $ENV{"VCS_RUNNING_BENCHMARK"} ne "";
+$enable_formal_for_PORT = $ENV{"SNPS_VCS_INTERNAL_TEST_FV_PORT"} eq "1";
+
+#
+# Parse arguments
+#
+
+#- set defaults here
+$verbose=0;
+$eff_low_limit=80;
+$eff_high_limit=0; # no upper limit
+setEffLimits($ENV{"SNPS_VCS_INTERNAL_TEST_COLLAPSE_LIMIT"});
+$collapse_as_prim=0;
+$ignore_duplicates=0;
+$skip_less_collapsing=0;
+$skip_level=-1;  # skip diffs at this level or below
+$g_update_th=0;  # threshold for printing progress update. 0=no update
+
+for ($i=0; $i <= $#ARGV; $i++) {
+
+    if ($ARGV[$i] eq "-help") {
+        Help();
+        exit 0;
+
+    } elsif ($ARGV[$i] eq "-s") {
+        $idx = $#PathMatches +1;
+        $PathMatches[$idx] = $ARGV[$i+1];
+        $PathSubs[$idx] = $ARGV[$i+2];
+        $i += 2;
+
+    } elsif ($ARGV[$i] eq "-auto_formal") {
+        if (-r "fgen_f.rpt") {
+            $FormalFname = "fgen_f.rpt";
+            $formal=1;
+        }
+
+    } elsif ($ARGV[$i] eq "-formal") {
+        $FormalFname = $ARGV[$i+1];
+        $formal=1;
+        $i++;
+
+    } elsif ($ARGV[$i] eq "-verbose") {
+        $verbose=1;
+
+    } elsif ($ARGV[$i] eq "-ignore_duplicates") {
+        $ignore_duplicates=1;
+
+    } elsif ($ARGV[$i] =~ m/^\-skip_info/) {
+        setStdSeverity();
+        $skip_level = $g_info;
+        $classify = 1;
+
+    } elsif ($ARGV[$i] =~ m/^\-skip_warn/) {
+        setStdSeverity();
+        $skip_level = $g_warning;
+        $classify = 1;
+
+    } elsif ($ARGV[$i] =~ m/^\-(skip_collaps\w*|collaps\w*_as_prim)/) {
+        $collapse_as_prim = 1;
+
+    } elsif ($ARGV[$i] =~ m/^\-(skip_only)/) {
+        $skip_only1 = 1;
+
+    } elsif ($ARGV[$i] =~ m/^\-(skip_UB.UT)/) {
+        $skip_ubut = 1;
+
+    } elsif ($ARGV[$i] =~ m/^\-(skip_UX.UX)/) {
+        $skip_uxux = 1;
+
+    } elsif ($ARGV[$i] =~ m/^\-(skip_XX.UT)/) {
+        $skip_xxut = 1;
+
+    } elsif ($ARGV[$i] =~ m/^\-(skip_XX.UB)/) {
+        $skip_xxub = 1;
+
+    } elsif ($ARGV[$i] =~ m/^\-(skip_NX.NX)/) {
+        $skip_nxnx = 1;
+
+    } elsif ($ARGV[$i] =~ m/^\-(skip_NI.NA_coats)/) {
+        $skip_nina = 1;
+
+    } elsif ($ARGV[$i] =~ m/^\-relax_collapsing(=(\S+))?/) {
+        $relax_collapsing = 1;
+        setEffLimits($2) if $1 ne "";
+
+    } elsif ($ARGV[$i] =~ m/^\-skip_less_collapsing(=(\S+))?/) {
+        $skip_less_collapsing = 1;
+        setEffLimits($2) if $1 ne "";
+
+    } elsif ($ARGV[$i] =~ m/^\-classify/) {
+        setStdSeverity();
+        $classify = 1;
+
+    } elsif ($ARGV[$i] =~ m/^\-update$/) {
+        $g_update_th = 1000000;
+
+    } elsif ($ARGV[$i] =~ m/^\-update=(\d+)/) {
+        $g_update_th = $1;
+
+    } elsif ($ARGV[$i] =~ m/^\-matches_only/) {
+        $matches_only = 1;
+
+    } elsif ($ARGV[$i] =~ m/^\-check_untestable$/) {
+        $check_untestable = 1;
+    } elsif ($ARGV[$i] =~ m/^\-check_untestable=potential/) {
+        $check_untestable = 2;
+
+    } elsif ($ARGV[$i] =~ m/^\-check_collapsing/) {
+        $check_collapsing = 1;
+
+    } elsif ($ARGV[$i] =~ m/^\-/) {
+        print STDERR "ERROR, unknown option '$ARGV[$i]'\n";
+        exit(1);
+
+    # no option: must be a file
+    } else {
+        $Files[$#Files+1] = $ARGV[$i];
+    }
+}
+
+if ($#Files<0) {
+    print STDERR "ERROR, fault report file not specified\n";
+    exit(1);
+}
+if ($#Files<1) {
+    print STDERR "ERROR, second fault report file missing\n";
+    exit(1);
+}
+if ($#Files>1) {
+    print STDERR "ERROR, more than two fault report files specified\n";
+    exit(1);
+}
+
+if (!$classify) {
+    $g_only=-2;     $g_onlyName               = ""; $g_onlyPrefix               = "";
+    $g_collapse=-1; $g_collapseName           = ""; $g_collapsePrefix           = "";
+    $g_unknown=99;  $g_levelName[$g_unknown]  = ""; $g_levelPrefix[$g_unknown]  = "";
+    $g_unknown_explanation = "";
+}
+
+#
+# Now really start with your script
+#
+$num_diff_collapsed12 = 0;  # check for 'collapsing less OK but more not' is checked when report2 is read
+
+ScanRPT($Files[0],"1");
+ScanRPT($Files[1],"2");
+ScanRPT($FormalFname,"F") if $formal;
+
+$skip_nina=0  unless $Files[0] =~ /coats/ || $Files[1] =~ /coats/;
+$num_only1 = 0;
+$num_same = 0;
+$num_diff_prim = 0;
+$num_diff_collapsed = 0;
+$num1=0;
+$num2=0;
+$num_fsim_less_collapsed=0;  # faults relevant for fsim: how many less in 2 compared to 1?
+$num_fsim_prim1=0;
+$num_fsim_coll1=0;
+print "FaultList {\n" if $matches_only;
+statusUpdate("start comparing faults", "")  if $g_update_th>0;
+foreach my $fpath (sort(keys %g_Status)) {
+    $num1++;
+    if ($g_update_th>0 && $num1>=$g_update_th) {
+        $num2 += $num1;
+        $num1 = 0;
+        statusUpdate("faults compared", $num2);
+    }    
+    $x = $g_Status{$fpath};    # e.g. '1:DD 2:ND'
+    if ($x =~ /(.*) ?F\:(\S\S) ?$/) {
+        $y = $1;
+        $F = $2;
+    } else {
+        $y = $x;
+        $F = "";
+    }
+    $y =~ s/[12]\://g;       # e.g. 'DD ND'
+    @stats = split(/ /,$y);
+    if ($#stats==0) {
+        $details1 .= $g_onlyPrefix . "Only present in one report:\t\t$x\t$fpath\n"  if $verbose && !$skip_only1;
+        $num_only1++;
+        $errors++;
+    } elsif ($#stats==1) {
+        $A = $stats[0];
+        $B = $stats[1];
+
+        $num_fsim_prim1++ if $A =~ m/^[A-Z]/ && !isNonFsimState($A);
+        $num_fsim_coll1++ if $A =~ m/^[a-z]/ && !isNonFsimState($A);
+
+        #dbg print "TEST $A $B $F $fpath\n";
+        $A_ = makePrim($A);
+        $B_ = makePrim($B);
+        $AB = $A_ . "-" . $B_;
+
+        if ($A eq $B) {
+            $num_same++;        
+            print "  " . makePrim($A) . "\t$fpath\n"  if $matches_only;
+        } elsif ($check_collapsing && !isCollapsingSelfCheckError($A_,$B_)) {
+            $num_same++;
+            $num_accepted_diffs++;
+        } elsif ($relax_collapsing && isHarmlessCollapsingMatch($A,$B)) {
+            $num_same++;
+            $num_accepted_diffs++;
+        } elsif ($relax_collapsing && (($A eq $B_) || ($A_ eq $B))) {
+            $num_same++;
+            $num_accepted_diffs++;
+            $num_fsim_less_collapsed++  if !isNonFsimState($A) && $A =~ m/^[a-z]/ && $B =~ m/^[A-Z]/;
+            $num_fsim_less_collapsed--  if !isNonFsimState($A) && $A =~ m/^[A-Z]/ && $B =~ m/^[a-z]/;
+        } elsif ($formal && isUXmatch($F,$B) && ($enable_formal_for_PORT || $fpath !~ /PORT /)) {
+            #bdg print "Formal+FCC overrule Zoix: F:$F FCC:$B Zoix:$A for $fpath\n";
+            $num_same++;
+            $num_accepted_diffs++;
+        } elsif ($formal && $A =~ /^U/ && $F eq "NA" && $B eq "NA") {
+            #bdg print "Formal+FCC overrule Zoix: F:$F FCC:$B Zoix:$A for $fpath\n";
+            $num_same++;
+            $num_accepted_diffs++;
+        } elsif ($skip_ubut && (($AB eq "UB-UT") || ($AB eq "UT-UB"))) {
+            $num_same++;
+            $num_accepted_diffs++;
+        } elsif ($skip_uxux && isUXmatch($A,$B)) {
+            $num_same++;
+            $num_accepted_diffs++;
+        } elsif ($skip_nxnx && isNXmatch($A,$B)) {
+            $num_same++;
+            $num_accepted_diffs++;
+        } elsif ($skip_xxut && isUTmatch($A,$B)) {
+            $num_same++;
+            $num_accepted_diffs++;
+        } elsif ($skip_xxub && isUBmatch($A,$B)) {
+            $num_same++;
+            $num_accepted_diffs++;
+        } elsif ($skip_nina && isNINAmatch($A,$B)) {
+            $num_same++;
+            $num_accepted_diffs++;
+        } elsif ($skip_less_collapsing && makePrim($A) eq makePrim($B)) {
+            $num_same++;
+            $num_accepted_diffs++;
+            $num_fsim_less_collapsed++  if !isNonFsimState($A) && $A =~ m/^[a-z]/ && $B =~ m/^[A-Z]/;
+            $num_fsim_less_collapsed--  if !isNonFsimState($A) && $A =~ m/^[A-Z]/ && $B =~ m/^[a-z]/;
+
+        } elsif ($check_untestable && !isUntestableFsimDetectError($A,$B,$fpath)) {
+            $num_same++;
+            $num_accepted_diffs++;
+
+        } else {
+            $change = "$A-$B";
+            $changeAsPrim = makePrim($change);
+            ($level,$dummy) = pickSeverity($changeAsPrim);
+            next  if $level <= $skip_level;
+            if ($changeAsPrim eq $change) {
+                $ChangesPrim{$change} += 1;        
+                $severity = $g_levelPrefix[$level];
+                $details1 .= "${severity}Status of primary fault differs:\t$change\t$fpath\n"  if $verbose;
+            } else {
+                if (makePrim($A) ne makePrim($B)) {
+                    $severity = $g_levelPrefix[$level];
+                    $details1 .= "${severity}Status of collapsed fault differs:\t$change\t$fpath\n"  if $verbose;
+                } else {
+                    $details2 .= "${g_collapsePrefix}Same status but differently collapsed:\t$change\t$fpath\n"  if $verbose;
+                }
+            }
+            $ChangesAll{$change} += 1;
+            if (($A eq makePrim($A) && $B eq makePrim($B))) {
+                $num_diff_prim++;
+            } else {
+                $num_diff_collapsed++;
+            }
+        }
+    } elsif ($#stats==-1 && $x =~ m/^F\:..\s*$/) {
+        $formal_out_of_sync=1;
+
+    } else {
+        print STDERR "INTERNAL ERROR, wrong status '$x' of $fpath\n";
+    }
+}
+if ($matches_only) {
+    print "}\n";
+    exit 0;
+}
+if ($verbose && !$regrmode) {
+    print "$details1\n" if $details1 ne "";
+    print "$details2\n" if $details2 ne "";
+}
+
+$complaints=0;
+my $collapsed = $num_diff_collapsed + $num_diff_collapsed12;
+my $total = $num_diff_prim + $collapsed;
+
+# skip_less_collapsing: the rule is checked when report 2. This makes checking rule itself easier because
+# the CFG info is present at that time but it breaks the flow to perform all checks later on. The 
+# violation will not be noticed then and $num_same will be incorrectly increased. We need to compensate here.
+$num_same -= $num_diff_collapsed12;
+
+print "WARNING: VC Formal report is probably outdated\n"  if $formal_out_of_sync;
+print "## --- Summary ---\n";
+print "## Comparing 1=$Files[0]\n" unless $regrmode;
+print "## and       2=$Files[1]\n" unless $regrmode;
+print "## Total Faults combined:              ", scalar keys %g_Status, "\n";
+print "## Only present in one report:         $num_only1\n" unless $skip_only1;
+print "## Faults with identical status:       $num_same";
+if ($num_accepted_diffs>0) {
+    print " including $num_accepted_diffs accepted diffs\n";
+} else {
+    print "\n";
+}
+printf "## Faults where status differs:        %s primary + %d collapsed, %d total\n",$num_diff_prim,$collapsed,$total;
+
+if ($skip_less_collapsing || $relax_collapsing) {
+    if (($num_fsim_prim1+$num_fsim_less_collapsed) > 0) {
+        $eff_percentage = 100.0*($num_fsim_prim1)/($num_fsim_prim1+$num_fsim_less_collapsed);
+        $eff = sprintf("%.1f%", $eff_percentage);
+        if ($eff_low_limit!=0 && $eff_percentage < $eff_low_limit) {
+            $eff .= " (too low)";
+            $complaints++;
+        } elsif ($eff_high_limit!=0 && $eff_percentage > $eff_high_limit) {
+            $eff .= " (too high)";
+            $complaints++;
+        }
+    } else {
+        $eff = "n/a";
+    }
+    print "## Collapsed faults relevant for fsim: $num_fsim_coll1 in first ";
+    if ($num_fsim_less_collapsed==0) {
+        print "and second report\n";
+    } else {
+        if ($num_fsim_less_collapsed>0) {
+            print "report, $num_fsim_less_collapsed less";
+        } else {
+            print "report, " . -$num_fsim_less_collapsed . " more";
+        }
+        print " in second report with resulting efficiency rate $eff\n";
+    }
+}
+print "## \n";
+
+# Report statistics which faults did change status.
+# Account collapsed vs primay, e.g. {dd-uu, dd-UU, DD-uu} vs DD-UU
+#
+# $ChangesAll {"DD-UU"} : all variants = DD-UU, DD-uu, dd-UU, dd-uu
+# $ChangesPrim{"DD-UU"} : only DD-UU
+
+foreach my $change (sort(keys %ChangesAll)) {
+    ($t1,$t2) = split('-',$change);
+    $AffectedStateTupels{makePrim($t1) . '-' . makePrim($t2)} = 'x';
+}
+foreach my $change (sort(keys %AffectedStateTupels)) {
+    ($t1,$t2) = split('-',$change);
+    $pt1 = makePrim($t1);        # status 1 as primary e.g. DD
+    $pt2 = makePrim($t2);        # ditto  2
+    $ct1 = makeCollapsed($t1);   # status 1 as collapsed e.g. dd
+    $ct2 = makeCollapsed($t2);   # ditto 2
+    $prim = Number($ChangesAll{$pt1 . '-' . $pt2});
+    $collapsed =
+        Number($ChangesAll{$pt1 . '-' . $ct2}) +
+        Number($ChangesAll{$ct1 . '-' . $pt2}) +
+        Number($ChangesAll{$ct1 . '-' . $ct2});
+    if ($pt1 ne $pt2) {
+        # hard difference, e.g. DD-UU or dd-UU
+        $all  = $prim + $collapsed;
+        ($severity,$explanation) = pickSeverity($change);
+        $NumErrors[$severity]++;
+        $Errors[$severity] .= sprintf "## Faults where status differs %5s: %5d primary + %5d collapsed, %5d total",$change,$prim,$collapsed,$all;
+        $Errors[$severity] .= "\t\t$g_levelName[$severity]\t$explanation" if $classify;
+        $Errors[$severity] .= "\n";
+        $errors++;
+    } else {
+        # same status but difference in collapsing
+        $NumErrorsCollapse++;
+        $ErrorsCollapse .= "## Faults where status differs $pt1:     same primary but $collapsed more/less collapsed\n";
+        $errors++;
+    }
+}
+
+$complaints += $num_only1  unless $skip_only1;
+$num = $NumErrorsCollapse;
+if ($num>0 && !$collapse_as_prim) {
+    $complaints += $num;
+    print $ErrorsCollapse;
+}
+for ($S=0; $s<=$#NumErrors; $s++) {
+    $num = $NumErrors[$s];
+    if ($num>0 && $s>$skip_level) {
+        $complaints += $num;
+        print $Errors[$s];
+      }
+}
+
+if ($verbose && $regrmode) {
+    print "\n$details1" if $details1 ne "";
+    print "\n$details2" if $details2 ne "";
+}
+
+if ($complaints>0) {
+    exit 1;
+} else {
+    print "\nBoth reports are equivalent\n";
+    exit 0;
+}
+
+
+#----------------------------------------------------------------
+#
+# SUBROUTINE:  help
+#
+#----------------------------------------------------------------
+sub Help {
+    print "
+usage: $script_name [options]  <sim1.rpt> <sim2.rpt>
+
+Compare the FaultList from two fault reports and show the difference (if any).
+Return status will be 0 if the reports are equivalent, 1 if there are differences.
+
+Both reports must be in 'standard' format. Only the first 'FaultList' in each
+report is scanned, additional FaultList sections will be ignored.
+Primary and collapsed faults are extracted and compared between both report.
+
+Ambiguity w.r.t ordering of faults in a group of primary + collapsed
+faults is removed by the script. For example, if two faults are
+collapsed, then it does not matter which of the two is listed as
+primary and which as collapsed in the report. The script will sort
+the pair of faults internally based on lexical order of path + value +
+type (e.g. 'top.dut.clk' x 0 x PORT) and compare the sorted pairs.
+Note that the script may report a fault as collapsed while the report
+specifies it as primary or vice versa.
+
+Option -update print status updates how far the script went to far.
+Threshold if 1M lines or faults. Override with -update=<num>.
+
+Option -s PAT SUBS modifies the path of a fault, substitute regular
+expression PAT with SUBS.  You can enter multiple PAT SUB, which will
+be executed in sequence.  The script is automatically convert escaped
+Verilog identifiers inserted by MX elaboration, for example will
+change 'MHDL_VL_TOP.\aa.bb .cc.dd' into 'aa.bb.cc.dd'.
+
+If option -verbose is specified, then one line is printed for each
+primary or collapsed fault that has a different status in both
+reports.  The script uses upper-case (e.g. 'DD') to indicate primary
+and lower-case (e.g. 'dd') to indicate collapsed faults. Keep in mind
+that all faults in a group of primary+collapsed are equivalent and
+which fault to pick as primary is an arbitrary decision that the
+script can change internally.
+
+The script will print a warning if it sees that the same fault is
+specified multiple times in the same report. Only one definition will
+be used for comparison later on. The warnig can be turned off with
+option -ignore_duplicate.
+
+Examples how differences are reported with -verbose:
+
+  Only present in one report:             1:NA    0 {PORT \"test.risc1.alu1.data[3]\"}
+
+      The fault exists in report1 with status 'NA' but the same
+      fault is not listed in report2 at all, neither as primary nor
+      as collapsed fault.
+
+  Status of primary fault differs:        DD-UU   0 {PORT \"top.dut.clk\"}
+  Status of collapsed fault differs:      DD-uu   0 {PORT \"top.dut.i0.CLK\"}
+
+      The reports disagree on the status: 'UU' in report1 versus 'UU' in report2. 
+      In this situation, there will be at least one primary fault
+      reported and zero or more collapsed faults.
+
+
+  Status of collapsed fault differs:      dd-DD   0 {PORT \"top.dut.result\"}
+
+      This is a minor difference: the status is 'DD' in both reports 
+      but collapsing is different. The fault belongs in report1 to a 
+      group of primary+collapsed faults with common status 'DD', whereby the
+      fault itself might be either primary or collapsed. In report2, however,
+      the fault is listed as a primary fault, also with status 'DD' but has
+      no additional collapsed faults. Report1 collapses more, report2 less.
+
+The script always prints a summary statistic. Example:
+
+  ## --- Summary ---
+  ## Total Faults combined:              14
+  ## Only present in one report:         1
+  ## Faults with identical status:       10
+  ## Faults where status differs:        1 primary + 2 collapsed, 3 total
+  ## 
+  ## Faults where status differs DD-UU:  1 primary + 1 collapsed, 2 total
+  ## Faults where status differs DD:     same primary but 1 more/less collapsed
+
+
+Ignore collapsing:
+
+  -collapse_as_prim    Treat all collapsed faults as if they were primary faults, then compare as usual
+                       
+If the report(s) contain collapsed faults, the using that optoion will
+make the number of primary faults increase and make the number of
+collapsed faults will be 0.
+
+Formal:
+  -formal xyz.rpt
+  -auto_formal
+
+Consider VC Formal as 3rd opinion when deciding if diffs related to untestable, e.g. NA-UU.
+If report 2 and Formal agree that a specific fault is UU, UT or UT, then these two overrule
+the judgement from report 1 and the diff between report 1+2 (if any) is accepted. The specise
+rules are 
+  - the fault is UU, UT or UB in report 2
+  - the fault is UU, UT or UB inthe formal report
+  - the status in report 1 doesn't matter
+  - the fault type is WIRE, PRIM or any other type, however, not PORT.
+Example: WIRE fault, report 1: NA, report 2: UT, formal report: UU  ==> accepted
+
+Option -formal expect the name name of the report and will error-out if it can't be read.
+Option -auto_formal will check if report 'fgen_f.rpt' exists and use if, otherwise continue
+as usual without error. 
+
+
+Matches:
+
+If option -matches_only is present, then collapsing information is
+removed and the list of fault with identical status in both reports is
+printed as a FaultList. No information about differences, also no
+summary information is printed. Example:
+
+  FaultList {
+    NA    0 {PORT \"top.dut.inst0.a.b\"}
+    DD    0 {PORT \"top.dut.x.y.z\"}
+  }
+
+
+Filtering diffs:
+    -skip_info      Ignore all diffs considered INFO
+    -skip_warning   Ignore all diffs considered WARNING
+    -skip_only      Ignore faults that are present in only one report
+    -skip_UB-UT     Ignore UB-UT and UT-UB differences
+    -skip_UX-UX     Ignore all variations of UU/UT/UB versus UU/UT/UB
+    -skip_NX-NX     Ignore all variations of NO/NC/NS/NT versus NO/NC/NS/NT
+    -skip_NI-NA_coats  Ignore NI-NA diff if either report contains string \"coats\" in its filename
+    -ignore_duplicates Silently tolerate if a fault is present multiple times in same report
+    -relax_collapsing  ignore collapsing diffs with limits
+
+Collapsing diffs such as 'na-NA' or 'DD-dd' are by default reported as error.
+Option -relax_collapsing makes the check less strict. As long as the status does not
+change such diffs are accecpted, e.g. NA-na is OK but NA-dd is not. More/less collapsing
+has an effect on fault simulation in the sense that more collapsing means fewer prime
+faults and thus fewer fault to run through fault simulation. This effect is measure as 
+'impact on faultsim efficiency rate' which is computed by comparing the number of prime
+faults that will be -even potentially- given to fault sim. If report 2 is less effective
+in collapsing than report 1, then the efficiency rate willbe below 100%; if it is more
+effective (collapse more), then the efficiency rate is above 100%. Option -relax_collapsing
+activates to measure efficiency rate and report an error if the rate is outside of a 
+specified limit. The default is 80..120%. Override with -relax_collapsing=MIN[:MAX].
+Use value 'off' to turn off the check.
+Examples:
+    -relax_collapsing          accept efficiency rate 80..120%
+    -relax_collapsing=70:200   accept efficiency rate 70..200%
+    -relax_collapsing=50:off   accept efficiency rate of 50% or more, no upper limit
+    -relax_collapsing=off      accept any efficiency rate  (but still print it)
+
+
+Classification:
+
+    -classify       Differences in fault status get classified. Sort by severity, change reporting.
+
+Assuming that report1 is from ZOIX and report2 from VC-ZOIX, classify differences in the
+fault status into groups INFO, WARNING, ERROR and UNKNOWN. If a differences pattern has 
+not be classified, then it will be classified as UNKNOWN. Classification is useful to 
+quickly judge how alarming or harmless differences between ZOIX and VC-ZOIX are. 
+The summary prints differences sorting by importance. Example:
+
+  [E] Status of primary fault differs:    NA-UU   1 {PORT ...}
+  [W] Status of primary fault differs:    UU-NS   1 {PORT ...}
+  [M] Only present in one report:         1:NA    1 {PORT ...}
+  [I] Status of primary fault differs:    NO-NC   1 {PORT ...}
+  [U] Status of primary fault differs:    HA-UU   1 {PORT ...}
+  [C] Status of collapsed fault differs:  UU-ns   1 {PORT ...}
+
+  ## Faults where status differs NC-NO:  1 primary + 0 collapsed, 1 total         [I info    ]    different explanations why a fault is untestable in this testcase
+  ## Faults where status differs NO-NC:  1 primary + 1 collapsed, 2 total         [I info    ]    different explanations why a fault is untestable in this testcase
+  ## Faults where status differs UU-NS:  2 primary + 1 collapsed, 3 total         [W warning ]    FCC run with local pruning?
+  ## Faults where status differs NA-UU:  1 primary + 0 collapsed, 1 total         [E error   ]    incorrect pruning
+  ## Faults where status differs HA-UU:  1 primary + 0 collapsed, 1 total         [U unknown ]    unknown severity
+
+The tool supports filtering of the diffs with smaller importance. ERROR and UNKNOWN
+cannot be skipped. Filtering activates classification. 
+
+Files:
+  sim1.rpt        1st coverage report, e.g. from fault_report +format+standard 
+  sim2.rpt        2nd coverage report
+  
+";
+}
+
+
+#
+# Scan fault report $fname, store internally as report no $id
+#
+sub ScanRPT {
+    local($fname,$id) = @_;
+    local($kind,$state,$fmodel,$loc,$fpath);
+    my $in_flist=0;
+    my $flist_no;
+    my $num_clocks=0;
+    open(RPT,$fname) || die "Can't open file '$fname': $!";
+    my $num1=0;
+    my $num2=0;
+    statusUpdate("start reading file $fname","") if $g_update_th>0;
+    my $state_prim;
+    while(<RPT>) {
+        next if /^\s*Condition\s*\(/;
+        if (/(.*)\\$/) {
+            $multiline .= $1;
+            next;
+        } elsif ($multiline ne "") {
+            $multiline .= $_;
+            $multiline =~ s/\s+/ /g;
+            $_ = $multiline;
+            $multiline = "";
+        }
+        $num1++;
+        if ($g_update_th>0 && $num1>=$g_update_th) {
+            $num2 += $num1;
+            $num1 = 0;
+            statusUpdate("lines read", $num2);
+        }
+        if ($in_flist && m/^\s*\}/) {
+            $in_flist=0;
+            Add_group(@g_CFG);
+        }
+
+        if ($in_flist) {
+            # revert MX path 'MHDL_VL_TOP.\aa.bb cc.dd'  ==> 'aa.bb.cc.dd'
+            s/"MHDL_V._TOP.\\(\S+) \./"$1./;
+
+            # Ignore
+            #  Timing("clock1", CycleTime 10ns, Offset 0ns)
+            #  UseTiming("clock1") 
+            if (m/^\s*(Timing)/) {
+                $num_clocks++;
+                next;
+            }
+            if (m/^\s*(UseTiming)/) {
+                next;
+            }
+
+            # Transform MFO to be same format and easier to digest
+            # ~ ("clk", 10) {PORT "path"} + ~ ("clk", 20) {PORT "path"} --> ~ (10) {PORT "path"} + (20) {PORT "path"}
+            # ~         10) {PORT "path" + ~ (20) {PORT "path"}         --> ~ (10) {PORT "path"} + (20) {PORT "path"}
+            # CAUTION: MFO faults with multiple clocks are not handled
+            if ($num_clocks==1) {
+                s/~ \("[a-z0-9_]+", (\d+)\)/~ ($1)/g;
+                s/\+ ~ (\(\d+\))/+ $1/g;
+            }
+
+            #         < 1 1  0  0>       DD                 0                       {WIRE       "top.abc"}
+            #                            --                 0                       {PORT       "top.abc.A"}
+            #                            NN                 ~ ("clk", 27, 31)       {FLOP       "top.abc"}
+            #                            NA                 ~ (2)                   {VARI       "top.abc"}
+            #         $prefix            $state             $fmodel $clk            $kind       $loc
+
+            if (m/^\s*(\<[0-9 \t]+\>)?\s*([A-Z\-][A-Z0-9\-])\s+([01~]\s*(\(.*\))?)\s+\{([A-Z]+)\s+"(.*)"\}/) { 
+                my $prefix=$1;
+                my $state=$2;
+                my $fmodel=$3;
+                my $clk=$4;
+                my $kind=$5;
+                my $loc=$6;
+                #dbg  print "STATE=$state ST=$fmodel clk=$clk KIND=$kind LOC=$loc\n";
+
+                my $keep_going=1;
+                while($keep_going) {
+                    my $loc_pre = $loc;
+                    for (my $n=0; $n<=$#PathMatches; $n++) {
+                        $pattern = $PathMatches[$n];
+                        $replace = $PathSubs[$n];
+                        $loc =~ s/$pattern/$replace/;
+                    }
+                    $keep_going=0  if $loc eq $loc_pre; # nothing did match
+                }
+
+                if ($state eq "--") {
+                    if ($collapse_as_prim) {
+                        New_group ($state_prim,$fmodel,$kind,$loc);
+                    } else {
+                        Add_to_group ($state,$fmodel,$kind,$loc);
+                    }
+                } else {
+                    New_group ($state,$fmodel,$kind,$loc);
+                    $state_prim = $state;
+                }
+
+            } elsif (m/^\s*\#/) { # comment line: ignore
+            } elsif (m/^\s*$/) {  # empty line: ignore
+
+            } else {
+                print STDERR "Warning unknown format in line $. of $fname: $_";
+            }
+        }
+
+        if (/^\s*FaultList.*\{/) {
+            if ($flist_no>0) {
+                print STDERR "WARNING, ignoring additional FaultList starting at line $. of $fname\n";
+            } else {
+                $in_flist=1;
+                $flist_no++;
+            }
+        }
+    }
+}
+
+#
+# Start of new CFG (Collapsed Fault Group)
+#
+sub New_group {
+    local($state_,$fmodel,$kind,$loc) = @_;
+    Add_group();
+    $g_CFG_status = $state_;
+    Add_to_group($state_,$fmodel,$kind,$loc);
+}
+
+
+#
+# Add fault to CFG
+#
+sub Add_to_group {
+    local($state_,$fmodel,$kind,$loc) = @_;
+    # Concat into one string to make sorting possible
+    # Use $loc as begin of string to give user intuitive sorting order
+    push(@g_CFG, join "\n", ($loc, $fmodel,$kind,$state_));
+    internal_error("state inconsistent")  if ($state_ ne "--" && $state_ ne $g_CFG_status);
+}
+
+#
+# Add all faults of CFG into %g_Status
+# Sort faults inside the group in lexical order: <fault location>  <fault polarity> <kind>
+#
+sub Add_group{
+    local($n,$s,$primary);
+    @g_CFG = sort(@g_CFG);
+    for ($n=0; $n<=$#g_CFG; $n++) {
+        my ($loc,$fmodel,$kind) = split("\n",$g_CFG[$n]);
+        if ($n==0) {  # primary fault
+            $s=$g_CFG_status;
+        } else {      # collapsed fault
+            $s=$g_CFG_status;
+            $s =~ tr|A-Z|a-z|;
+        }
+        $fpath = "$fmodel \{$kind \"$loc\"}";
+        $primary=$fpath  if $n==0;
+        $g_Primary{"$id:$fpath"} = $primary;
+        if ($id==2) {
+            $primary1 = $g_Primary{"1:$fpath"};
+            if ($n==0) {
+                $expected_primary1 = $primary1;
+            } else {
+                if ($skip_less_collapsing && ($primary1 ne "") && ($expected_primary1) ne "" && ($primary1 ne $expected_primary1)) {
+                    $details2 .= "${g_collapsePrefix}Collapsed in report 2 but not 1:\t   $s\t$fpath  and  $primary\n"  if $verbose;
+                    $ChangesAll{"$s-$s"} += 1;
+                    $NumErrorsCollapse++;
+                    $num_diff_collapsed12++;
+                }
+            }
+        }
+        if ($g_Status{$fpath} =~ m/$id\:/) {
+            print stderr "WARNING: ignoring duplicate fault in report $id: $fpath\n" unless $ignore_duplicates;
+        } else {
+            $g_Status{$fpath} .= "$id:$s ";
+        }
+    }
+    @g_CFG = ();
+    $g_CFG_status = "??";
+}
+
+sub internal_error {
+    local($msg) = @_;
+    die("INTERNAL ERROR: $msg");
+}
+
+
+# Turn into format of primary status
+# e.g. 'dd-UU' ==> 'DD-UU'
+
+sub makePrim {
+    local($tupel) = @_;
+    $tupel =~ tr/a-z/A-Z/;
+    return $tupel;
+}
+
+# Turn into format of collapsed status
+# e.g. 'dd-UU' ==> 'dd-uu'
+
+sub makeCollapsed {
+    local($tupel) = @_;
+    $tupel =~ tr/A-Z/a-z/;
+    return $tupel;
+}
+
+
+# Return string as number. Return 0 if empty string
+sub Number {
+    local($num) = @_;
+    return 0  if $num eq "";
+    return $num;
+}
+
+# Fill-up g_Severity with standard settings
+sub setStdSeverity {     
+    $g_only=-2;     $g_onlyName               = "[M missing ]"; $g_onlyPrefix               = "[M] ";
+    $g_collapse=-1; $g_collapseName           = "[C collapse]"; $g_collapsePrefix           = "[C] ";
+    $g_unknown=9;   $g_levelName[$g_unknown]  = "[U unknown ]"; $g_levelPrefix[$g_unknown]  = "[U] ";
+    $g_error=3;     $g_levelName[$g_error]    = "[E error   ]"; $g_levelPrefix[$g_error]    = "[E] ";
+    $g_warning=2;   $g_levelName[$g_warning]  = "[W warning ]"; $g_levelPrefix[$g_warning]  = "[W] ";
+    $g_info=1;      $g_levelName[$g_info]     = "[I info    ]"; $g_levelPrefix[$g_info]     = "[I] ";
+    $g_unknown_explanation = "unknown severity";
+
+
+    # pruning
+    addEntries(("UU-NA", "UT-NA", "UB-NA", "UU-ND", "UT-ND", "UB-ND", "UU-NN", "UT-NN", "UB-NN"),    $g_error,   "incomplete pruning? Make sure to use fcc -prune global");
+    addEntries(("NA-UU", "NA-UT", "NA-UB", "DD-UU", "DD-UT", "DD-UB"),                               $g_error,   "wrong pruning");
+    addEntries(("ND-UU", "ND-UT", "ND-UB", "NN-UU", "NN-UT", "NN-UB"),                               $g_warning, "incomplete pruning by ZOIX");
+    addEntries(("UU-UT", "UU-UB", "UT-UU", "UT-UB", "UB-UU", "UB-UT"),                               $g_info,    "harmless, untestable one way or another");
+
+    # dynamic testability
+    addEntries(("UU-NC", "UT-NC", "UB-NC", "UU-NO", "UT-NO", "UB-NO",  "UU-NS", "UT-NS", "UB-NS"),   $g_warning, "FCC run with local pruning? Run again with -prune global");
+    addEntries(("NC-NO", "NO-NC" ,"NT-NO", "NO-NT", "NT-NC","NC-NT"),                                $g_info,    "harmless, untestable one way or another");
+    addEntries(("NS-NA", "NS-NO", "NS-NC", "NS-ND", "NS-NO"),                                        $g_warning, "feature NYI (P10198781-6032)");
+    addEntries(("NC-NA", "NO-NA"),                                                                   $g_error,   "structs, arrays not dumped in FSDB? Simulate NC+NO faults, confirm they turn ND");
+    addEntries(("NA-NC", "NA-NO", "NA-NS"),                                                          $g_warning, "bad testability analysis by ZOIX or VC; simulate NC+NO faults to check");
+    addEntries(("ND-NC", "ND-NO", "ND-NS", "ND-NT"),                                                 $g_info,    "incomplete testability analysis by ZOIX");
+    addEntries(("NC-ND", "NO-ND", "NS-ND", "NT-ND"),                                                 $g_info,    "incomplete testability analysis by VCZOIX");
+    addEntries(("NC-DD", "NO-DD", "NS-DD", "NT-DD"),                                                 $g_error,   "wrong testability analysis by ZOIX");
+    addEntries(("DD-NC", "DD-NO", "DD-NS", "DD-NT"),                                                 $g_error,   "wrong testability analysis by VCZOIX");
+    addEntries(("NN-NA", "NA-NN"),                                                                   $g_info,    "harmless, fault is not yet simulated");
+
+    # fault sim
+    addEntries(("DD-ND", "DD-PD", "DD-PT"),                                                          $g_error,   "difference1 in fault simulation");
+    addEntries(("ND-DD", "PD-DD", "PT-DD"),                                                          $g_error,   "difference2 in fault simulation");
+    addEntries(("PD-ND", "PT-ND"),                                                                   $g_warning, "difference1 in fault simulation");
+    addEntries(("ND-PD", "ND-PT"),                                                                   $g_warning, "difference2 in fault simulation");
+
+    # X in fault vs testability
+    addEntries(("PT-NO", "PD-NO", "PT-NT", "PD-NT" ),                                                $g_warning, "difference1 X testability analysis");
+    addEntries(("NO-PT", "NO-PD", "NT-PT", "NT-PD" ),                                                $g_warning, "difference1 X testability analysis");
+
+    # Hyperactive
+    addEntries(("ND-HA", "HA-ND", "HA-DD", "DD-HA","HA-PT","PT-HA","HA-PD","PD-HA"),                 $g_warning,   "Hyperfaults not accounted for");
+    addEntries(("NC-HA","NO-HA","NT-HA"),                                                            $g_warning,   "Incomplete testability analysis in VCZOIX");
+    addEntries(("HA-NC","HA-NO","HA-NT"),                                                            $g_warning,   "Incomplete testability analysis in ZOIX");
+
+    # Same faultstatus
+    addEntries(("PD-PT","PT-PD"),                                                                    $g_info,    "harmless, same status");
+    addEntries(("DD-DT","DT-DD"),                                                                    $g_info,    "harmless, same status");
+
+}
+
+sub addEntries {
+    local(@Combos, $sev, $msg)=@_;
+    my($sev) = $Combos[$#Combos-1];
+    my($msg) = $Combos[$#Combos];
+    my($n);
+    for ($n=0; $n<=$#Combos-2; $n++) {
+        $g_Severity{$Combos[$n]} = "$sev, $msg";
+    }
+}
+
+# How bad is "NC-NO" ?
+sub pickSeverity {
+    local($signature) = @_;
+    my ($x) = $g_Severity{$signature};
+    if ($x eq "") {
+        $level = $g_unknown;
+        $explanation = $g_unknown_explanation;
+    } else {
+        if ($x =~ /^(\d+)\s*\,\s*(.*)/) {
+            ($level, $explanation) = ($1,$2);
+        } else {
+            die "wrong format in severity($signature): '$x'";
+        }
+    }
+    return ($level, $explanation);
+}
+
+sub statusUpdate {
+    local($what,$num) = @_;
+    if ($num ne "") {
+        if ($num =~ /^\d+$/ && $num >= 1000000) {
+            $num=$num/1000000 . "M";
+        }
+        print stderr "Info: $num $what\n";
+    } else {
+        print stderr "Info: $what\n";
+    }
+}
+
+sub shortenPath {
+    local($full) = @_;
+    my($len) = length($full);
+    if ($len>50) {
+        substr($full, 15, $len-50+3) = "...";
+    }
+    return $full;
+}
+
+sub isUXmatch {
+    local($F,$B) = @_;
+    return ($F =~ /^U[UBT]$/i) && ($B =~ /^U[UBT]$/i);
+}
+
+sub isNXmatch {
+    local($F,$B) = @_;
+    return ($F =~ /^N[COST]$/i) && ($B =~ /^N[COST]$/i);
+}
+
+sub isUTmatch {
+    local($A,$B) = @_;
+    return (($A =~ /^(UU|UB|NA|NS|NO|NC|NT|ND|NN)$/i) && ($B =~ /^UT$/i));
+}
+
+sub isUBmatch {
+    local($A,$B) = @_;
+    return (($A =~ /^(UU|UT|NA|NS|NO|NC|NT|ND|NN)$/i) && ($B =~ /^UB$/i));
+}
+
+sub isNINAmatch {
+    local($A,$B) = @_;
+    return (($A =~ /^(NI)$/i) && ($B =~ /^NA$/i));
+}
+
+sub isNonFsimState {
+    local($S) = @_;
+    return $S =~ /^(U.|NO|NC|NS|NT)$/i;
+}
+
+sub isCollapsingSelfCheckError {
+    local($A,$B) = @_;
+    return 1  if $A eq "DD" && $B eq "ND";
+    return 1  if $A eq "ND" && $B eq "DD";
+    return 0;
+  }
+
+sub isUntestableFsimDetectError {
+    local($A,$B,$fpath) = @_;
+    return 0  if $A eq "NO" && $B eq "NI" && isTransient($fpath);
+    return 0  if $A =~ /^(U.)$/              && $B =~ /^(NI)$/i;
+    return 1  if $A =~ /^(U.|NO|NC|NS|NT)$/i && $B =~ /^(DD|OD|ON|NI)$/i; 
+    return 1  if $A =~ /^(U.)$/              && $B =~ /^(PD|PT)$/i   && $check_untestable==2;
+    return 0;
+}
+
+sub isSimNonDetectState {
+    local($S) = @_;
+    return $S =~ /^(ND|NN)$/i;
+}
+
+sub isHarmlessCollapsingMatch {
+    local($A,$B) = @_;
+    my $AB="$A$B";
+    return $AB =~ /NCNO|NONC|UBUT|UTUB|UBUU|UTUU|UUUB|UUUT/i;
+}
+
+sub isTransient {
+    local ($fpath) = @_;
+    return 1 if $fpath =~ /^\~/;
+    return 1 if $fpath =~ /^[01] \(/;
+    return 0;
+}
+
+sub setEffLimits {
+    local ($s) = @_;
+    return if $s eq "";
+    my $low,$high;
+    if ($s =~ m/(.*)\:(.*)/) {
+        $low=$1;
+        $high=$2;
+    } else {
+        $low=$s;
+        $high="";
+    }
+
+    if ($low eq "off") {
+        $eff_low_limit = 0; 
+    } elsif ($low =~ /^\d+$/) {
+        $eff_low_limit = $low;
+    } else {
+        print "WARNING: ignoring '$low' with unknown format\n";
+    }
+
+    if ($high eq "off") {
+        $eff_high_limit = 0;
+    } elsif ($high =~ /^(\d+)$/) {
+        $eff_high_limit = $high;
+    } elsif ($high eq "") {
+        if ($eff_low_limit<=0 || $eff_low_limit>100) {
+            $eff_high_limit = 0;
+        } elsif ($eff_low_limit>50) {
+            $eff_high_limit = 100+(100-$eff_low_limit); # 80->120
+        } else {
+            $eff_high_limit = 100*(100.0/$eff_low_limit); # 5-->2000
+        }
+    } else { 
+        print "WARNING: ignoring '$high' with unknown format\n";
+    }
+}

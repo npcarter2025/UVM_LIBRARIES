@@ -1,0 +1,58 @@
+/*
+
+assert_win_unchange 
+
+The assert_win_unchange checker ensures that the test_expr never changes 
+its value between the assertions of start_event and end_event.
+
+SYNTAX 
+
+assert_win_unchange [#(severity_level, width, options, msg, category)] 
+   instance_name (clk, reset_n, start_event, test_expr, end_event);
+
+ARGUMENTS
+
+severity_level: Severity of the failure, default 0.
+
+width: Width of the monitored expression, test_expr. Default 1.
+
+options: Currently, the only supported option is options=1, which
+         defines the assertion is an assumption for formal tools.
+
+msg: Error message that will be printed when the assertion fires.
+
+category: Checker type, default 0.
+
+clk: Sampling clock of the checker.
+
+reset_n: Signal indicating completed initialization.
+
+start_event: Start of the window.
+
+test_expr: Expression being verified at the positive edge of clk.
+
+end_event: End of the window.
+
+*/
+
+unit assert_win_unchange #(parameter integer severity_level=0,
+                                        width=1,
+                                        options=0;
+                      parameter string msg="VIOLATION";
+                      parameter integer category=0) 
+                     (logic clk, 
+                      logic reset_n,
+                      logic start_event,
+                      logic [width-1:0] test_expr,
+                      logic end_event);
+clock posedge clk {
+
+event assert_win_unchange_e: if (reset_n && start_event) then 
+        #1 (istrue (test_expr == past(test_expr) ) in (#[0..] end_event) );
+}
+
+assert assert_win_unchange: 
+                check(assert_win_unchange_e, msg, severity_level, category);
+
+endunit
+

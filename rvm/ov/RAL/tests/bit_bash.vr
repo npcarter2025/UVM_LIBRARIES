@@ -1,0 +1,221 @@
+#include "ral_env.vrh"
+
+#ifndef RAL_TB_ENV
+#define RAL_TB_ENV tb_env
+#endif
+
+   
+program bit_bash {
+
+   rvm_log log = new("Bit Bash", "Test");
+   RAL_TB_ENV env = new;
+   vmm_ral_reg regs[*];
+
+   vmm_ral_block_or_sys ral_model;
+
+   ral_model = env.ral.get_model();
+   if (ral_model == null) {
+      rvm_fatal(log, "No RAL abstraction model was specified");
+   }
+
+   env.reset_dut_t();
+   ral_model.reset();
+
+   // Iterate over all registers, trying to modify read-only bits
+   // and making sure read-write bits can be set and cleared
+   ral_model.get_registers(regs);
+   foreach (regs, i) {
+      vmm_ral_field fields[*];
+      vmm_ral::access_e mode[VMM_RAL_DATA_WIDTH];
+      string domains[*];
+      bit [VMM_RAL_DATA_WIDTH-1:0] reset_val;
+      bit [VMM_RAL_DATA_WIDTH-1:0] wo_mask;
+      integer n_bits;
+
+      n_bits = regs[i].get_n_bytes() * 8;
+      regs[i].get_fields(fields);
+
+      // Registers may be accessible from multiple physical interfaces (domains)
+      regs[i].get_domains(domains);
+
+      // Bash the bits in the register via each domain
+      foreach (domains, j) {
+         vmm_rw::status_e status;
+         bit [VMM_RAL_DATA_WIDTH-1:0] val, exp, v, other;
+         integer k;
+         integer next_lsb;
+         
+         // Let's see what kind of bits we have...
+         next_lsb = 0;
+         wo_mask = -1;
+         foreach (fields, k) {
+            integer lsb, w;
+
+            lsb = fields[k].get_lsb_pos_in_register();
+            w   = fields[k].get_n_bits();
+
+            // Any unused bits on the right side of the LSB?
+            while (next_lsb < lsb) {
+               mode[next_lsb++] = vmm_ral::RO;
+            }
+
+            repeat (w) {
+               mode[next_lsb] = fields[k].get_access(domains[j]);
+               if (mode[next_lsb] == vmm_ral::WO) wo_mask[next_lsb] = 0;
+               next_lsb++;
+            }
+         }
+         // Any unused bits on the left side of the MSB?
+         while (next_lsb < 64) {
+            mode[next_lsb++] = vmm_ral::RO;
+         }
+
+         rvm_note(log, psprintf("Verifying bits in register %s in domain \"%s\"...",
+                                regs[i].get_fullname(), domains[j]));
+
+         // The mirror still contains the initial value
+         reset_val = regs[i].get() & wo_mask;
+
+         status = regs[i].read_t(val, vmm_ral::BFM, domains[j]);
+         if (status != vmm_rw::IS_OK) {
+            rvm_error(log, psprintf("Status was %s when reading register \"%s\" through domain \"%s\".",
+                                    status, regs[i].get_fullname(), domains[j]));
+         }
+
+         if (val !== reset_val) {
+            rvm_error(log, psprintf("Initial value of register \"%s\" ('h%h) not %s ('h%h)",
+                                    regs[i].get_fullname(), val,
+                                    (j == 0) ? "reset value" : "as expected",
+                                    reset_val));
+         }
+
+         // Bash the kth bit
+         other = 0;
+         for (k = 0; k < n_bits; k++) {
+
+            // Cannot test unpredictable bit behavior
+            if (mode[k] >= vmm_ral::DC) {
+               other[k] = 1;
+               continue;
+            }
+
+            bash_kth_bit(regs[i], k, mode[k], domains[j], wo_mask);
+         }
+
+         // Write the complement of the reset value
+         // Except in the "OTHER" and "USERx" bits
+         val = reset_val ^ ~other;
+         status = regs[i].write_t(val, vmm_ral::BFM, domains[j]);
+         if (status != vmm_rw::IS_OK) {
+            rvm_error(log, psprintf("Status was %s when writing to register \"%s\" through domain \"%s\".",
+                                    status, regs[i].get_fullname(), domains[j]));
+         }
+   
+         exp = regs[i].get() & wo_mask;
+         status = regs[i].read_t(v, vmm_ral::BFM, domains[j]);
+         if (status != vmm_rw::IS_OK) {
+            rvm_error(log, psprintf("Status was %s when reading register \"%s\" through domain \"%s\".",
+                                    status, regs[i].get_fullname(), domains[j]));
+         }
+   
+         if (v !== exp) {
+            rvm_error(log, psprintf("Writing 'h%h to register \"%s\" with initial value 'h%h yielded 'h%h instead of 'h%h",
+                                    val, regs[i].get_fullname(), reset_val, v, exp));
+         }
+      }
+   }
+
+   // Apply reset then verify all reset values
+   env.hw_reset_t();
+   ral_model.reset();
+
+   foreach (regs, i) {
+      string domains[*];
+
+      // Registers may be accessible from multiple physical interfaces (domains)
+      regs[i].get_domains(domains);
+
+      // Verify the reset value in each domain
+      foreach (domains, j) {
+         vmm_rw::status_e status;
+         bit [VMM_RAL_DATA_WIDTH-1:0] v;
+      
+         rvm_note(log, psprintf("Verifying reset value of register %s in domain \"%s\"...",
+                                regs[i].get_fullname(), domains[j]));
+
+         status = regs[i].mirror_t(vmm_ral::VERB, vmm_ral::BFM, domains[j]);
+         if (status != vmm_rw::IS_OK) {
+            rvm_error(log, psprintf("Status was %s when reading reset value of register \"%s\" through domain \"%s\".",
+                                    status, regs[i].get_fullname(), domains[j]));
+         }
+      }
+   }
+   
+   env.log.report();
+}
+
+
+task bash_kth_bit(vmm_ral_reg                  regs,
+                  integer                      k,
+                  vmm_ral::access_e            mode,
+                  string                       domain,
+                  bit [VMM_RAL_DATA_WIDTH-1:0] wo_mask)
+{
+   vmm_rw::status_e status;
+   bit [VMM_RAL_DATA_WIDTH-1:0] val, exp, v;
+   bit bit_val;
+
+   rvm_note(log, psprintf("...Bashing %s bit #%0d", mode, k));
+
+   repeat (2) {
+      val = regs.get();
+      v   = val;
+      exp = val;
+      val[k] = ~val[k];
+      bit_val = val[k];
+
+      status = regs.write_t(val, vmm_ral::BFM, domain);
+      if (status != vmm_rw::IS_OK) {
+         rvm_error(log, psprintf("Status was %s when writing to register \"%s\" through domain \"%s\".",
+                                 status, regs.get_fullname(), domain));
+      }
+
+      exp = regs.get() & wo_mask;
+      status = regs.read_t(val, vmm_ral::BFM, domain);
+      if (status != vmm_rw::IS_OK) {
+         rvm_error(log, psprintf("Status was %s when reading register \"%s\" through domain \"%s\".",
+                                 status, regs.get_fullname(), domain));
+      }
+   
+      if (val !== exp) {
+         rvm_error(log, psprintf("Writing a %b in bit #%0d of register \"%s\" with initial value 'h%h yielded 'h%h instead of 'h%h",
+                                 bit_val, k, regs.get_fullname(), v, val, exp));
+      }
+   }
+
+   // If this is a write-once bit, apply reset and make sure it
+   // can be written again.
+   if (mode == vmm_ral::W1) {
+      env.hw_reset_t();
+      regs.reset();
+      val = regs.get();
+      val[k] = ~val[k];
+      status = regs.write_t(val, vmm_ral::BFM, domain);
+      if (status != vmm_rw::IS_OK) {
+         rvm_error(log, psprintf("Status was %s when writing to register \"%s\" through domain \"%s\".",
+                                 status, regs.get_fullname(), domain));
+      }
+
+      exp = regs.get() & wo_mask;
+      status = regs.read_t(val, vmm_ral::BFM, domain);
+      if (status != vmm_rw::IS_OK) {
+         rvm_error(log, psprintf("Status was %s when reading register \"%s\" through domain \"%s\".",
+                                 status, regs.get_fullname(), domain));
+      }
+   
+      if (val !== exp) {
+         rvm_error(log, psprintf("Writing a %b in W1 bit #%0d of register \"%s\" after reset yielded 'h%h instead of 'h%h",
+                                 bit_val, k, regs.get_fullname(), val, exp));
+      }
+   }
+}

@@ -1,0 +1,9 @@
+template const(en=1, clk, exp,
+               msg = "assertion triggered", severity = %severity%, category = %category% ) : {
+  clock clk {
+    event ova_e_const :
+      if (en) then
+        (past(exp) === exp);
+  }
+  assert ova_c_const : check(ova_e_const, msg,severity, category);
+}

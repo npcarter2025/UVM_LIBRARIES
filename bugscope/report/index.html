@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html ng-app="WgApp">
+<head>
+    <title>BugScope WebGUI</title>
+
+    <link rel="stylesheet" type="text/css" href="lib/bootstrap/css/bootstrap.css">
+    <link rel="stylesheet" type="text/css" href="lib/jqplot-1.0.8/jquery.jqplot.css">
+    <link rel="stylesheet" type="text/css" href="lib/jstree-3.0.0/dist/themes/default/style.css">
+    <link rel="stylesheet" type="text/css" href="lib/ui-dropdown-multiselect/angular-multi-select.css">
+
+    <link rel="stylesheet" type="text/css" href="components/app/app.css">
+</head>
+
+<body ng-controller="AppCtrl">
+<div id="divHead" >
+    <div id="divLogo" >
+        <table style="width:100%">
+            <tr>
+                <td>
+                    <a href="#/"><img id="imgLogo" src="components/app/img/atrenta_web_logo_alpha_png.png" alt="Atrenta SpyGlass Logo" /></a>
+                    <div id="divHeadTitle">BugScope<sup>&reg;</sup> <span ng-bind="page.title"></span></div>
+                    <div style="clear:both"> </div>
+                    <div id='divMenu'>
+                        <a href="#/">Home</a> <span>|</span> 
+                        <a ui-sref="complexity">Module Complexity / Average Hits Report</a>
+                    </div>
+                </td>
+            </tr>
+        </table>
+    </div>
+</div>
+
+<div ui-view></div>
+
+<div class="page-loading" ng-show="page.app_fcty.page_busy"> </div>
+<div class="page-protecting" ng-show="!page.app_fcty.is_svr_ok">
+    <div style="padding: 10px 0px 0px 10px; font-size: 20px; font-weight: bold;"><span ng-bind="page.svr_busy_msg"></span></div>
+</div>
+</body>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<!-- CONF file, should be replaced by python script in PRODUCTION RELEASE -->
+<script type="text/javascript" src="components/app/conf.js"></script>
+<script type="text/javascript" src="components/util/rpc-server.js"></script>
+
+<!-- THIRD-PARTY BEGIN -->
+<script type="text/javascript" src="lib/jquery-1.10.2/jquery-1.10.2.js"></script>
+
+<script type="text/javascript" src="lib/jquery-xmlrpc/jquery.xmlrpc.js"></script>
+
+<script type="text/javascript" src="lib/jqplot-1.0.8/jquery.jqplot.js"></script>
+<script type="text/javascript" src="lib/jqplot-1.0.8/plugins/jqplot.barRenderer.js"></script>
+<script type="text/javascript" src="lib/jqplot-1.0.8/plugins/jqplot.canvasTextRenderer.js"></script>
+<script type="text/javascript" src="lib/jqplot-1.0.8/plugins/jqplot.canvasAxisLabelRenderer.js"></script>
+<script type="text/javascript" src="lib/jqplot-1.0.8/plugins/jqplot.canvasAxisTickRenderer.js"></script>
+<script type="text/javascript" src="lib/jqplot-1.0.8/plugins/jqplot.categoryAxisRenderer.js"></script>
+<script type="text/javascript" src="lib/jqplot-1.0.8/plugins/jqplot.cursor.js"></script>
+<script type="text/javascript" src="lib/jqplot-1.0.8/plugins/jqplot.dateAxisRenderer.js"></script>
+<script type="text/javascript" src="lib/jqplot-1.0.8/plugins/jqplot.enhancedLegendRenderer.js"></script>
+<script type="text/javascript" src="lib/jqplot-1.0.8/plugins/jqplot.highlighter.js"></script>
+<script type="text/javascript" src="lib/jqplot-1.0.8/plugins/jqplot.logAxisRenderer.js"></script>
+<script type="text/javascript" src="lib/jqplot-1.0.8/plugins/jqplot.ohlcRenderer.js"></script>
+<script type="text/javascript" src="lib/jqplot-1.0.8/plugins/jqplot.pointLabels.js"></script>
+
+<script type="text/javascript" src="lib/jstree-3.0.0/dist/jstree.js"></script>
+
+<script type="text/javascript" src="lib/jquery.nicescroll.340/jquery.nicescroll.js"></script>
+
+<script type="text/javascript" src="lib/angular/angular.js"></script>
+
+<script type="text/javascript" src="lib/ui-bootstrap/ui-bootstrap.js"></script>
+<script type="text/javascript" src="lib/ui-chart/ui-chart.js"></script>
+<script type="text/javascript" src="lib/ui-dropdown-multiselect/angular-multi-select.js"></script>
+<script type="text/javascript" src="lib/ui-infinitescroll/ui-infinitescroll.js"></script>
+<script type="text/javascript" src="lib/ui-jstree/ui-jstree.js"></script>
+<script type="text/javascript" src="lib/ui-nicescroll/ui-nicescroll.js"></script>
+<script type="text/javascript" src="lib/ui-fixedhead/ui-fixedhead.js"></script>
+<script type="text/javascript" src="lib/ui-router/angular-ui-router.js"></script>
+<!-- THIRD-PARTY END -->
+
+
+<!-- App related js file -->
+<script type="text/javascript" src="components/app/misc.js"></script>
+<script type="text/javascript" src="components/app/app.js"></script>
+
+<script type="text/javascript" src="components/app/wgFactory/app-fcty.js"></script>
+<script type="text/javascript" src="components/app/wgFactory/plot-fcty.js"></script>
+<script type="text/javascript" src="components/util/wgFactory/rpc-fcty.js"></script>
+<script type="text/javascript" src="components/util/wgFactory/xml-fcty.js"></script>
+<script type="text/javascript" src="components/util/wgFactory/util-fcty.js"></script>
+
+<script type="text/javascript" src="components/util/wgDirective/wg-dynamic.js"></script>
+<script type="text/javascript" src="components/util/wgDirective/wg-enter.js"></script>
+<script type="text/javascript" src="components/util/wgDirective/wg-focus.js"></script>
+
+
+<script type="text/javascript" src="components/app/app-ctrl.js"></script>
+<script type="text/javascript" src="components/app/home/home-ctrl.js"></script>
+<script type="text/javascript" src="components/pr/pr-ctrl.js"></script>
+<script type="text/javascript" src="components/pr/module/module-ctrl.js"></script>
+<script type="text/javascript" src="components/pr/module/prop/latest-ctrl.js"></script>
+<script type="text/javascript" src="components/pr/module/prop/nonlatest-ctrl.js"></script>
+<script type="text/javascript" src="components/pr/module/prop/description/desc-ctrl.js"></script>
+<script type="text/javascript" src="components/pr/module/prop/sva/sva-ctrl.js"></script>
+<script type="text/javascript" src="components/pr/module/prop/comment/cmt-ctrl.js"></script>
+<script type="text/javascript" src="components/pr/module/prop/confirm/confirm-ctrl.js"></script>
+<script type="text/javascript" src="components/pr/module/prop/ma/ma-ctrl.js"></script>
+<script type="text/javascript" src="components/pr/module/cc/cc-ctrl.js"></script>
+<script type="text/javascript" src="components/pr/module/cc/description/desc-ctrl.js"></script>
+
+<script type="text/javascript" src="components/pr/summary/summary-ctrl.js"></script>
+<script type="text/javascript" src="components/pr/summary/prop/propSummary-ctrl.js"></script>
+<script type="text/javascript" src="components/pr/summary/cc/ccSummary-ctrl.js"></script>
+
+
+<script type="text/javascript" src="components/pr/complexity/moduleComplexity-ctrl.js"></script>
+<script type="text/javascript" src="components/pr/complexity/coverageHits/coverageHits-ctrl.js"></script>
+<script type="text/javascript" src="components/pr/complexity/coverageHits/hits/hits-ctrl.js"></script>
+
+<!-- ROUTE, should be included after any other js files -->
+<script type="text/javascript" src="components/app/route.js"></script>
+
+</html>

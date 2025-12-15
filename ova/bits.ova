@@ -1,0 +1,13 @@
+template bits(en=1, clk, exp, min=1, max=1, deasserted=0,
+                        msg = "assertion triggered",
+				severity = %severity%, category = %category%  ) : {
+   clock clk {
+      event ova_e_bits : 
+		 if (en) then 
+			(!deasserted ||  ((min <= count(~exp)) && (count(~exp) <= max)))
+			&&
+			(deasserted || ((min <= count(exp)) && (count(exp) <= max)) );
+
+   }
+   assert ova_c_bits : check(ova_e_bits, msg,severity, category);
+}

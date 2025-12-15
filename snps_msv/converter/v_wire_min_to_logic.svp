@@ -1,0 +1,21 @@
+module v_wire_min_to_logic
+import snps_msv_nettype_pkg::*; 
+(input v_wire_min inp, output  oup);
+  parameter real Hi=5.0;
+  parameter real Lo=0.0;
+  parameter real X=`wrealXState;
+  parameter real Z=`wrealZState;
+`protected
+?V8J=9<-T^;.@2fR)FV&aHVTGZ?-LQVg3?+(M9Ug[,e2A&R\7[QA7),G>4J5.6&b
+H.,,TIMYKVZ@F/KP]]>,-&=0VXD.Je=\89e<]D/.-K10BRT1-bBf;Y;eTUfc9(7P
+ga2;(-/=W;L1OTbOBL^PD.<Ab=,c9Y.6#K;5<#Pf[M\cD@1.8BgJDUD@L8KQG#PN
+\Ee[(?[P-^GbZAZ=FF^7AdU&T8?[AR4;>0@QF//M)1\RH^,^,U+;UZ&5&a/,_H=8
+10TgE<gPDFJ17;)OV-+2Y5GeH6JR/Ra9D[KK+UJJT)R?P2O_]]#YK)6EJ6K\_ZVH
+?Df<fI?QX7cb<XL3a7/^6@[98,3P_ERUTOea9aU<O2=3NRK>(gUe\cQa)Q&@#^G2
+C8I,]^ZfdKD.RRX/8#/BM65X&69;DUg>&+1^C-B]5TQ,KLC4>7bW^fJ(JDN[^JbP
+gedWfd^Y4BFNV6W)9,VJf6[C]VUWSGX[FPdb[TS@Qc47Y8>PB&Ed(YX_:H&;WCB>
+1QQ]D[>I(<U.2E\Hc#7^f1[C8$
+`endprotected
+
+endmodule
+

@@ -1,0 +1,11 @@
+template asserted(en=1, clk, exp, start, stop, delay=0,
+                        msg = "assertion triggered",
+				severity = %severity%, category = %category%  ) : {
+   clock clk {
+      event ova_e_asserted_then_stop : (exp*[1..] #1 stop);
+      event ova_e_asserted :
+		 if (en && start) then
+			(#delay ova_e_asserted_then_stop);
+   }
+   assert ova_c_asserted : check(ova_e_asserted, msg,severity, category);
+}

@@ -1,0 +1,112 @@
+<div class="panel-body" style="padding: 3px;">
+    <ul class="nav nav-tabs">
+        <li class="active"><a data-toggle="tab" href="#zTimeTab">zTime Summary</a></li>
+        <li><a data-toggle="tab" href="#zParTab">zPar Summary</a></li>
+        <li><a data-toggle="tab" href="#zTopBuildTab">zTopBuild Summary</a></li>
+        <li><a data-toggle="tab" href="#zTopClusteringTab">zTopCluestering Summary</a></li>
+        <li><a data-toggle="tab" href="#zCoreResourcesTab">zCoreResources Summary</a></li>
+        <li><a data-toggle="tab" href="#zCoreIoSummaryTab">zCore IO Summary</a></li>
+    </ul>
+    <hr class="bg-primary">
+    <div class="tab-content">
+        <div id="zTimeTab" class="tab-pane active">
+            <caption><h3><b>zTime Summary</b></h3></caption>
+            {% include 'ztrack/zExtractBESummaryTable.html' with tableName="zTimeSummary"  rows=zTimeArray %}
+        </div>
+        <div id="zParTab" class="tab-pane">
+            <caption><h3><b>zPar Summary</b></h3></caption>
+            {% include 'ztrack/zExtractBESummaryTable.html' with tableName="zParSummary"  rows=zParArray %}
+        </div>
+        <div id="zTopBuildTab" class="tab-pane">
+            <caption><h3><b>zTopBuild Summary</b></h3></caption>
+            {% include 'ztrack/zExtractBESummaryTable.html' with tableName="zTopBuildSummary"  rows=zTopBuildArray %}
+        </div>
+        <div id="zTopClusteringTab" class="tab-pane">
+            <caption><h3><b>zTopClustering Summary</b></h3></caption>
+            <table class="display compact cell-border" cellspacing="0" width="100%" id="zTopClustering" >
+                <thead>
+                    <tr>
+                        {% for columnName in zTopClusteringKeys %}
+                        <th>{{ columnName }}</th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tfoot>
+                    <tr>
+                        {% for columnName in zTopClusteringKeys %}
+                        <td>{{ columnName }}</td>
+                        {% endfor %}
+                    </tr>
+                </tfoot>
+                <tbody>
+                    {% for row in zTopClusteringValues %}
+                    <tr>
+                        {% for value in row %}
+                        <td>{{ value }}</td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div id="zCoreResourcesTab" class="tab-pane">
+            <caption><h3><b>zCore Reources Summary</b></h3></caption>
+            <table class="display compact cell-border" cellspacing="0" width="100%" id="zCoreResources" >
+                <thead>
+                    <tr>
+                        {% for columnName in zTopBuildKeys %}
+                        <th>{{ columnName }}</th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tfoot>
+                    <tr>
+                        {% for columnName in zTopBuildKeys %}
+                        <td>{{ columnName }}</td>
+                        {% endfor %}
+                    </tr>
+                </tfoot>
+                <tbody>
+                    {% for row in zTopBuildValues %}
+                    <tr>
+                        {% for value in row %}
+                        <td>{{ value }}</td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div id="zCoreIoSummaryTab" class="tab-pane">
+            <caption><h3><b>zCore IO Summary</b></h3></caption>
+            <table class="display compact cell-border" cellspacing="0" width="100%" id="zCoreIOSummary" >
+                <thead>
+                    <tr>
+                        {% for columnName in zCoreIOMatrixKeys %}
+                        <th>{{ columnName }}</th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tfoot>
+                    <tr>
+                        {% for columnName in zCoreIOMatrixKeys %}
+                        <td>{{ columnName }}</td>
+                        {% endfor %}
+                    </tr>
+                </tfoot>
+                <tbody>
+                    {% for row in zCoreIOMatrixValues %}
+                    <tr>
+                        {% for value in row %}
+                        <td>{{ value }}</td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% include 'ztrack/dataTable.html' with tableName="zTopClustering"  %}
+    {% include 'ztrack/dataTable.html' with tableName="zCoreResources"  %}
+    {% include 'ztrack/dataTable.html' with tableName="zCoreIOSummary"  %}
+</div>

@@ -1,0 +1,92 @@
+<html lang="en">
+    <head>
+        {% include 'ztrack/includes.html' %}
+    </head>
+    <body>
+        <div id="wrapper">
+            {% include 'ztrack/main_navbar.html' %}
+            <div style="min-height: 336px;padding: 3px;" id="page-wrapper">
+                <div class="panel panel-primary">
+                    <div class="panel-body" style="padding: 3px;">
+                        <ul class="nav nav-tabs" style="padding: 3px;">
+                            {% if viewName == "compileTime" or viewName == "index" %}
+                                <li class="active"><a href="/ztrack/zExtractCompileTime">Compile Time</a></li>
+                            {% else %}
+                                <li><a href="/ztrack/zExtractCompileTime">Compile Time</a></li>
+                            {% endif %}
+                            {% if viewName == "feSummary" %}
+                                <li class="active"><a href="/ztrack/zExtractFESummary">FE Summary</a></li>
+                            {% else %}
+                                <li><a href="/ztrack/zExtractFESummary">FE Summary</a></li>
+                            {% endif %}
+                            {% if viewName == "feBundles" %}
+                                <li class="active"><a href="/ztrack/zExtractFEBundles">FE Bundles</a></li>
+                            {% else %}
+                                <li><a href="/ztrack/zExtractFEBundles">FE Bundles</a></li>
+                            {% endif %}
+                            {% if viewName == "BESummary" %}
+                                <li class="active"><a href="/ztrack/zExtractBESummary">BE Summary</a></li>
+                            {% else %}
+                                <li><a href="/ztrack/zExtractBESummary">BE Summary</a></li>
+                            {% endif %}
+                            {% if viewName == "zMem" %}
+                                <li class="active"><a href="/ztrack/zExtractZMem">zMem</a></li>
+                            {% else %}
+                                <li><a href="/ztrack/zExtractZMem">zMem</a></li>
+                            {% endif %}
+                            {% if viewName == "HREF" %}
+                                <li class="active"><a href="/ztrack/zExtractHREF">HREF</a></li>
+                            {% else %}
+                                <li><a href="/ztrack/zExtractHREF">HREF</a></li>
+                            {% endif %}
+                            {% if viewName == "DPI" %}
+                                <li class="active"><a href="/ztrack/zExtractDPI">DPI</a></li>
+                            {% else %}
+                                <li><a href="/ztrack/zExtractDPI">DPI</a></li>
+                            {% endif %}
+                            {% if viewName == "SVA" %}
+                                <li class="active"><a href="/ztrack/zExtractSVA">SVA</a></li>
+                            {% else %}
+                                <li><a href="/ztrack/zExtractSVA">SVA</a></li>
+                            {% endif %}
+                            {% if viewName == "FPGA" %}
+                                <li class="active"><a href="/ztrack/zExtractFPGA">FPGA</a></li>
+                            {% else %}
+                                <li><a href="/ztrack/zExtractFPGA">FPGA</a></li>
+                            {% endif %}
+                            {% if viewName == "DiskReport" %}
+                                <li class="active"><a href="/ztrack/zExtractDiskReport">Disk Report</a></li>
+                            {% else %}
+                                <li><a href="/ztrack/zExtractDiskReport">Disk Report</a></li>
+                            {% endif %}
+                        </ul>
+                    </div>
+                    <div class="panel-body panel-primary" style="padding: 3px;">
+                        {% if   viewName == 'index' %}
+                        {% elif viewName == 'compileTime' %}
+                        {% include 'ztrack/zExtractCompileTime.html' %}
+                        {% elif viewName == 'feSummary' %}
+                        {% include 'ztrack/zExtractFESummary.html' %}
+                        {% elif viewName == 'feBundles' %}
+                        {% include 'ztrack/zExtractFEBundles.html' %}
+                        {% elif viewName == 'BESummary' %}
+                        {% include 'ztrack/zExtractBESummary.html' %}
+                        {% elif viewName == 'zMem' %}
+                        {% include 'ztrack/zExtractZMem.html' %}
+                        {% elif viewName == 'HREF' %}
+                        {% include 'ztrack/zExtractHREF.html' %}
+                        {% elif viewName == 'DPI' %}
+                        {% include 'ztrack/zExtractDPI.html' %}
+                        {% elif viewName == 'SVA' %}
+                        {% include 'ztrack/zExtractSVA.html' %}
+                        {% elif viewName == 'FPGA' %}
+                        {% include 'ztrack/zExtractFPGA.html' %}
+                        {% elif viewName == 'DiskReport' %}
+                        {% include 'ztrack/zExtractDiskReport.html' %}
+                        {% endif %}                               
+                    </div>
+                </div>
+            </div>
+        </div>
+    </body>
+</html>

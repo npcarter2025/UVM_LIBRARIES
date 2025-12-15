@@ -1,0 +1,92 @@
+<div style="margin-left: 4px; float: left;" id="test-popup_title">
+    <span style="display: inline-block; font-size: 32px; margin-left: 6px;"><b>All Modules</b></span>
+</div>
+
+<div style="float: right; margin-top: 2px; margin-right: 2px;">
+    <button class="btn btn-warning" ng-click="cancel()">X</button>
+</div>
+
+<div style="clear: both;"></div>
+
+<div class="btn-group" dropdown style="margin-right: 4px; margin-top: 10px; float: right;">
+    <button id="test-dashboardSel_btn" type="button" class="btn btn-primary dropdown-toggle" >
+        {{page.sel_tick}} <span class="caret"></span>
+    </button>
+    <ul class="dropdown-menu" role="menu">
+        <li ng-repeat="t in page.sel_ticks"><a class="test-dashboardSel_round" id="test-dashboardSel_round_{{$index+1}}" ng-click="sel(t.round)" ng-style="t.round != page.round ? {cursor: 'pointer'} : {background: '#CCCCCC'}">{{t.sel_ticks}}</a></li>
+    </ul>
+</div>
+
+<div style="clear: both;"></div>
+
+<div style="margin-left: 4px;">
+    <tabset>
+
+
+
+        <tab class="test-popup_tabs" heading="Basic Dashboard">
+            <div style="margin: 10px 4px 20px 0px; overflow-y: scroll; max-height: 400px;" class="hoverTableRow">
+                <table class='data-table'>
+                    <tr>
+                        <th style='width:1%;    '><a ng-click="page.predicate = 'idx'; page.reverse=!page.reverse">No.</a></th>
+                        <th style='width:85%;   '><a ng-click="page.predicate = 'name'; page.reverse=!page.reverse">Module (Parameters)</a></th>
+                        <th style='width:60px;  ' ng-repeat="l in page.legends"><a ng-click="sort(l)">{{l}}</a></th>
+                    </tr>
+                    <tr id="test-dashboardBasic_R_{{$index+1}}" ng-repeat="m in page.modules | orderBy:page.predicate:page.reverse">
+                        <td>{{m.idx}}</td>
+                        <td title="Parameters: {{m.param_val}}">
+                            <a id="test-dashboardBasic_row_{{$index+1}}" style="text-decoration: none;" ui-sref="home.module.param({ name: '{{m.name}}' ,param_key : '{{m.param_key}}' })" ng-click="cancel()">
+                                {{m.name}}{{m.brief_param_val}}
+                            </a>
+                        </td>
+                        <td ng-repeat="l in page.legends" style="text-align: center;">
+                            <a class="test-dashboardBasic_legend" style="{{cssA(m[l])}}" title="{{l}}"
+                               ng-click="m[l] == '0' || popProp(m, l, null)">{{m[l]}}</a>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th style='width:1%;    '></th>
+                        <th style='width:15%;   '>Summary</th>
+                        <th style='width:60px;  ' ng-repeat="l in page.legends">{{page.summary_of_each_legend[l]}}</th>
+                    </tr>
+                </table>
+            </div>
+        </tab>
+
+
+
+
+        <tab class="test-popup_tabs" heading="Property Type Dashboard">
+            <div style="margin: 10px 4px 20px 0px; overflow-y: scroll; max-height: 400px;" class="hoverTableRow">
+                <table class='data-table'>
+                    <tr>
+                        <th style='width:1%;    '><a ng-click="page.predicate = 'idx'; page.reverse=!page.reverse">No.</a></th>
+                        <th style='width:85%;   '><a ng-click="page.predicate = 'name'; page.reverse=!page.reverse">Module (Parameters)</a></th>
+                        <th style='width:1%; padding: 0px 4px 0px 4px;' ng-repeat="t in page.types"><a ng-click="sortTy(t)">{{page.type2str[t]}}</a></th>
+                    </tr>
+                    <tr id="test-dashboardTy_R_{{$index+1}}" ng-repeat="m in page.modules | orderBy:page.predicate:page.reverse">
+                        <td>{{m.idx}}</td>
+                        <td title="Parameters: {{m.param_val}}">
+                            <a id="test-dashboardTy_row_{{$index+1}}" style="text-decoration: none;" ui-sref="home.module.param({ name: '{{m.name}}' ,param_key : '{{m.param_key}}' })" ng-click="cancel()">
+                                {{m.name}}{{m.brief_param_val}}
+                            </a>
+                        </td>
+                        <td ng-repeat="t in page.types" style="text-align: center;">
+                            <a class="test-dashboardTy_type" style="{{cssA(m[t])}}" title="{{page.type2str[t]}}"
+                               ng-click="m[t] == '0' || popProp(m, null, t)">{{m[t]}}</a>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th style='width:1%;    '></th>
+                        <th style='width:15%;   '>Summary</th>
+                        <th style='width:1%;   ' ng-repeat="t in page.types">{{page.summary_of_each_type[t]}}</th>
+                    </tr>
+                </table>
+            </div>
+        </tab>
+
+
+
+
+    </tabset>
+</div>

@@ -1,0 +1,13 @@
+//////////////////////////////////////////////////////////////////////
+//
+// check_bool
+//
+// Verify that the mandatory argument 'expr' is always true
+//
+///////////////////////////////////////////////////////////////////////
+
+template check_bool(expr, msg = "assertion triggered", clk = %default% , severity = %severity% , category = %category%  ) : {
+  bool b : expr; //typecasting it to bool to prevent events from being passed in
+  clock clk { event cb_ev: expr; }
+  assert cb: check(cb_ev, msg,severity, category);
+}

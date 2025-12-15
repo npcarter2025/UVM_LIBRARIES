@@ -1,0 +1,147 @@
+/*
+ ova_hold_value
+
+ Ensure that <exp> remains at <value> for <min> to <max> number of cycles. 
+ That is, it must stay at <value> for <min> cycles, then it may change and
+ after <max> cycles it must change to some other value.
+ <bw> is th ebit width on <exp>.
+ The check is not enabled unless <en> evaluates true.  
+ <en> is checked only once at the beginning of each sequence. 
+ The check is performed on the active <clk> edge specification and is 
+ triggered by a value change of <exp> to <value>.
+ <min> = <max> = 0 means that <exp> will change  
+ every cycle (i.e., keeps the value for one cycle). 
+ <min> = <max> = 1 means that <exp> will keep <value> for two cycles.
+ A value <min> > 0 and max = 0 is interpreted as  the open-ended 
+ interval [min..]. 
+
+ Defaults:
+ <min> = <max> = 0
+ <bw> = 2
+
+ Failure modes:
+ The assertion ova_c_hold_value will report the following:
+
+ exp == value 
+ if <exp> does not hold the value for at least <min>+1 clock ticks.
+
+ or
+
+ (past(exp)!= exp) 
+  if it does not change from <value> at <max>+1 clock ticks at
+  the latest.
+
+Coverage modes :
+
+Level_1 (bit 0 set in coverage_level) : 
+
+ Cover cover_exp_change indicates the number of times exp
+ changed to value.
+
+ Cover cover_num_of_matches indicates the number of matches of
+ exp holding value within the specified interval.
+
+Level_3 (bit 2 set in coverage_level) :
+
+ Cover cover_hold_value_exactly_for_min indicates the number of
+ times exp held value exactly for min clock cycles.
+
+ Cover cover_hold_value_exactly_for_min indicates the number of
+ times exp held value exactly for max clock cycles.
+
+ Example:
+	  hold_value #(3, 0, 4, `N_EDGE, , , ,1) 
+               hold_inst(1 , clk, sig, 4'h5);
+ Upon failure the failing expression reported will be
+	  exp == 4'h5 
+ if sig did not stay at 5 for at least 4 clock ticks.
+ Since <max> = 0 there cannot be a failure on sig not changing from
+ the value of 5 because the interval [3..0] is translated into the
+ open-ended interval [3..]. Coverage Level 1 is enabled
+ (coverage_level = 1).
+
+*/
+
+
+`ifdef OVA_COV_GLOBAL_ENABLE
+`else
+`define OVA_COV_GLOBAL_ENABLE 1
+`endif
+`include "hold_value.ova"
+
+unit ova_hold_value  #( parameter integer min=0, max=0, bw=2;
+		        parameter integer edge_expr=0;
+                        parameter string  msg = "assertion triggered" ;
+                        parameter integer severity = %severity%, 
+                        category = %category%, 
+                        coverage_level=`OVA_COV_GLOBAL_ENABLE)
+                      ( logic en, logic clk, 
+                        logic [bw-1:0] exp, logic [bw-1:0] value);
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+
+
+   hold_value(en, clk_edge, exp, value, 
+              min, max, msg, severity, 
+              category );
+
+
+`ifdef OVA_COVER_ON
+   clock clk_edge {
+      for( g=1; g== coverage_level[0]; g=g+1) {
+        event ova_e_exp_change_to_value : 
+          en && ova_b_toggle;
+
+        for (k=min; k==0; k=k+1) {
+          for (j=max; j==0; j=j+1){
+            event ova_e_num_of_matches :
+              istrue( en) in( ova_b_toggle #1 (past(exp)!= exp));
+          }
+          for (j=max; j>0; j=j-max){
+            event ova_e_num_of_matches :
+              istrue( en) in( ova_b_toggle #1
+                ((past(exp)!= exp) ||
+                  ((exp == value)*[1..max] #1 (past(exp)!= exp))));
+          }
+        }
+        for (k=min; k>0; k=k-min) {
+          event ova_e_num_of_matches :
+            istrue(en) in( ova_b_toggle #1
+              ((exp == value)*[min..max] #1 (past(exp)!= exp)));
+        }
+      }
+      for( g=1; g== coverage_level[2]; g=g+1) {
+        for (k=min; k>=0; k=k-(min+1)) {
+           event ova_e_cover_hold_value_exactly_for_min :
+             istrue(en) in(ova_b_toggle #1
+               ((exp == value)*[min] #1 (past(exp)!= exp)));
+        } 
+        for (k=max; k>=0; k=k-(max+1)) {
+          event ova_e_cover_hold_value_exactly_for_max:
+            istrue(en) in(ova_b_toggle #1
+              ((exp == value)*[max] #1 (past(exp)!= exp)));
+        }
+      }
+   }
+   for( g=1; g== coverage_level[0]; g=g+1) {
+     cover rvmSEQ__1cover_exp_change_to_value : 
+       ( ova_e_exp_change_to_value, , severity, category);  
+     cover rvmSEQ__1cover_num_of_matches : 
+       ( ova_e_num_of_matches, , severity, category);  
+   }
+   for( g=1; g== coverage_level[2]; g=g+1) {
+     for (k=min; k>=0; k=k-(min+1)) {
+       cover rvmLIMIT3cover_hold_value_exactly_for_min :
+         ( ova_e_cover_hold_value_exactly_for_min, ,severity, category); 
+     } 
+     for (k=max; k>=0; k=k-(max+1)) {
+       cover rvmLIMIT3cover_hold_value_exactly_for_max:
+         ( ova_e_cover_hold_value_exactly_for_max, ,severity, category); 
+     } 
+   }
+`endif
+
+endunit
+

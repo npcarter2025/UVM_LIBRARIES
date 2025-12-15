@@ -1,0 +1,20 @@
+module logic_to_v_wire_max
+import snps_msv_nettype_pkg::*; 
+(input inp, output v_wire_max oup);
+  parameter real Hi=5.0;
+  parameter real Lo=0.0;
+  parameter real X=`wrealXState;
+  parameter real Z=`wrealZState;
+`protected
+SU=>=f=([0ZUbUc6B,/c?B+W7=(:R,S;\f-<K1D0Qd&OQ(XeDQ#]6)L>@>PF3:&G
+0P(=afY)EN1]3A37M&/g]_ba<A^0UPVL>1,S@bI_M58EXBdO#+5L-FB2F(19P[YL
+D:Y7/),JAd;OKE/#.YTd]a.\JaSQ@FVJT[0bM>QbONTYOfW=@NIXf84&QaeWdBEB
+6-HQ<NH0(F44JB6Dg6b9]8US+[0@O>=:1CAfKA)Y2M\CUeSY&5GE<=e7C<,EeQeT
+]b\I))#A)V<K=]ge=^XYVIe-7TNR</=g:KgNac,d+N?Cg<;9ZAI-#OHPMU_4C[M0
+?S>T]:<@6L4g15HC.fRYbRGBgMF4P..KSfc;OF?a\.?8]IFb&cY8gQTf@VW\)59b
+.K,KOL9KNcVe):9V6O?8\4]V&bT#d5GQDF#9RY:Ma#a[6UYNOV#aT_-V-?WTQ&:H
+JZ&JPY5(=,XL.d9P5XFF<T]V2$
+`endprotected
+
+endmodule
+

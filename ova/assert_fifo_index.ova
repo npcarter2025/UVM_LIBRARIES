@@ -1,0 +1,98 @@
+/*
+
+assert_fifo_index
+
+assert_fifo_index checker ensures that the FIFO element a) never 
+overflows and underflows b) allows/disallows simulatneous push and 
+pop. 
+
+SYNTAX
+
+assert_fifo_index 
+   [#(severity_level, depth, push_width, pop_width, options, msg, category)] 
+   instance_name (clk, reset_n, push, pop);
+
+ARGUMENTS
+
+severity_level: Severity of the failure, default 0.
+
+depth: Depth of the FIFO, default 1. It should never be set to 0, 
+        otherwise an assertion will fire. 
+
+push_width: Width of the PUSH signal, default 1.
+
+pop_width: Width of the POP signal, default 1.
+
+options: Currently, the only supported option is options=1, which
+         defines the assertion is an assumption for formal tools.
+
+msg: Error message that will be printed when the assertion fires.
+
+category: Checker type, default 0.
+
+clk: Sampling clock of the checker.
+
+reset_n: Signal indicating completed initialization.
+
+push: FIFO PUSH/enqueue signal.
+
+pop: FIFO POP/dequeue signal.
+
+*/
+
+unit assert_fifo_index #(parameter integer severity_level=0,
+                                        depth=16,
+                                        push_width=1,
+                                        pop_width=1,
+                                        options=0;
+                      parameter string msg="VIOLATION";
+                      parameter integer category=0)
+                     (logic clk,
+                      logic reset_n,
+                      logic [push_width-1:0] push,
+                      logic [pop_width-1:0] pop);
+
+clock posedge clk {
+
+var [31:0] cnt; init cnt=0;
+var depth_chk_disable; init depth_chk_disable = 1'b0;
+
+depth_chk_disable <= (reset_n == 1'b0)? 1'b0 : 1'b1; 
+
+cnt <= (!reset_n)? 0 : 
+  ( (push > 0 && pop > 0)? 
+       ( ( ( (cnt + push - pop) <= depth) && ( (cnt + push) >= pop) )? 
+             (cnt + push - pop) : cnt) : 
+  ( (push > 0)? ( ( (cnt + push) <= depth) ? (cnt + push) : cnt) : 
+    ( (pop > 0)? ( (cnt >= pop)? cnt - pop : cnt) : cnt) ) );
+
+event assert_fifo_index_depth_chk_e: 
+        if (reset_n && depth_chk_disable == 1'b0) then (depth > 0);
+
+event assert_fifo_index_overflow_chk_e: 
+        if (reset_n && push > 0) then ( (cnt + push) <= depth + pop);
+
+event assert_fifo_index_underflow_chk_e:   
+        if(reset_n && pop > 0) then ( (cnt + push) >= pop);
+
+event assert_fifo_index_simultaneous_push_pop_chk_e: 
+        if(reset_n && ( (options & 2'b10) != 0) ) 
+        then ( !(push > 0 && pop > 0) );
+
+} //clock posedge clk 
+
+assert assert_fifo_index_depth_chk: 
+  check(assert_fifo_index_depth_chk_e, msg, severity_level, category);
+
+assert assert_fifo_index_overflow_chk: 
+  check(assert_fifo_index_overflow_chk_e, msg, severity_level, category);
+
+assert assert_fifo_index_underflow_chk: 
+  check(assert_fifo_index_underflow_chk_e, msg, severity_level, category);
+
+assert assert_fifo_index_simultaneous_push_pop_chk: 
+ check(assert_fifo_index_simultaneous_push_pop_chk_e, 
+                                   msg, severity_level, category);
+
+endunit
+                      

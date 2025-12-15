@@ -1,0 +1,11 @@
+<div class="divRefreshImg">
+    <a ng-click="init()" ><img class="refreshImg" src='/components/app/img/refresh.png'/></a>
+</div>
+<ul class="ulHead">
+    <li class="liTitle"><span ng-bind="page.module"></span></li>
+    <li style="display: inline; margin-left: 10px;" ng-repeat="p in page.params">
+        <a ui-sref="home.module.param({ param_key : '{{p.key}}' })" title="Parameters: {{p.val}}" style="font-size: {{font_size(p)}}px;"><span ng-bind="p.txt"></span></a>
+    </li>
+</ul>
+
+<div ui-view></div>

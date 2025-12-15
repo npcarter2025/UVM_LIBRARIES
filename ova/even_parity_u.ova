@@ -1,0 +1,72 @@
+/*
+
+ ova_even_parity
+
+ Ensures that the value of <exp> always has even parity.  That is, the
+ number of 1's in the bitvector must be even. The check is
+ not enabled unless <en> evaluates true.  The check is performed on 
+ the active <clk> specification.
+ <bw> is the number of bits in <exp>.
+
+ Failure modes:
+ The assertion ova_c_even_parity will report
+   ((count(exp) % 2) == 0)
+ as the failing expression. This means that the number of 1's in
+ <exp> is divisible by 2, i.e., even.
+
+Coverage modes :
+
+Level_1 (bit 0 set in coverage_level) :
+
+ Cover cover_exp_change indicates how many times
+ exp changed value.
+
+
+ Example:
+   // sample on posedge clk
+   even_parity #(9, , , , ,1)(1 , clk, {p,data} );// data is 8 bits + parity
+ will report upon failure
+   ((count({p,data}) % 2) == 0)
+ which means that the vector consisting of the parity bit p concatenated 
+ with the data vector does not have an even number of 1's. 
+ Coverage Level 1 is enabled.
+
+*/
+
+
+`ifdef OVA_COV_GLOBAL_ENABLE
+`else
+`define OVA_COV_GLOBAL_ENABLE 1
+`endif
+`include "even_parity.ova"
+
+unit ova_even_parity #( parameter integer bw=2, edge_expr=0;
+			  parameter string msg = "assertion triggered" ;
+			  parameter integer severity = %severity%, 
+                          category = %category%,
+                          coverage_level=`OVA_COV_GLOBAL_ENABLE)
+			  ( logic en, logic clk, logic [bw-1:0] exp);
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+
+
+   even_parity(en, clk_edge, exp, msg, severity, category);
+
+
+`ifdef OVA_COVER_ON
+   clock clk_edge {
+      for( g=1; g== coverage_level[0]; g=g+1) {
+        event ova_e_exp_change : 
+          en && ( exp != past( exp));
+      }
+   }
+   for( g=1; g== coverage_level[0]; g=g+1) {
+     cover rvmSEQ__1cover_exp_change : 
+       ( ova_e_exp_change, , severity, category);  
+   }
+`endif
+
+endunit
+

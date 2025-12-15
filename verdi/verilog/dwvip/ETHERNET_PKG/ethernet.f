@@ -1,0 +1,2 @@
+novas_EthernetMonitor.sv
+novas_EthernetTxrx.sv

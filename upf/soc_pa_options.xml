@@ -1,0 +1,47 @@
+<options_pa_rtl>
+    <power_option>portconnect_exprs</power_option>
+    <power_option>interface_path_based_iso</power_option>
+    <power_option>corrupt_ret_condition</power_option>
+    <power_option>srsn_location_self</power_option>
+    <power_option>aob_ls_always_on</power_option>
+    <power_option>generic_clock_low</power_option>
+    <power_option>ret_generic_output</power_option>
+    <power_option>generic_ret_opt</power_option>
+    <power_option>ret_sup_cor</power_option>
+    <power_option>pass_thru_const</power_option>
+    <power_option>dccompat_gen_inst_name_match</power_option>
+    <power_option>bind_power_aware</power_option>
+    <power_option>disablecsntowire</power_option>
+    <power_option>ignore_latch_retention</power_option>
+    <power_option>relax_terminal_boundary_checks</power_option>
+    <power_option>disable_ret_analysis_in_child</power_option>
+</options_pa_rtl>
+<options_pa_gls>
+    <power_option>portconnect_exprs</power_option>
+    <power_option>corrupt_ret_condition</power_option>
+    <power_option>ignore_redundant_constraint</power_option>
+    <power_option>aob_ls_always_on</power_option>
+    <power_option>accurate</power_option>
+    <power_option>pass_through_single_input_gates</power_option> 
+    <power_option>ignore_name_based_db_assoc</power_option>
+    <power_option>ret_sup_cor</power_option>
+</options_pa_gls>
+<options_pg_netlist>
+    <power_option>pass_thru_const</power_option>
+    <power_option>portconnect_exprs</power_option>
+    <power_option>ignore_redundant_constraint</power_option>
+    <power_option>corrupt_ret_condition</power_option>
+    <power_option>ret_sup_cor</power_option>
+    <power_option>ignore_commands_pgnetlist</power_option>
+</options_pg_netlist>
+<options_pa_opt>
+    <power_option>portconnect_exprs</power_option>
+    <power_option>pass_thru_const</power_option>
+    <power_option>soft_db_match</power_option>
+    <power_option>ignore_redundant_constraint</power_option>
+    <power_option>opt_flow</power_option>
+    <power_option>disable_ack_design_driver_local</power_option>
+    <power_option>db_out_opt</power_option>
+    <power_option>dead_code_opt</power_option>
+    <power_option>rmem_opt</power_option>
+</options_pa_opt>

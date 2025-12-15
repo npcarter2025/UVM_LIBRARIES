@@ -1,0 +1,162 @@
+/*
+
+ ova_req_requires
+
+ Ensures that if the <trig_req> expression evaluates true then the
+ <follow_req> expression and <follow_resp> expression will evaluate  
+ true (in sequence) before the <trig_resp> expression evaluates true.  
+ The check is not enabled unless <en> evaluates true.  
+ The delay between 
+ each trig_req and trig_resp in the sequence is specified as a latency
+ window via the <min_lat> and <max_lat> parameters.  
+ The checks are performed on the active <clk> edge specification.
+ 
+ Assumptions:
+ Time separations (in clock ticks) are
+ t(trig_req) <= t(follow_req) < t(follow_resp) <= t(trig_resp)
+ i.e., trig_req and follow_req, and follow_resp and trig_resp
+ may coincide.
+
+ Defaults:
+ <min_lat> = 1, <max_lat> = 0, meaning that <trig_resp> 
+ must come at least one clock tick after <trig_req>.
+
+ Failure modes:
+ The assertion ova_c_req_requires reports parts of
+   length [min_lat .. max_lat] in
+        trig_req #[0..] follow_req 
+                 #[1..] follow_resp
+                      #[0..] trig_resp
+ as the failing expression. This means that the <max_lat> delay
+ expires while the sequence has not completed. The reported variable is
+ that which did not become yet true within the [min_lat .. max_lat]
+ window.
+
+Coverage modes :
+
+Level_1 (bit 0 set in coverage_level) : 
+
+ Cover cover_no_of_trig_reqs indicates the number of times
+ trig_req was asserted.
+
+ Cover cover_req_requires indicates how many times the
+ specified sequence occurred.
+
+Level_2 (bit 1 set in coverage_level) :
+
+ Cover cover_trig_req_follow_req indicates how many times
+ there was a a follow_req after a trig_req.
+
+ Cover cover_trig_req_follow_req_follow_resp indicates how
+ many times there was a follow_req after a trig_req and then followed
+ by follow_resp.
+
+Level_3 (bit 2 set in coverage_level) :
+
+ Cover cover_trig_resp_exactly_on_min_lat indicates how many
+ times the observed latency between trig_req and trig_resp was exactly
+ equal to the min value.
+
+ Cover cover_trig_resp_exactly_on_max_lat indicates how many
+ times the observed latency between trig_req and trig_resp was exactly
+ equal to the max value.
+
+ Example:
+   ova_req_requires #(1, 10, , , , , 7)
+     req_req_inst(1, clk, req, 1'b1, 1'b1, resp);
+ will report 
+   length [1 .. 10] in
+      req #[0..] 1 #[1..] 1 #[0..] resp;
+ when resp does not evaluate true  within 10 clock cycles from req 
+ evaluating true. Sampling is by default on posedge clk. Coverage
+ Levels 1, 2 and 3 are enabled in the unit instance (coverage_level =
+ 7).
+
+*/
+
+
+
+`ifdef OVA_COV_GLOBAL_ENABLE
+`else
+`define OVA_COV_GLOBAL_ENABLE 1
+`endif
+`include "req_requires.ova"
+
+unit ova_req_requires  #( parameter integer min_lat=1, max_lat=0, edge_expr=0;
+                          parameter string msg = "assertion triggered";
+                          parameter integer severity = %severity%, 
+                          category = %category%, coverage_level=`OVA_COV_GLOBAL_ENABLE)
+                        ( logic en, logic clk, 
+		          logic trig_req, logic follow_req, 
+                          logic follow_resp, logic trig_resp);
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+
+
+   req_requires(en, clk_edge, trig_req, follow_req, follow_resp,
+                      trig_resp, min_lat, max_lat, 
+                      msg,severity, category);
+
+
+`ifdef OVA_COVER_ON 
+   clock clk_edge {
+
+      for( k = max_lat; k > 0; k= k-max_lat) {
+      
+        event ova_e_trig_req_follow_req_follow_resp_trig_resp :
+          ( trig_req #0 (!follow_req)*[0..]
+            #1 ova_e_follow_seq #0 (!trig_resp)*[0..] #1 trig_resp);
+
+        for( g=1; g== coverage_level[0]; g=g+1) {
+          event ova_e_no_of_trig_req : trig_req;
+          event ova_e_cover_req_requires :
+                      istrue( en) in(ova_e_trig_seq); 
+        }
+  
+        for( g=1; g== coverage_level[1]; g=g+1) {
+          event ova_e_trig_req_follow_req:
+            trig_req #0 (!follow_req)*[0..] #1 follow_req;
+          event ova_e_trig_req_follow_req_follow_resp:
+            trig_req #0 (!follow_req)*[0..] #1 ova_e_follow_seq;
+          event ova_e_cover_trig_req_follow_req: 
+            istrue( en), length [(max_lat)] 
+              in( ova_e_trig_req_follow_req);
+          event ova_e_cover_trig_req_follow_req_follow_resp: 
+            istrue( en), length [(max_lat+1)] 
+              in( ova_e_trig_req_follow_req_follow_resp);
+        } 
+        for( g=1; g== coverage_level[2]; g=g+1) {
+          event ova_e_cover_trig_resp_exactly_on_min_lat:
+            istrue ( en), length [min_lat+1] 
+              in( ova_e_trig_req_follow_req_follow_resp_trig_resp); 
+            event ova_e_cover_trig_resp_exactly_on_max_lat:
+              istrue( en), length [(max_lat+1)] 
+                in( ova_e_trig_req_follow_req_follow_resp_trig_resp); 
+        }  
+     }
+   }
+   for( k = max_lat; k > 0; k= k-max_lat) {
+     for( g=1; g== coverage_level[0]; g=g+1) {
+       cover rvmSEQ__1cover_no_of_trig_reqs: 
+         ( ova_e_no_of_trig_req, , severity, category);
+       cover rvmSEQ__1cover_req_requires :
+         ( ova_e_cover_req_requires, , severity, category); 
+     }
+     for( g=1; g== coverage_level[1]; g=g+1) {
+       cover rvmSEQ__2cover_trig_req_follow_req: 
+         ( ova_e_cover_trig_req_follow_req, , severity, category);
+       cover rvmSEQ__2cover_trig_req_follow_req_follow_resp: 
+         ( ova_e_cover_trig_req_follow_req_follow_resp, , severity, category);
+         
+     } 
+     for( g=1; g== coverage_level[2]; g=g+1) {
+       cover rvmLIMIT3cover_trig_resp_exactly_on_min_lat:
+         ( ova_e_cover_trig_resp_exactly_on_min_lat, , severity, category);
+         cover rvmLIMIT3cover_trig_resp_exactly_on_max_lat:
+           ( ova_e_cover_trig_resp_exactly_on_max_lat, , severity, category);
+     }  
+   }
+`endif
+ 
+endunit

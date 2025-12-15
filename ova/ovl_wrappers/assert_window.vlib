@@ -1,0 +1,12 @@
+module assert_window (clk, reset_n, start_event, test_expr, end_event);
+  input clk, reset_n, start_event, test_expr, end_event;
+  parameter severity_level = 0;
+  parameter options = 0;
+  parameter msg="VIOLATION";
+
+parameter category = 0;
+
+//ova bind assert_window #(severity_level, options, msg, category) (clk, reset_n, start_event, test_expr, end_event);
+
+
+endmodule

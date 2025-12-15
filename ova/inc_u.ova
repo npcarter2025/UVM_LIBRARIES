@@ -1,0 +1,45 @@
+/*
+ ova_inc
+
+ Ensures that when <exp> changes value, the new value is always
+ between <min> and <max> more than the previous value.  
+ <bw> is the width of the bitvector <exp>.
+ The check is not enabled unless <en> evaluates true.  
+ The check is performed on the active <clk> specification.
+
+ Defaults:
+ <min> = <max> = 1
+ <bw> = 2
+
+ Failure modes:
+ The assertion ova_c_inc will report 
+   (((past(exp)+min) <= exp) && (exp <= (past(exp)+max)))
+ as the failing expression.
+
+ For example
+   inc #(1, 3, 8)(1 , clk, data)
+ will report
+   (((past(exp)+1) <= exp) && (exp <= (past(exp)+3)))
+ as the failing expression, meaning that the 8-bit vector data did not
+ icrement by a value in the interval 1 to 3. 
+*/
+
+`include "inc.ova"
+
+unit ova_inc   #(
+			parameter integer min=1, max=1, bw=2, edge_expr=0;
+            parameter string msg = "assertion triggered";
+	    parameter integer severity = %severity%, category = %category% 
+			)
+			(
+			logic en,
+			logic clk, 
+			logic [bw-1:0] exp
+			);
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+   inc(en, clk_edge, exp, min, max, msg, severity, category ) ;
+
+endunit

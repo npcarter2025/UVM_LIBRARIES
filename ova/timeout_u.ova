@@ -1,0 +1,98 @@
+/*
+
+ ova_timeout
+
+ Ensure that the value of the bitvector <exp> of width <bw> changes
+ within the number of cycles specified in <period>. That is, the value
+ of <exp> cannot remain constant longer than <period> cycles.  
+ The check is not enabled unless <en> evaluates true. 
+ <en> is checked at the beginning of the sequence.
+ A new check begins every time <exp> changes.  
+ The check is performed on the active <clk> edge specification.
+ The default is <period> = 1, meaning that must change every 
+ clock cycle.
+ <period> <= 0 is menaingless and makes the assertion trivially true.
+ 
+ Defaults:
+ <period> = 1 meaning that <exp> must change at every clock tick
+
+ Failure modes:
+ When the assertion ova_c_timeout fails, it means that the the
+ expression <exp> did remain stable for more than <period> cycles
+ after the preceding change. 
+
+Coverage modes :
+
+Level_1 (bit 0 set in coverage_level) :
+
+ Cover property exp_change indicates how many times exp changed value.
+
+ Cover property cover_exp_changes_within_period indicates how many
+ times the change occurred within the required period.
+
+Level_3 (bit 2 set in coverage_level) :
+
+ Cover property cover_exp_changes_exactly_at_period_clks indicates how
+ many times exp changed exactly at period clock cycles.
+ 
+ Example:
+
+   ova_timeout #(3, 4, , , , , 5)(1, clk, data);
+
+ will report failure if after a value change in the 4-bit vector data,
+ it remained at that value for more than 3 cycles without
+ changing. Coverage levels 1 and 3 are enabled.
+
+*/
+
+
+`ifdef OVA_COV_GLOBAL_ENABLE
+`else
+`define OVA_COV_GLOBAL_ENABLE 1
+`endif
+`include "timeout.ova"
+
+unit ova_timeout  #( parameter integer period=1, bw=1, edge_expr=0;
+                     parameter string msg = "assertion triggered";
+                     parameter integer severity = %severity%, 
+                     category = %category%,
+                     coverage_level=`OVA_COV_GLOBAL_ENABLE)
+		   ( logic en, logic clk, logic [bw-1:0] exp);
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+
+
+   timeout(en, clk_edge, exp, period, msg,severity, category );
+
+
+`ifdef OVA_COVER_ON
+  clock clk_edge {
+    for( g=1; g== coverage_level[0]; g=g+1) {
+      event ova_exp_change :
+        en && ( exp != past(exp));
+      event ova_exp_changes_within_period : 
+        istrue ( en && period>0) in ( (past(exp) != exp) #1 ((past(exp) == exp))*[1..period-1]
+           #1 (past(exp) != exp));
+
+    }
+    for( g=1; g== coverage_level[2]; g=g+1) {
+      event ova_exp_changes_exactly_at_period_clks : 
+         istrue ( en && period>0) in ( (past(exp) != exp) #1 ((past(exp) == exp))*[period-1]);
+    }
+  }
+  for( g=1; g== coverage_level[0]; g=g+1) {
+    cover rvmSEQ__1ova_exp_change :
+      ( ova_exp_change , , severity, category);
+    cover rvmSEQ__1cover_exp_changes_within_period : 
+      ( ova_exp_changes_within_period, , severity, category);
+  }
+  for( g=1; g== coverage_level[2]; g=g+1) {
+    cover rvmLIMIT3cover_exp_changes_exactly_at_period_clks :
+      ( ova_exp_changes_exactly_at_period_clks, , severity, category);
+  }
+`endif
+
+
+endunit

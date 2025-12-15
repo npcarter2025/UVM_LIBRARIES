@@ -1,0 +1,154 @@
+/*
+ova_memory_async
+
+Ensures the integrity of the asynchronous memory contents and accesses.
+
+When <addr_chk> evaluates true, ensures that <start_addr> <= <raddr>
+<= <end_addr> as sampled by the negedge of <ren>, and that
+<start_addr> <= <waddr> <= <end_addr> as sampled by the negedge of
+<wen>. There is thus no clock other than the <ren> and <wen> signals
+that indicate when ach operation is to take place by their falling
+edges. If negative <ren> and <wen> assert is desired, just pass a
+complement of the design signals as the actual arguments. NOTE: All
+sampling is done "before" the <ren> and <wen> falling edges at t-1.
+
+All other checks apply only if the address is valid. Therefore, it is
+recommended that <addr_chk> be enabled.
+
+When <init_chk> evaluates true, ensures that addresses read have been
+previously written. 
+
+When <value_chk> evaluates true, ensures that the value read from an
+address is the value that was written to that address.
+
+A read/write conflict occurs when a read operation occurs
+simultaneously with a write operation on the same address. When a
+conflict occurs, a read is assumed to happen before a write in the
+same cycle. There is however no conflict check, because in
+asynchronous read and write this condition is bound to happen and the
+check is meaningless. If the exclusion is actually required because
+<ren> and <wen> are deirved from some synchronous signals, the mutual
+exclusion over these signals can be verified separately using the
+"mutex" unit, for instance.
+
+When <read1_chk> evaluates true, ensures that an address has at most
+one read in between writes.
+
+When <write1_chk> evaluates true, ensures that an address is read at
+least once before it is over-written by different data. A write is
+considered as occurred even when the value did not change. 
+
+Separate read and write port RAMs are naturally supported.  For single
+port R/W RAMs, simply associated the same actuals with the appropriate
+parameters. 
+
+The parameters <data_bits> = number of bits in the data, <addr_bits> =
+number of bits in the addresses, <start_addr> = first address,
+<end_addr> = last address, and <mem_sz> = number of words, are
+compile-time constant values which describe the layout of the
+memory. Note that <end_addr> - <start_addr> +1 must be less or equal
+to <mem_sz>.
+
+Default values:
+
+value_chk=0 value check disabled
+addr_chk=1 valid address check enabled on read and write
+init_chk=1 first read after a write check enabled
+read1_chk=0 no more than one read between writes check disabled
+write1_chk=0 data read at an address before overwritten by 
+			different data check disabled
+Failure modes:
+
+Upon failure
+
+assertion ova_c_mem_async_init will report
+	  (ova_v_mem_async_addr_init[temp_raddr])
+as the failing expression, meaning that it was not initialized before
+reading as determined by negedge of <ren>. temp_raddr is either
+<raddr> or <start_addr> if <raddr> is invalid. In the latter case,
+there will also be an invalid read address assertion failure
+(ova_c_mem_async_raddr_chk).
+
+assertion ova_c_mem_async_waddr_chk will report
+    ((start_addr <= waddr) && (waddr <= end_addr))
+as the failing expression, meaning that the write address was not
+within the limits just before negedge of <wen>.
+
+assertion ova_c_mem_async_raddr_chk will report
+    ((start_addr <= raddr) && (raddr <= end_addr))
+as the failing expression, meaning that the write address was not
+within the limits just before negedge of <ren> .
+
+assertion ova_c_mem_read1_chk will report
+    (ova_v_mem_async_read1_flags[temp_raddr] != 
+                    ova_v_mem_async_write1_flags[temp_raddr])
+as the failing expression, meaning that at the time of failure the ova
+variables recording reads and writes indicated the same state as
+sampled by negedge of <ren>, hence there was more than one read
+between writes. Temp_addr is either <raddr> if the value is valid or
+it is <start_addr> if the address is invalid. In the latter case,
+there will also be an invalid read address assertion failure
+(ova_c_mem_async_raddr_chk).
+
+assertion ova_c_mem_async_write1_chk will report
+    (ova_mem_async_addr_init[temp_waddr] == 0) || 
+	(ova_v_mem_async_read1_flags[temp_waddr] == 
+                 ova_v_mem_async_write1_flags[temp_waddr]) 
+as the failing expression, meaning that after the memory location was
+initialized, the location was not read before the next write (as
+sampled by negedg <wen>).
+
+assertion ova_c_mem_async_val_chk will report
+    (ova_v_mem_async_mirror[temp_raddr] == rdata)
+
+where temp_raddr is either <raddr> if a valid address or <start_addr>
+if <raddr> is not valid (at that time ova_c_mem_async_raddr_chk would
+fail too), and ova_v_mem_async_mirror is an ova variable holding a
+mirror of what has been written into the memory. In that case the
+failure indicates a disagreement between the value in the design
+<rdata> and that stored in the memory mirror as sampled by negedge of
+<ren>.
+
+Example:
+
+	ova_memory_async #(16, 16, 16'h1000, , , 1, 1, 1)
+				  (16'h0000, 16'h0fff,
+				  ren, addr, rdata, 
+				  wen, addr, wdata );
+
+means that memory accesses are to be checked with data and address
+width of 16 bits, the low address bound is 0, the high address bound
+is 16'h0fff, the memory size is 2**12 = 16'h1000, addr_chk and
+init_chk are enabled by default, read1_chk and write1_chk are enabled,
+and value_chk is enabled. The default message is output upon failure.
+
+*/
+
+`include "memory_async.ova"
+
+unit ova_memory_async #(
+						parameter integer data_bits=1, addr_bits=1, mem_sz=2, 
+								 addr_chk=1, init_chk=1, 
+								 read1_chk=0, write1_chk=0, value_chk=0;
+						parameter string msg="assertion triggered";
+						parameter integer severity = %severity%, category = %category% 
+						)
+						(
+						logic [addr_bits-1:0] start_addr, 
+						logic [addr_bits-1:0] end_addr,  
+						logic ren, 
+						logic [addr_bits-1:0] raddr, 
+						logic [data_bits-1:0] rdata, 
+						logic wen, 
+						logic [addr_bits-1:0] waddr, 
+						logic [data_bits-1:0] wdata
+						);
+
+   memory_async( data_bits, addr_bits, 
+					 start_addr, end_addr, mem_sz, 
+					 ren, raddr, rdata, 
+					 wen, waddr, wdata, 
+					 addr_chk, init_chk, 
+					 read1_chk, write1_chk, value_chk,
+					 msg,severity, category) ;
+endunit

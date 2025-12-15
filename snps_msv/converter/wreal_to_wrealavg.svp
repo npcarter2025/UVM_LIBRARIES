@@ -1,0 +1,12 @@
+module wreal_to_wrealavg
+import snps_msv_nettype_pkg::*; 
+(input wreal inp, output wrealavg oup);
+`protected
+;fNL^-g+9cRGQSeLNN68TG=51@PLN0^_OPBY5+g#TCgH@Q)0_W@<3)0E:RVRgb4f
+Z^F8-)Jc?ddH/?Z]0c=5(=@3>^@>-EU+.ZX.B33(^(//_+cC]0];=4MF4./E9VWG
+a2IDSJ,Y[J&H0$
+`endprotected
+
+endmodule
+
+

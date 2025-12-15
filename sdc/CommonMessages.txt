@@ -1,0 +1,2120 @@
+// This is the file where message body is defined.
+// MsgMgr will read this
+
+{ Category:GEN
+
+{   ID: LOGIC_EXPR_STX,
+    CODE_ID: LOGIC_EXPR_STX,
+    Severity: Warning,
+    Primary: "Invalid syntax in logic expression %s",
+    Secondary: "Please provide a valid logic expression"
+}
+
+{	ID: APPVAR_NOT_SET,
+	CODE_ID: APPVAR_NOT_SET,
+	Severity: Error,
+	Primary: "Set app_var '%s' before calling '%s'",
+	Secondary:  "App var required to execute command."
+}
+
+{	ID: OPTION_DEPRECATED,
+	CODE_ID: OPTION_DEPRECATED,
+	Severity: Warning,
+	Primary: "Command option has been deprecated: %s",
+	Secondary: "This command option has been deprecated."
+}
+
+{	ID: APP_VAR_DEPRECATED,
+	CODE_ID: APP_VAR_DEPRECATED,
+	Severity: Warning,
+	Primary: "app_var deprecated: %s",
+	Secondary: "This app_var has been deprecated."
+}
+
+{	ID: APP_VAR_WILL_BE_DEPRECATED,
+	CODE_ID: APP_VAR_WILL_BE_DEPRECATED,
+	Severity: Warning,
+	Primary: "app_var %s will be deprecated from the release: %s"
+}
+
+{	ID: APPVAR_DEPRECATED_FOR_ALTERNATE,
+	CODE_ID: APPVAR_DEPRECATED_FOR_ALTERNATE,
+	Severity: Warning,
+	Primary: "app_var will be deprecated: %s, alternatively use %s",
+	Secondary: "This app_var will be deprecated. Use specified alternate approach."
+}
+
+{   ID: CMD_DEPRECATED_FOR_ALTERNATE,
+    CODE_ID: CMD_DEPRECATED_FOR_ALTERNATE,
+    Severity: Warning,
+    Primary: "Command will be deprecated: %s, alternatively use %s",
+    Secondary: "This command will be deprecated. Use specified alternate approach."
+}
+
+{   ID: APPVAR_INCOMPATIBLE_VALUE,
+    CODE_ID: APPVAR_INCOMPATIBLE_VALUE,
+    Severity: Warning,
+    Primary: "app_var %s is incompatible with value of app_var %s, and will be ignored.",
+    Secondary: "Two app-var values are incompatible. The last one will be ignored."
+}
+
+{   ID: APPVAR_CMDOPT_INCOMPATIBLE_VALUE,
+    CODE_ID: APPVAR_CMDOPT_INCOMPATIBLE_VALUE,
+    Severity: Warning,
+    Primary: "app_var '%s' is incompatible with the design read command option '%s', and will be ignored.",
+    Secondary: "The value of the app-var will be set to false."
+}
+
+{	ID: CMD_SUPPORT_INTERNAL,
+	CODE_ID: CMD_SUPPORT_INTERNAL,
+	Severity: Error,
+	Primary: "This command '%s' is only meant for internal testing - it's not supported on outside network."
+}
+
+{	ID: OPTION_IGNORED,
+	CODE_ID: OPTION_IGNORED,
+	Severity: Warning,
+	Primary: "Command option '%s' does not apply in this context ('%s').",
+	Secondary: "This option may has no impact on the results of this command."
+}
+
+{	ID: OPTION_NYI,
+	CODE_ID: OPTION_NYI,
+	Severity: Warning,
+	Primary: "Support for command option '%s' is not present yet.",
+	Secondary: "This option will be ignored during the execution of the command."
+}
+
+{	ID: COM_IGN_OPT,
+	CODE_ID: COM_IGN_OPT,
+	Severity: Warning,
+	Primary: "Option '%s' specified with %s switch is ignored.",
+	Secondary: "Reason: %s."
+}
+
+{	ID: COM_OPTVAL_INVALID,
+	CODE_ID: COM_OPTVAL_INVALID,
+	Severity: Warning,
+	Primary: "Value '%s' specified with '%s' switch of '%s' command is not supported. This '%s' will be ignored."
+}
+
+{	ID: COM_OPTFILE_NOTFOUND,
+	CODE_ID: COM_OPTFILE_NOTFOUND,
+	Severity: Error,
+	Primary: "File '%s' specified with '%s' switch of '%s' command is not found. This command will be ignored."
+}
+
+{	ID: COM_OPTDIR_NOTFOUND,
+	CODE_ID: COM_OPTDIR_NOTFOUND,
+	Severity: Error,
+	Primary: "Directory '%s' specified with '%s' switch of '%s' command is not found. This command will be ignored."
+}
+
+{	ID: COM_OPTDIR_PRESENT,
+	CODE_ID: COM_OPTDIR_PRESENT,
+	Severity: Error,
+	Primary: "Directory '%s' specified with '%s' switch of '%s' command is not empty. This command will be ignored."
+}
+
+{	ID: SWITCH_NOT_RELEVANT,
+	CODE_ID: SWITCH_NOT_RELEVANT,
+	Severity: Warning,
+	Primary: "-remove_dir switch should only be used in combination with -outdir"
+}
+
+{	ID: APP_NOT_RUN,
+	CODE_ID: APP_NOT_RUN,
+	Severity: Error,
+	Primary: "Application %s should be invoked before %s ."
+}
+
+{	ID: DIR_REMOVE_FAILED,
+	CODE_ID: DIR_REMOVE_FAILED,
+	Severity: Error,
+	Primary: "Directory can't be removed. %s "
+}
+
+{	ID: DIR_CREATION_FAILED,
+	CODE_ID: DIR_CREATION_FAILED,
+	Severity: Error,
+	Primary: "Directory can't be created. %s "
+}
+
+{	ID: COM_NYI000,
+	CODE_ID: COM_NYI_ERR,
+	Severity: Error,
+	Primary: "Feature '%s' not yet implemented",
+	Secondary: "Reason: %s."
+}
+
+{	ID: COM_NYI001,
+	CODE_ID: COM_NYI_WARN,
+	Severity: Warning,
+	Primary: "Feature '%s' not yet implemented",
+	Secondary: "Reason: %s."
+}
+
+{	ID: COM_NYI002,
+	CODE_ID: COM_NYI_INFO,
+	Severity: Info,
+	Primary: "Feature '%s' not yet implemented",
+	Secondary: "Reason: %s."
+}
+
+{	ID: COM_OPT001,
+	CODE_ID: SPECIFIC_VALUE_REQUIRED,
+	Severity: Error,
+	Primary: "Option error: command fails",
+	Secondary: "When option (%s) is specified, option (%s) should be specified with value (%s)."
+}
+
+{	ID: COM_OPT002,
+	CODE_ID: EXCLUSIVE_OPTION,
+	Severity: Error,
+	Primary: "Option error: command fails",
+	Secondary: "When option (%s) is specified, option (%s) can not be specified."
+}
+
+{	ID: COM_OPT003,
+	CODE_ID: CONDITIONAL_MANDATORY,
+	Severity: Error,
+	Primary: "Option error: command fails",
+	Secondary: "When option (%s) is not specified, option (%s) is mandatory."
+}
+
+{	ID: COM_OPT004,
+	CODE_ID: VCS_OPT_ILLEGAL,
+	Severity: Error,
+	Primary: "Option error: un-acceptable option (%s) for vcs."
+}
+
+{	ID: COM_OPT005,
+	CODE_ID: CONFLICT_OPTION,
+	Severity: Info,
+	Primary: "Both option (%s) and option (%s) are specified, valaue of option (%s) is ignored."
+}
+
+{	ID: COM_OPT006,
+	CODE_ID: OPTION_MISSING,
+	Severity: Error,
+	Primary: "Must specify at least one of these options %s in command '%s'."
+}
+
+{	ID: COM_ENV001,
+	CODE_ID: VCS_HOME_NOT_SET,
+	Severity: Error,
+	Primary: "environment error: VCS_HOME is not set."
+}
+
+{	ID: COM_ENV003,
+	CODE_ID: COLLECTION_TYPE_NOT_SUPPORTED,
+	Severity: Error,
+	Primary: "Collection type: '%s' is not supported."
+}
+
+{	ID: COM_ENV004,
+	CODE_ID: NETLIST_FAILED,
+	Severity: Error,
+	Primary: "Design read failed using netlist flow."
+}
+
+{	ID: COM_ENV005,
+	CODE_ID: VCS_SIMON_FAILED,
+	Severity: Error,
+	Primary: "Design read using VCS & Simon failed."
+}
+
+{	ID: COM_OPT006,
+	CODE_ID: BAD_COLLECTION,
+	Severity: Error,
+	Primary: "Should specify objects collection."
+}
+
+{	ID: COM_ENV006,
+	CODE_ID: OBJ_AS_BLACKBOX,
+	Severity: Error,
+	Primary: "%s: '%s' is set as blackbox."
+}
+
+{	ID: SM_UNMATCHED_BBNAME,
+	CODE_ID: SM_UNMATCHED_BBNAME,
+	Severity: Warning,
+	Primary: "Unmatched blackbox/glassbox modules",
+	Secondary: "List of modules that were specified as blackbox/glassbox by user but not ",
+	Secondary: "found in design:%s"
+}
+
+{	ID: COM_ENV007,
+	CODE_ID: TARGET_LIB_NOT_USED,
+	Severity: Warning,
+	Primary: "target_library is not used in VC Static"
+}
+
+{	ID: COM_OPT007,
+	CODE_ID: WILDCARD_NOT_SUPPORTED,
+	Severity: Error,
+	Primary: "Wildcard is not supported and will be ignored."
+}
+
+{	ID: COM_OPT008,
+	CODE_ID: PARAMETER_SPECIFICATION,
+	Severity: Error,
+	Primary: "Named parameter specification should be used."
+}
+
+{	ID: COM_OPT009,
+	CODE_ID: NO_SEARCH_PATH,
+	Severity: Warning,
+	Primary: "'search_path' has not been set."
+}
+
+{	ID: COM_OPT010,
+	CODE_ID: NO_LINK_LIBRARY,
+	Severity: Warning,
+	Primary: "'link_library' has not been set."
+}
+
+{	ID: COM_OPT011,
+	CODE_ID: UNSUPPORTED_HETEROGENEOUS_OBJ_TYPE,
+	Severity: Error,
+	Primary: "Unsupported object type found in heterogeneous collection."
+}
+
+{	ID: COM_OPT012,
+	CODE_ID: DESIGN_LOADED_READFILE_ABORTED,
+	Severity: Warning,
+	Primary: "Design already loaded, read_file command is aborted."
+}
+
+{	ID: COM_OPT013,
+	CODE_ID: WORK_LIBRARY_ONLY_VHDL,
+	Severity: Warning,
+	Primary: "-work or -library can only be used with VHDL design."
+}
+
+{	ID: COM_OPT014,
+	CODE_ID: DESIGN_LOADED_ELABORATE_ABORTED,
+	Severity: Warning,
+	Primary: "Design already loaded, elaborate command is aborted."
+}
+
+{	ID: COM_OPT015,
+	CODE_ID: SHOULD_BEFORE_DESIGN_LOADED,
+	Severity: Error,
+	Primary: "%s should be used before design is loaded."
+}
+
+{	ID: COM_OPT016,
+	CODE_ID: NO_OBJ_PROVIDED,
+	Severity: Error,
+	Primary: "No objects provided."
+}
+
+{	ID: COM_OPT017,
+	CODE_ID: ONLY_CELL_DESIGN,
+	Severity: Error,
+	Primary: "Only -cells and -designs allowed before design read in."
+}
+
+{	ID: COM_OPT018,
+	CODE_ID: CANNOT_FIND_OBJ_IN_DESIGN,
+	Severity: Warning,
+	Primary: "Can't find '%s' in design '%s'."
+}
+
+{	ID: COM_OPT019,
+	CODE_ID: SET_DEBUG_MSG,
+	Severity: Info,
+	Primary: "*Set Debug Msg verbosity level to: '%s'."
+}
+
+{	ID: COM_OPT020,
+	CODE_ID: ADD_DEBUG_MODULE,
+	Severity: Info,
+	Primary: "*Add Debug for Module: '%s'."
+}
+
+{	ID: COM_OPT021,
+	CODE_ID: REMOVE_DEBUG_MODULE,
+	Severity: Info,
+	Primary: "*Remove Debug for Module: '%s'."
+}
+
+{	ID: COM_OPT022,
+	CODE_ID: CHANGE_DEBUG_FILE,
+	Severity: Info,
+	Primary: "*Change Debug File to: '%s'."
+}
+
+{	ID: COM_OPT023,
+	CODE_ID: SHOULD_NOT_GET_HERE,
+	Severity: Error,
+	Primary: "Should not get here ever!"
+}
+
+{	ID: COM_OPT024,
+	CODE_ID: SOURCE_DIR_INVALID,
+	Severity: Error,
+	Primary: "Failed to copy directory (%s).  Directory does not exist."
+}
+
+{	ID: NOT_WRITABLE,
+	CODE_ID: NOT_WRITABLE,
+	Severity: Error,
+	Primary: "Session directory (%s) must be writable.",
+        Secondary: "Change the privileges on this directory to allow both user and group writes."
+}
+
+{	ID: COM_OPT025,
+	CODE_ID: DEST_DIR_EXISTS,
+	Severity: Error,
+	Primary: "Failed to copy directory.  Destination directory (%s) exists.",
+        Secondary: "This command will not overwrite a destination directory.  (Re)move ",
+        Secondary: "the destination directory before issuing this command."
+}
+
+{	ID: COM_OPT026,
+	CODE_ID: CREATE_DEST_FAILED,
+	Severity: Error,
+	Primary: "Failed to create destination directory (%s).",
+        Secondary: "Cannot create this directory.  Correct the designated pathname and/or ",
+        Secondary: "filesystem privileges before reissuing this command."
+}
+
+{	ID: COM_OPT027,
+	CODE_ID: FILESYSTEM_ERROR,
+	Severity: Error,
+	Primary: "A filesystem error (%s) occurred copying the runtime database directory."
+}
+
+{	ID: RMDIR_FAILED,
+	CODE_ID: RMDIR_FAILED,
+	Severity: Error,
+	Primary: "A filesystem error (%s) occurred removing the runtime database directory."
+}
+
+{	ID: VCST_TEST_EXTRACTION_FAILED,
+	CODE_ID: VCST_TEST_EXTRACTION_FAILED,
+	Severity: Error,
+	Primary:"Automatic test extraction command failed."
+}
+
+{	ID: COM_OPT028,
+	CODE_ID: MSG_CANNOT_BE_DOWN_UP_GRADED,
+	Severity: Error,
+	Primary: "'%s' message cannot be down/up graded"
+}
+
+{	ID: COM_OPT029,
+	CODE_ID: DISCARD_MSG_SEVERITY_SPEC,
+	Severity: Info,
+	Primary: "Discarded message severity specification"
+}
+
+{	ID: COM_OPT030,
+	CODE_ID: ACCEPT_MSG_SEVERITY_SPEC,
+	Severity: Info,
+	Primary: "Accepted message severity specification"
+}
+
+{	ID: COM_OPT031,
+	CODE_ID: REMOVE_FILE_FAILED,
+	Severity: Error,
+	Primary: "Failed to remove file (%s) because of filesystem erorr (%s).",
+        Secondary: "Cannot remove this file. Ensure that file does not have lock or check filesystem privileges."
+}
+
+{	ID: SAVING_SESSION,
+	CODE_ID: SAVING_SESSION,
+	Severity: Info,
+	Primary: "Saving session (%s)."
+}
+
+{	ID: SAVE_SESSION_FAILED,
+	CODE_ID: SAVE_SESSION_FAILED,
+	Severity: Error,
+	Primary: "Save session (%s) failed."
+}
+
+{	ID: SAVE_SESSION_BLOCKED,
+	CODE_ID: SAVE_SESSION_BLOCKED,
+	Severity: Error,
+	Primary: "Save session not allowed at this point in the session.",
+        Secondary: "Reason:%s."
+}
+
+{	ID: SAVE_SESSION_SKIPPED,
+	CODE_ID: SAVE_SESSION_SKIPPED,
+	Severity: Warning,
+	Primary: "Save session skipped.",
+        Secondary: "A forced quit cancels the save session operation."
+}
+
+{	ID: SAVE_SESSION_BAD_CHAR,
+	CODE_ID: SAVE_SESSION_BAD_CHAR,
+	Severity: Error,
+	Primary: "Save session name (%s) contains an illegal character (%s).",
+        Secondary: "Choose a different session name and retry the command."
+}
+
+{	ID: SAVE_ARCHIVE_FAILED,
+	CODE_ID: SAVE_ARCHIVE_FAILED,
+	Severity: Error,
+	Primary: "Failed to create the session archive file: %s",
+        Secondary: "A system-level problem prohibited the creation of the session archive file."
+}
+
+{	ID: SAVE_ARCHIVE_DIR_FAILED,
+	CODE_ID: SAVE_ARCHIVE_DIR_FAILED,
+	Severity: Error,
+	Primary: "Failed to create the session archive directory: %s",
+        Secondary: "A system-level problem prohibited the creation of the session archive directory."
+}
+
+{	ID: CHECKPOINT_SESSION_MISSING_ARG,
+	CODE_ID: CHECKPOINT_SESSION_MISSING_ARG,
+	Severity: Error,
+	Primary: "Checkpoint session (%s) failed because required argument -session <sessionName> not specified."
+}
+
+{	ID: CHECKPOINT_SESSION_BAD_CHAR,
+	CODE_ID: CHECKPOINT_SESSION_BAD_CHAR,
+	Severity: Error,
+	Primary: "Checkpoint session name (%s) contains an illegal character (%s).",
+        Secondary: "Choose a different session name and retry the command."
+}
+
+{	ID: CHECKPOINTING_SESSION,
+	CODE_ID: CHECKPOINTING_SESSION,
+	Severity: Info,
+	Primary: "Checkpointing session (%s)."
+}
+
+{	ID: CHECKPOINT_SESSION_FAILED,
+	CODE_ID: CHECKPOINT_SESSION_FAILED,
+	Severity: Error,
+	Primary: "Checkpoint session (%s) failed."
+}
+
+{	ID: CHECKPOINT_ARCHIVE_DIR_FAILED,
+	CODE_ID: CHECKPOINT_ARCHIVE_DIR_FAILED,
+	Severity: Error,
+	Primary: "Failed to create the checkpoint directory: %s",
+        Secondary: "A system-level problem prohibited the creation of the checkpoint directory."
+}
+
+{	ID: RESTORE_ARCHIVE_FAILED,
+	CODE_ID: RESTORE_ARCHIVE_FAILED,
+	Severity: Error,
+	Primary: "Failed to restore the session from the archive file: %s",
+        Secondary: "A system-level problem prohibited the session restoration from the archive file."
+}
+
+{	ID: RESTORE_ABSTRACT_ARCHIVE_FAILED,
+	CODE_ID: RESTORE_ABSTRACT_ARCHIVE_FAILED,
+	Severity: Error,
+	Primary: "Failed to restore abstract archive for design '%s' from path '%s'."
+}
+
+{	ID: INVALID_ABSTRACT_DIR,
+	CODE_ID: INVALID_ABSTRACT_DIR,
+	Severity: Error,
+	Primary: "Invalid abstraction directory '%s' for design '%s'."
+}
+
+{
+    ID: SAM_LIC_CHECKOUT_FAILED,
+	CODE_ID: SAM_LIC_CHECKOUT_FAILED,
+	Severity: Error,
+	Primary: "Failed to checkout license to '%s' design '%s' with SAM."
+}
+
+{
+    ID: SAM_INVALID_DNC_PARAM,
+	CODE_ID: SAM_INVALID_DNC_PARAM,
+	Severity: Error,
+	Primary: "Invalid don't care parameter '%s' specified."
+}
+
+{
+    ID: SAM_NONPARAM_DESIGN_DNC,
+	CODE_ID: SAM_NONPARAM_DESIGN_DNC,
+	Severity: Error,
+	Primary: "Dont care parameter specified for non-parameterized design."
+}
+
+
+{	ID: CLEANUP_FAILED,
+	CODE_ID: CLEANUP_FAILED,
+	Severity: Error,
+	Primary: "Cleanup of the (%s) dir failed."
+}
+
+{	ID: RESTORE_ARCHIVE_MISSING,
+	CODE_ID: RESTORE_ARCHIVE_MISSING,
+	Severity: Error,
+	Primary: "Cannot locate the session archive file: %s",
+        Secondary: "This session cannot be restored.  Perhaps the previous session was not saved."
+}
+
+{	ID: READ_ONLY,
+	CODE_ID: READ_ONLY,
+	Severity: Error,
+	Primary: "The save_session command failed.  This session is marked 'read-only'."
+}
+
+{	ID: RESTORING_READ_ONLY_SESSION,
+	CODE_ID: RESTORING_READ_ONLY_SESSION,
+	Severity: Info,
+	Primary: "Restoring read-only session (%s)."
+}
+
+{	ID: RESTORING_SESSION,
+	CODE_ID: RESTORING_SESSION,
+	Severity: Info,
+	Primary: "Restoring session (%s)."
+}
+
+{	ID: RESTORE_SESSION_FAILED,
+	CODE_ID: RESTORE_SESSION_FAILED,
+	Severity: Error,
+	Primary: "Restore session (%s) failed."
+}
+
+{	ID: RESTARTING_SESSION,
+	CODE_ID: RESTARTING_SESSION,
+	Severity: Info,
+	Primary: "Restart session (%s)."
+}
+
+{	ID: RESTART_SESSION_FAILED,
+	CODE_ID: RESTART_SESSION_FAILED,
+	Severity: Error,
+	Primary: "Restart session (%s) failed."
+}
+
+{	ID: RESTART_ARCHIVE_MISSING,
+	CODE_ID: RESTART_ARCHIVE_MISSING,
+	Severity: Error,
+	Primary: "Cannot locate the checkpoint directory: %s",
+        Secondary: "This session cannot be restarted.  Perhaps the previous session was not checkpointed."
+}
+
+{
+  ID: RESTART_CMDFILE_MISSING,
+  CODE_ID: RESTART_CMDFILE_MISSING,
+  Severity: Error,
+  Primary: "Cannot locate command file: %s",
+  Secondary: "The session cannot be restarted. Please try with correct command file."
+}
+
+{	ID: RESTART_SESSION_FAILED_BUILD_MISMATCH,
+	CODE_ID: RESTART_SESSION_FAILED_BUILD_MISMATCH,
+	Severity: Error,
+	Primary: "Restart session failed because checkpoint build %s restart build %s."
+}
+
+{	ID: RESTART_SESSION_FAILED_RUN_ARGUMENT_MISMATCH,
+	CODE_ID: RESTART_SESSION_FAILED_RUN_ARGUMENT_MISMATCH,
+	Severity: Error,
+	Primary: "Restart session failed because checkpoint run invoked %s and restart run invoked %s."
+}
+
+{	ID: CHECKPOINT_RESTART_NO_UI_MODE_NOT_SUPPORTED,
+	CODE_ID: CHECKPOINT_RESTART_NO_UI_MODE_NOT_SUPPORTED,
+	Severity: Error,
+	Primary: "Restart session failed because both checkpoint and restart runs invoked with -no_ui.",
+Secondary: "Checkpoint and restart both in no_ui mode not supported."
+}
+
+{	ID: RESTART_SESSION_MISSING_ARG,
+	CODE_ID: RESTART_SESSION_MISSING_ARG,
+	Severity: Error,
+	Primary: "Restart session (%s) failed because required argument -session <sessionName> not specified."
+}
+
+{	ID: RESTART_ARCHIVE_FAILED,
+	CODE_ID: RESTART_ARCHIVE_FAILED,
+	Severity: Error,
+	Primary: "Failed to restart the session from the archive file: %s",
+        Secondary: "A system-level problem prohibited the session restart from the archive file."
+}
+
+{	ID: RESTART_SESSION_FAILED_KERNEL_MISMATCH,
+	CODE_ID: RESTART_SESSION_FAILED_KERNEL_MISMATCH,
+	Severity: Error,
+	Primary: "restart_session failed because checkpoint_session was done on Kernel Version %s and restart_session on Kernel Version %s."
+}
+
+{	ID: RESTART_SESSION_FAILED_CPUINFO_MISMATCH,
+	CODE_ID: RESTART_SESSION_FAILED_CPUINFO_MISMATCH,
+	Severity: Error,
+	Primary: "restart_session failed because checkpoint_session was done on a more recent cpu, please switch to a cpu compatible with the one used during checkpoint_session."
+}
+
+{	ID: WRITE_LOCK,
+	CODE_ID: WRITE_LOCK,
+	Severity: Error,
+	Primary: "Failed to set session lock: %s",
+        Secondary: "Writable sessions require a lock be set.  If the locking session is no longer ",
+        Secondary: "running and the lock file exists, delete the lock file and try restarting."
+}
+
+{	ID: SAVE_I_FACET,
+	CODE_ID: SAVE_I_FACET,
+	Severity: Info,
+	Primary: "'%s' saved."
+}
+
+{	ID: SAVE_I_FACET_FAIL,
+	CODE_ID: SAVE_I_FACET_FAIL,
+	Severity: Error,
+	Primary: "'%s' not saved."
+}
+
+{	ID: RESTORE_I_FACET,
+	CODE_ID: RESTORE_I_FACET,
+	Severity: Info,
+	Primary: "'%s' restored."
+}
+
+{	ID: RESTORE_I_FACET_FAIL,
+	CODE_ID: RESTORE_I_FACET_FAIL,
+	Severity: Error,
+	Primary: "'%s' not restored."
+}
+
+{	ID: IPXACT_FILE_MISSING,
+	CODE_ID: IPXACT_FILE_MISSING,
+	Severity: Error,
+	Primary: "IPXACT file %s is missing"
+}
+
+{	ID: IPXACT_READ_ERROR,
+	CODE_ID: IPXACT_READ_ERROR,
+	Severity: Error,
+	Primary: "Error in reading IpXact file %s"
+}
+
+{	ID: IPXACT_COMPONENT_MISSING,
+	CODE_ID: IPXACT_COMPONENT_MISSING,
+	Severity: Error,
+	Primary: "Component %s in IpXact file is not found in design"
+}
+
+{	ID: IPXACT_PORT_MISSING,
+	CODE_ID: IPXACT_PORT_MISSING,
+	Severity: Error,
+	Primary: "Component %s in IpXact file is not found in design"
+}
+
+{	ID: XML_PARSE,
+	CODE_ID: XML_PARSE,
+	Severity: Error,
+	Primary: "XML parser failure: %s"
+}
+
+{	ID: XML_READ,
+	CODE_ID: XML_READ,
+	Severity: Error,
+	Primary: "Failed to read xml '%s'. Ensure file exist in correct format and read permission is available."
+}
+
+{	ID: XML_WRITE,
+	CODE_ID:  XML_WRITE,
+	Severity: Error,
+	Primary: "Failed to write xml '%s'. Ensure write permission is available."
+}
+
+{	ID: TCL_WRITE,
+	CODE_ID:  TCL_WRITE,
+	Severity: Error,
+	Primary: "Failed to write tcl '%s'. Ensure write permission is available."
+}
+
+{	ID: RESTORE_VERSION,
+	CODE_ID: RESTORE_VERSION,
+	Severity: Error,
+	Primary: "Version mismatch: restored version:%s (current version:%s)",
+        Secondary: "The archived version was created with an incompatible writer."
+}
+
+{	ID: RESTORE_GVAR,
+	CODE_ID: RESTORE_GVAR,
+	Severity: Warning,
+	Primary: "Unknown application variable: %s",
+        Secondary: "An unknown application variable was encountered restoring this session.",
+        Secondary: "This variable cannot be set and will be ignored."
+}
+
+{	ID: UNKNOWN_ELEMENT,
+	CODE_ID: UNKNOWN_ELEMENT,
+	Severity: Warning,
+	Primary: "The common manager's restore file (%s) contains an unknown element (%s).",
+        Secondary: "Either re-save the previous session or remove this element from the restore file."
+}
+
+{   ID: COM_OPT032,
+    CODE_ID: COMMAND_FILE_MISSING,
+    Severity: Error,
+    Primary: "The command_file for '-f' in VCS command line is missing."
+}
+
+{   ID: COM_OPT033,
+    CODE_ID: ANALYZE_DESIGN_FAILED,
+    Severity: Error,
+    Primary: "Fail to analyze design."
+}
+
+{   ID: COM_OPT034,
+    CODE_ID: TOP_NOT_SET,
+    Severity: Error,
+    Primary: "Current design is not defined."
+}
+
+{   ID: COM_OPT035,
+    CODE_ID: CURRENT_DESIGN_NAME,
+    Severity: Info,
+    Primary: "Current design is '%s'."
+}
+
+{   ID: COM_OPT036,
+    CODE_ID: OVERRIDE_OPTION,
+    Severity: Warning,
+    Primary: "Override %s from %s to %s"
+}
+
+{   ID: COM_OPT037,
+    CODE_ID: SVA_ELABORATE_MIX_FAILED,
+    Severity: Error,
+    Primary: "The mixture of sva flow and elaborate flow isn't allowed."
+}
+
+{   ID: COM_OPT038,
+    CODE_ID: NO_OBJ_MATCHED,
+    Severity: Error,
+    Primary: "There is no object matched '%s'."
+}
+
+{   ID: COM_OPT039,
+    CODE_ID: COMMAND_FILE_MISSING2,
+    Severity: Error,
+    Primary: "The command_file for '-f' in VCS command line is missing.",
+    Secondary: "Please check all VCS command are under \" \" or { }"
+}
+
+{   ID: COM_OPT040,
+    CODE_ID: SDC_FILE_MISSING,
+    Severity: Error,
+    Primary: "SDC input file '%s' is missing."
+}
+
+{   ID: COM_OPT041,
+    CODE_ID: NOT_COMPATIBLE,
+    Severity: Warning,
+    Primary: "The %s provided in %s is not compatible with VC Static.",
+    Secondary: "The option is ignored."
+}
+{   ID: COM_OPT042,
+    CODE_ID: ATTR_TYPE_ERROR,
+    Severity: Error,
+    Primary: "Attribute type doesn't match for this object."
+}
+{   ID: COM_OPT043,
+    CODE_ID: CONSTANT_NET_OBJ_EMPTY,
+    Severity: Warning,
+    Primary: "No objects returned for '%s' command."
+}
+
+{   ID: COM_OPT044,
+    CODE_ID: V2KCONFIG_ERROR,
+    Severity: Error,
+    Primary: "Never pass the config name with -vcs. Please try -v2kconfig switch."
+}
+
+{   ID: COM_OPT045,
+    CODE_ID: CMD_ALREADY_RUNNING,
+    Severity: Error,
+    Primary: "The command (%s) is already running.",
+    Secondary: "You can not nest a command with itself."
+}
+
+{   ID: COM_OPT046,
+    CODE_ID: CMD_CANNOT_NEST,
+    Severity: Error,
+    Primary: "The command (%s) is already running, you can not nest the command (%s).",
+    Secondary: "This command can not be nested."
+}
+
+{   ID: COM_OPT047,
+    CODE_ID: CMD_IS_NOT_RUNNING,
+    Severity: Error,
+    Primary: "The command (%s) is not currently running and can not be cancelled."
+}
+
+{   ID: COM_OPT048,
+    CODE_ID: NOT_SUPPORTED_BEFORE_COMPILATION,
+    Severity: Error,
+    Primary: "%s are not supported before compilation (read_file)"
+}
+
+{   ID: COM_OPT050,
+    CODE_ID: DW_ROOT_MISSING,
+    Severity: Error,
+    Primary: "Dw root '%s' is not set for DesignWare analyze."
+}
+
+{   ID: COM_OPT051,
+    CODE_ID: OPTION_EMPTY,
+    Severity: Error,
+    Primary: "Option '%s' is empty."
+}
+
+{   ID: COM_OPT052,
+    CODE_ID: DW_FILE_MISSING,
+    Severity: Error,
+    Primary: "'%s' %s does not exist. DW root is incorrect.",
+    Secondary: "Check to see if designware files are installed."
+}
+
+{   ID: COM_OPT053,
+    CODE_ID: DW_FAILED,
+    Severity: Error,
+    Primary: "Problem in analyzing designware library.",
+    Secondary: "Check file '%s' for errors."
+}
+
+{   ID: COM_OPT054,
+    CODE_ID: VSI_DWROOT_NONEXISTENT,
+    Severity: Warning,
+    Primary: "vsi_dwroot is set to a nonexistent directory '%s'."
+}
+
+{   ID: COM_OPT055,
+    CODE_ID: VSI_DWROOT_INCOMPATIBLE,
+    Severity: Warning,
+    Primary: "vsi_dwroot '%s' is incompatible.",
+    Secondary: "Reason: %s."
+}
+
+{   ID: COM_OPT057,
+    CODE_ID: CURRENT_DWROOT,
+    Severity: Info,
+    Primary: "Using current DesignWare install directiory: '%s'."
+}
+
+{   ID: COM_OPT058,
+    CODE_ID: INCORRECT_DWROOT,
+    Severity: Error,
+    Primary: "Install directory is not allowed in default session(%s)."
+}
+
+{   ID: COM_OPT056,
+    CODE_ID: COMMAND_NO_EFFECT,
+    Severity: Warning,
+    Primary: "Command '%s' has no effect before the %s has been read in."
+}
+
+{   ID: COM_OPT057,
+    CODE_ID: VSI_RESET_LANG_CHECKER,
+    Severity: Warning,
+    Primary: "netlist flow resets enable_lang_checker to false."
+}
+
+{   ID: OPTION_NOTPROVIDED,
+    CODE_ID: OPTION_NOTPROVIDED,
+    Severity: Warning,
+    Primary: "-clock option is not provided so Reset signal is synchronized to all clocks"
+}
+
+{   ID: COM_OPT060,
+    CODE_ID: VSI_QUICKLINT_MODE_SET,
+    Severity: Warning,
+    Primary: "Hardware inference is not executed and netlist checks are not available when quick_lint_mode is true"
+}
+
+{	ID: READ_COVDB_COVERAGE_NOT_ENABLED,
+	CODE_ID: READ_COVDB_COVERAGE_NOT_ENABLED,
+	Severity: Warning,
+	Primary: "Coverage flow is not enabled, read_covdb command would be ignored.",
+	Secondary: "Please use '-cov' switch with comand read_file/elaborate and rerun."
+}
+
+{
+        ID: READ_COVDB_SVA_NOT_ENABLED,
+        CODE_ID: READ_COVDB_SVA_NOT_ENABLED,
+        Severity: Info,
+        Primary: "No -sva switch has been provided with read_covdb , hence no sva targets will be extracted from the coverage database."
+}
+
+{
+        ID: SVA_NOT_ENABLED,
+        CODE_ID: SVA_NOT_ENABLED,
+        Severity: Warning,
+        Primary: "Sva flow hasn't been enabled, sva goal axtraction will not be done from the database.",
+        Secondary: "Please use -sva switch with read_file/elaborate command and rerun."
+}
+
+{
+    ID: SVA_BIND_ENABLE_SV_ERROR,
+    CODE_ID: SVA_BIND_ENABLE_SV_ERROR,
+    Severity: Error,
+    Primary: "Option -sva_bind_enable can not be used with sverilog."
+}
+
+{   ID: CONSTANT_WIDTH_MISMATCH,
+    CODE_ID: CONSTANT_WIDTH_MISMATCH,
+    Severity: Warning,
+    Primary: "Constant value '%s' bit width mismatch with '%s' bits of net '%s'."
+}
+{   ID: VALUE_WIDTH_MISMATCH,
+    CODE_ID: VALUE_WIDTH_MISMATCH,
+    Severity: Warning,
+    Primary: "Constant value '%s' bit width mismatch with specified width '%s'."
+}
+{   ID: CONSTANT_SYNTAX_ERROR,
+    CODE_ID: CONSTANT_SYNTAX_ERROR,
+    Severity: Error,
+    Primary: "Constant value '%s' is not a legal verilog constant.",
+    Secondary: "Constant value ignored for signal."
+}
+{   ID: CONSTANT_CONVERT_NYI,
+    CODE_ID: CONSTANT_CONVERT_NYI,
+    Severity: Error,
+    Primary: "Constant value '%s' format not yet supported.",
+    Secondary: "Please use a decimal or verilog number format. "
+}
+{   ID: CONSTANT_WIDTH_EXCESS,
+    CODE_ID: CONSTANT_WIDTH_EXCESS,
+    Severity: Error,
+    Primary: "Constant value '%s' exceeds the maximum range that can be represented.",
+    Secondary: "Constant value ignored for signal."
+}
+
+{   ID: XZ_SET_ON_SINGLE,
+    CODE_ID: XZ_SET_ON_SINGLE,
+    Severity: Error,
+    Primary: "'X' or 'Z' cannot be specified using scalar or single-bit syntax '%s'.",
+    Secondary: "Constant value ignored for signal."
+}
+{   ID: SET_CASE_ANALYSIS_Z,
+    CODE_ID: SET_CASE_ANALYSIS_Z,
+    Severity: Error,
+    Primary: "In the multi-bit syntax, valid bit constant values are '0', '1' and 'X'.",
+    Secondary: "Constant value ignored for signal."
+}
+{   ID: SET_CASE_ANALYSIS_ALL_XZ,
+    CODE_ID: SET_CASE_ANALYSIS_ALL_XZ,
+    Severity: Error,
+    Primary: "In the multi-bit syntax, all bits cannot be 'X' or 'Z'.",
+    Secondary: "Constant value ignored for signal."
+}
+
+{   ID: IGNORE_OPERATOR_PIN,
+    CODE_ID: IGNORE_OPERATOR_PIN,
+    Severity: Warning,
+    Primary: "Operator pin is not supported.",
+    Secondary: "Ignore the operator pin '%s'."
+}
+{   ID: NOT_SCA,
+    CODE_ID: NOT_SCA,
+    Severity: Warning,
+    Primary: "Signal '%s' has not been set by 'set_case_analysis'.",
+    Secondary: "Ignore the signal."
+}
+{   ID: NO_SIGNAL_SCA,
+    CODE_ID: NO_SIGNAL_SCA,
+    Severity: Warning,
+    Primary: "No signal has been set by 'set_case_analysis'."
+}
+{   ID: IGNORE_CMD,
+    CODE_ID: IGNORE_CMD,
+    Severity: Error,
+    Primary: "Command '%s' cannot be used after '%s' command.",
+    Secondary: "Ignore this command."
+}
+{   ID: CONST_PORT_ERROR,
+    CODE_ID: CONST_PORT_ERROR,
+    Severity: Error,
+    Primary: "Cannot set constant on port '%s' of %s hierscope."
+}
+{   ID: TCL_CMD_FAILED,
+    CODE_ID: TCL_CMD_FAILED,
+    Severity: Error,
+    Primary: "TCL command '%s' failed: '%s'"
+}
+{   ID: ASYNC_CMD_TERMINATE_FAILURE,
+    CODE_ID: ASYNC_CMD_TERMINATE_FAILURE,
+    Severity: Error,
+    Primary: "Asynchronous command '%s' termination failure: '%s'"
+}
+
+{   ID: WRONG_COV_OPT,
+    CODE_ID: WRONG_COV_OPT,
+    Severity: Error,
+    Primary: "Wrong option specified with -cov switch.",
+    Secondary: "Wrong option '%s' specified with -cov switch. Supported options are line, cond, tgl, fsm_state, fsm_trans, cg, all, none."
+}
+{   ID: WRONG_LLK_OPT,
+    CODE_ID: WRONG_LLK_OPT,
+    Severity: Error,
+    Primary: "Wrong option specified with -llk switch.",
+    Secondary: "Wrong option '%s' specified with -llk switch. Supported options are fsm_livelock, tgl_deadlock."
+}
+{   ID: WRONG_AEP_OPT,
+    CODE_ID: WRONG_AEP_OPT,
+    Severity: Error,
+    Primary: "Wrong option specified with -aep switch.",
+    Secondary: "Wrong option '%s' specified with -aep switch. Supported options are bounds_check, x_assign, arith_oflow, set_reset, full_case, parallel_case, floating_bus, multi_driver, conflict_driver, all, none."
+}
+{   ID: WRONG_INJECT_FAULT_OPT,
+    CODE_ID: WRONG_INJECT_FAULT_OPT,
+    Severity: Error,
+    Primary: "Wrong option specified with -inject_fault switch.",
+    Secondary: "Wrong option '%s' specified with -inject_fault switch. Supported options are RTL, Connectivity, all, none."
+}
+{   ID: CONFLICT_OPT_WITH_NONE,
+    CODE_ID: CONFLICT_OPT_WITH_NONE,
+    Severity: Error,
+    Primary: "Conflicting options specified with %s switch.",
+    Secondary: "No other option can be specified with 'none' option."
+}
+{   ID: NO_LINE_COND_COV_FOR_INT_UNR,
+    CODE_ID: NO_LINE_COND_COV_FOR_INT_UNR,
+    Severity: Warning,
+    Primary: "Line/Cond coverage not enabled.",
+    Secondary: "Intentional unreachability analysis has been turned on. However line/cond coverage has not been enabled using -cov line+cond switch. So it would be ignored."
+}
+{   ID: COV_NOT_SUPPORTED_FOR_VHDL,
+    CODE_ID: COV_NOT_SUPPORTED_FOR_VHDL,
+    Severity: Warning,
+    Primary: "Coverage not yet supported for VHDL.",
+    Secondary: "Coverage flow is not yet supported for VHDL. So VHDL portion(s) of the design would be ignored from the coverage analysis."
+}
+{   ID: INT_UNR_STYLE,
+    CODE_ID: INT_UNR_STYLE,
+    Severity: Info,
+    Primary: "Intentional analysis will be done %s ."
+}
+{   ID: INT_UNR_STYLE_IGNORED,
+    CODE_ID: INT_UNR_STYLE_IGNORED,
+    Severity: Warning,
+    Primary: "Intentional analysis is not enabled using app var fml_cov_enable_int_unr.",
+    Secondary: "Hence app var fml_cov_int_unr_style would be ignored."
+}
+{   ID: MOST_AEP_NOT_SUPPORTED_FOR_VHDL,
+    CODE_ID: MOST_AEP_NOT_SUPPORTED_FOR_VHDL,
+    Severity: Warning,
+    Primary: "Apart from bus checks, bounds check and xAssign no other AEP is supported yet for VHDL. ",
+    Secondary: "For unsupported AEPs VHDL portion(s) of the design would be ignored from the AEP analysis. Use 'fml_enable_vhdl_bus_checks' application variable to enable bus check AEPs for VHDL which is otherwise disabled by default."
+}
+{   ID: TOGGLE_COV_NOT_SUPPORTED_FOR_VHDL,
+    CODE_ID: TOGGLE_COV_NOT_SUPPORTED_FOR_VHDL,
+    Severity: Warning,
+    Primary: "Toggle coverage not yet supported for VHDL.",
+    Secondary: "Toggle coverage flow is not yet supported for VHDL. So VHDL portion(s) of the design would be ignored from the toggle coverage analysis."
+}
+{   ID: FSM_COV_NOT_SUPPORTED_FOR_VHDL,
+    CODE_ID: FSM_COV_NOT_SUPPORTED_FOR_VHDL,
+    Severity: Warning,
+    Primary: "FSM coverage not yet supported for VHDL.",
+    Secondary: "FSM coverage flow is not yet supported for VHDL. So VHDL portion(s) of the design would be ignored from the FSM coverage analysis."
+}
+{	ID: CMD_MUTEX_OPTION,
+	CODE_ID: CMD_MUTEX_OPTION,
+	Severity: Error,
+	Primary: "In command '%s', '-%s' and '-%s' are mutually exclusive.",
+	Secondary: "Please use correct combination of options."
+}
+
+{	ID: CMD_OPTION_MISSING,
+	CODE_ID: CMD_OPTION_MISSING,
+	Severity: Error,
+	Primary: "Please specify '%s' for '%s'."
+}
+
+{	ID: CMD_OPTION_EMPTY,
+	CODE_ID: CMD_OPTION_EMPTY,
+	Severity: Error,
+ 	Primary: "Empty element list",
+ 	Secondary: "In command '%s', value for list '-%s' must have at least one element. \n"
+}
+
+{	ID: INVALID_OBJ_SET_MODE,
+	CODE_ID: INVALID_OBJ_SET_MODE,
+	Severity: Warning,
+ 	Primary: "Invalid object specified in set_mode command",
+ 	Secondary: "Invalid objects '%s' specified in set_mode command are ignored."
+}
+
+{	ID: INVALID_OBJ_REPORT_MODE,
+	CODE_ID: INVALID_OBJ_REPORT_MODE,
+	Severity: Warning,
+ 	Primary: "Invalid object specified in report_mode command",
+ 	Secondary: "Invalid objects '%s' specified in report_mode command are ignored."
+}
+
+{	ID: INVALID_OBJ_RESET_MODE,
+	CODE_ID: INVALID_OBJ_RESET_MODE,
+	Severity: Warning,
+ 	Primary: "Invalid object specified in reset_mode command",
+ 	Secondary: "Invalid objects '%s' specified in reset_mode command are ignored."
+}
+
+{	ID: UNDEFINED_CELL_MODE,
+	CODE_ID: UNDEFINED_CELL_MODE,
+	Severity: Warning,
+ 	Primary: "Invalid mode name specified in set_mode command",
+ 	Secondary: "Mode name '%s' specified in set_mode command is not defined for Instance '%s'."
+}
+
+{   ID: IGNORE_INPUT_OPERATOR_PIN,
+    CODE_ID: IGNORE_INPUT_OPERATOR_PIN,
+    Severity: Warning,
+    Primary: "Input Operator pin is not supported.",
+    Secondary: "Ignore input operator pin '%s'."
+}
+{   ID: READ_COVDB_NOT_SUPPORTED_WITH_LLK_DLK,
+    CODE_ID: READ_COVDB_NOT_SUPPORTED_WITH_LLK_DLK,
+    Severity: Warning,
+    Primary: "READ_COVDB not supported with livelock and deadlock.",
+    Secondary: "The command read_covdb is not supported when livelock-deadlock or fsm_ssd AEPs are enabled. So read_covdb command would be ignored."
+}
+{   ID: READ_COVDB_NOT_SUPPORTED_WITH_FSM_SSD,
+    CODE_ID: READ_COVDB_NOT_SUPPORTED_WITH_FSM_SSD,
+    Severity: Warning,
+    Primary: "Fsm single state deadlock (SSD) not supported with READ_COVDB.",
+    Secondary: "So -aep fsm_ssd switch would be ignored."
+}
+{   ID: FSM_SSD_SKIPPED_READ_COVDB,
+    CODE_ID: FSM_SSD_SKIPPED_READ_COVDB,
+    Severity: Warning,
+    Primary: "Fsm single state deadlock (SSD) not supported with READ_COVDB.",
+    Secondary: "So -aep all switch will exclude fsm_ssd."
+}
+
+{   ID: IGNORE_CHECK_LIB_OPT,
+    CODE_ID: IGNORE_CHECK_LIB_OPT,
+    Severity: Warning,
+    Primary: "-all is asserted in check_hdl_lib.",
+    Secondary: "-all will override -lib and -module."
+}
+
+{	ID: TCL_FILE_TO_BE_SOURCED_BEFORE_CHECK_CDC_DOESNT_EXIST,
+	CODE_ID: TCL_FILE_TO_BE_SOURCED_BEFORE_CHECK_CDC_DOESNT_EXIST,
+	Severity: Warning,
+	Primary: "Tcl file '%s' provided with SNPS_VCCDC_INTERNAL_SOURCE_TCL_BEFORE_CHECK_CDC env variable doesn't exist."
+}
+
+{	ID: DESIGN_READ_NOT_NETLIST,
+	CODE_ID: DESIGN_READ_NOT_NETLIST,
+	Severity: Warning,
+	Primary: "Design was not read in using the -netlist switch. Verilog netlist will not be written out for the abstracted module.",
+	Secondary: "'write_verilog_abstract_model' command will be ignored."
+}
+
+{	ID: READ_ABSTRACT_MMODEL,
+	CODE_ID: READ_ABSTRACT_MODEL,
+	Severity: Info,
+	Primary: "Please use the abstract verilog model of the modules specified in 'set_verilog_abstract_model' command to elaborate the design."
+}
+
+{	ID: SHOULD_AFTER_DESIGN_LOADED,
+	CODE_ID: SHOULD_AFTER_DESIGN_LOADED,
+	Severity: Error,
+	Primary: "%s should be used after design is loaded."
+}
+
+{	ID: SHOULD_AFTER_CHECK_CDC,
+	CODE_ID: SHOULD_AFTER_CHECK_CDC,
+	Severity: Error,
+	Primary: "%s should be used after check_cdc is run."
+}
+
+{
+	ID: TOP_NOT_SPECIFIED,
+	CODE_ID: TOP_NOT_SPECIFIED,
+	Severity: Warning,
+	Primary: "Top module is not specified, hence design will be only analyzed, not elaborated."
+
+}
+
+{	ID: DESIGN_OBJ_NOTFOUND,
+	CODE_ID: DESIGN_OBJ_NOTFOUND,
+	Severity: Error,
+	Primary: "Design object %s could not be found in the design"
+}
+
+{	ID: WRAPPER_TOP_INTERFACE_NAME_ERROR,
+	CODE_ID: WRAPPER_TOP_INTERFACE_NAME_ERROR,
+	Severity: Error,
+	Primary: "Error with specifying '%s' as interface name, modport name is not permitted"
+}
+
+{	ID: INTERFACE_IDENTIFIER_NAME_DUPLICATE,
+	CODE_ID: INTERFACE_IDENTIFIER_NAME_DUPLICATE,
+	Severity: Error,
+	Primary: "Interface identifier name '%s' already exists"
+}
+
+{	ID: WRAPPER_TOP_INTERFACE_NOT_FOUND,
+	CODE_ID: WRAPPER_TOP_INTERFACE_NOT_FOUND,
+	Severity: Error,
+	Primary: "Cannot find top-interface info for interface wrapper, use command add_top_interface"
+}
+
+{	ID: WRAPPER_TOP_PORT_NOT_FOUND,
+	CODE_ID: WRAPPER_TOP_PORT_NOT_FOUND,
+	Severity: Error,
+	Primary: "Cannot find top-port info for interface wrapper, use command connect_top_port"
+}
+
+{	ID: INTERFACE_NOT_FOUND,
+	CODE_ID: INTERFACE_NOT_FOUND,
+	Severity: Error,
+	Primary: "Cannot find interface '%s', try use command add_top_interface"
+}
+
+{	ID: PARAM_SYNTAX_ERR,
+ 	CODE_ID: PARAM_SYNTAX_ERR,
+	Severity: Error,
+	Primary: "Syntax error in parameters '%s'"
+}
+
+{	ID: WRAPPER_TOP_PORT_NOT_FOUND_WARN,
+	CODE_ID: WRAPPER_TOP_PORT_NOT_FOUND_WARN,
+	Severity: Warning,
+	Primary: "Cannot find top-port info for interface wrapper, no interface wrapper will be auto created"
+}
+
+{	ID: DONOT_COMPILE_SPECIFIED,
+	CODE_ID: DONOT_COMPILE_SPECIFIED,
+	Severity: Warning,
+	Primary: "Option -donot_compile specified, so interface wrapper will not be loaded"
+}
+
+{	ID: AUTO_LOAD_INTERFACE_WRAPPER,
+	CODE_ID: AUTO_LOAD_INTERFACE_WRAPPER,
+	Severity: Info,
+	Primary: "Load interface wrapper '%s', current top level design has changed to '%s'"
+}
+
+{	ID: SV_KEYWORD_CONFLICT,
+	CODE_ID: SV_KEYWORD_CONFLICT,
+	Severity: Error,
+	Primary: "String '%s' is system verilogr reserved keyword, it should not be used here"
+}
+
+{
+   ID:  CMD_OBJECT_NONEXIST,
+   CODE_ID:CMD_OBJECT_NONEXIST,
+   Severity: Error,
+   Primary: "Object(s) not found",
+   Secondary: "Object(s) '%s' specified in the command '%s' does not exist"
+}
+
+{
+   ID:  CMD_OBJECT_NONRESET,
+   CODE_ID:CMD_OBJECT_NONRESET,
+   Severity: Error,
+   Primary: "Object(s) not found",
+   Secondary: "Object(s) '%s' specified in the command '%s' is not %s reset signal defined using '%s' command"
+}
+
+{
+   ID:  CMD_EMPTY_VALUE,
+   CODE_ID:CMD_EMPTY_VALUE,
+   Severity: Error,
+   Primary: "No valid value specified with switch '%s' in command '%s'",
+   Secondary: "Ignoring command and proceeding"
+}
+
+{
+   ID:  CMD_REDUNDANT_VALUE,
+   CODE_ID:CMD_REDUNDANT_VALUE,
+   Severity: Warning,
+   Primary: "Redundant value(s) '%s' passed with switch %s in command '%s'",
+   Secondary: "Ignoring value(s) and proceeding"
+}
+
+{
+   ID:  RESET_ORDER_CYCLE,
+   CODE_ID:RESET_ORDER_CYCLE,
+   Severity: Error,
+   Primary: "Cyclic order of resets specified using command '%s'",
+   Secondary: "Please correct following cycle(s) in setup and reinvoke command:\n%s"
+}
+
+{
+   ID: CMD_SWITCH_MISSING,
+   CODE_ID: CMD_SWITCH_MISSING,
+   Severity: Error,
+   Primary: "Missing switch for command '%s'",
+   Secondary: "Command should be spefified with switch %s"
+}
+
+{
+   ID:  MODULE_INVALID_PORT,
+   CODE_ID:MODULE_INVALID_PORT,
+   Severity: Error,
+   Primary: "Port '%s' specified with switch '%s' in command '%s' is not a valid %sport for module '%s'",
+   Secondary: "Please provide valid port and reinvoke the command"
+}
+
+{
+   ID:  DUPLICATE_RDC_SYNCHRONIZER,
+   CODE_ID:DUPLICATE_RDC_SYNCHRONIZER,
+   Severity: Warning,
+   Primary: "Reset domain synchronizer defined on module '%s' has already been defined before using command '%s'",
+   Secondary: "Proceeding analysis with the first definition"
+}
+
+{
+   ID: SHOULD_AFTER_CLOCK_SETUP,
+   CODE_ID: SHOULD_AFTER_CLOCK_SETUP,
+   Severity: Error,
+   Primary: "%s should be used after clock setup is done [check_cdc -type setup]."
+}
+
+{
+   ID: CHECK_ALREADY_RUN,
+   CODE_ID: CHECK_ALREADY_RUN,
+   Severity: Error,
+   Primary: "%s has already been run. Command will not be effective as re-entrant mode is not supported.",
+   Secondary: "Please start a different session and run setup and check afresh"
+}
+
+{
+  ID       : CER_HOME_MISSING,
+  CODE_ID  : CER_HOME_MISSING,
+  Severity : Error,
+  Primary  : "Valid CER_HOME environment variable should be set. Else -inject_fault switch will not have any effect and fta analysis cannot be done."
+}
+{
+  ID       : NO_SVA_FTA,
+  CODE_ID  : NO_SVA_FTA,
+  Severity : Warning,
+  Primary  : "The switch -sva is not given. However -inject_fault is specified. If you want to do Formal Testbench Analysis on source SVA properties then please pass -sva switch with read_file/elaborate command. Else source SVA properties would not be considered for fta analysis."
+}
+{
+  ID       : CER_HDL_FILES_MISSING,
+  CODE_ID  : CER_HDL_FILES_MISSING,
+  Severity : Error,
+  Primary  : "Please provide the file list on which you would like to inject fault. You would need to create the file certitude_hdl_files.cer in current working directory and specify the file list information using the format %s"
+}
+{
+  ID       : CER_CONFIG_FILE_MISSING,
+  CODE_ID  : CER_CONFIG_FILE_MISSING,
+  Severity : Error,
+  Primary  : "Please provide the certitude configuration file. You would need to create the file certitude_config.cer in current working directory and specify the configurations using the formal %s"
+}
+
+{   ID: MULTI_STEP_FTA_APPP_VAR_MISSING,
+    CODE_ID: MULTI_STEP_FTA_APPP_VAR_MISSING,
+    Severity: Error,
+    Primary: "For invoking fault injection in analyze/elaborate flow please set the app var fml_multi_step_fta_flow to true at the beginning and try again."
+}
+
+{
+    ID: NO_READ_PERMISSION,
+    CODE_ID: NO_READ_PERMISSION,
+    Severity: Warning,
+    Primary: "No read permission for '%s'."
+}
+
+{
+    ID:     DIR_NOT_EXIST,
+    CODE_ID: DIR_NOT_EXIST,
+    Severity: Warning,
+    Primary: "Directory '%s' does not exist."
+}
+
+{
+    ID       : APP_VAR_COMPATIBILITY,
+    CODE_ID  : APP_VAR_COMPATIBILITY,
+    Severity : Info,
+    Primary  : "The app-var 'enable_lp_abstraction_marking' has been set. This is for LowPower only and would cause unexpected behavior if used along with other tools.",
+    Secondary : "Please make sure to unset the app-var after abstraction if other tools are to be used in the same run."
+}
+
+{	ID       : VNR_ABSTRACT_MODEL_IGNORED,
+	CODE_ID  : VNR_ABSTRACT_MODEL_IGNORED,
+	Severity : Error,
+	Primary  : "Linking of abstract model using 'netlist' flow is not yet supported. The abstract models specified through 'set_abstract_model' command(s) will be ignored."
+}
+
+{	ID       : ABSTRACT_MODEL_IGNORED,
+	CODE_ID  : ABSTRACT_MODEL_IGNORED,
+	Severity : Error,
+	Primary  : "Command 'set_abstract_model' defined with module '%s' and path '%s' is ignored. Ensure that the path exists and the relevant abstraction files exist in the path."
+}
+
+{	ID       : ABSTRACT_MODEL_LEAFCELL,
+	CODE_ID  : ABSTRACT_MODEL_LEAFCELL,
+	Severity : Warning,
+	Primary  : "Command 'set_verilog_abstract_model' is defined with a leaf cell/black box '%s' as a SAM model. Please ensure this is intended."
+}
+
+{	ID       : ABSTRACT_MODEL_MODE_IGNORED,
+	CODE_ID  : ABSTRACT_MODEL_MODE_IGNORED,
+	Severity : Error,
+	Primary  : "Command 'set_abstract_model' defined with module '%s', mode '%s' and path '%s' is ignored. Ensure that the path exists and the relevant abstraction files exist in the path."
+}
+
+
+{	ID       : ABSTRACT_MODEL_MODEMAP_INVALID,
+	CODE_ID  : ABSTRACT_MODEL_MODEMAP_INVALID,
+	Severity : Error,
+	Primary  : "Invalid abstract model path '%s' specified through 'set_abstract_model' command for module '%s' and mode '%s'. Ensure that the path exists and the relevant abstraction mapping signature file in the path is not corrupted."
+}
+
+{	ID       : ABSTRACT_MODEL_MAP_INVALID,
+	CODE_ID  : ABSTRACT_MODEL_MAP_INVALID,
+	Severity : Error,
+	Primary  : "Invalid abstract model path '%s' specified through 'set_abstract_model' command for module '%s'. Ensure that the path exists and the relevant abstraction mapping signature file in the path is not corrupted."
+}
+
+{	ID       : ABSTRACT_MODEL_DUPLICATE_INSTMAP,
+	CODE_ID  : ABSTRACT_MODEL_DUPLICATE_INSTMAP,
+	Severity : Error,
+	Primary  : "Duplicate mapping provided for instance '%s' with module  '%s' through command  'set_abstract_model'. This mapping will be ignored. Ensure that there is no duplicate entry previously defined for the same instance."
+}
+
+{	ID       : ABSTRACT_MODEL_PARAMBLOCK_NOINSTMAP,
+	CODE_ID  : ABSTRACT_MODEL_PARAMBLOCK_NOINSTMAP,
+	Severity : Warning,
+	Primary  : "Abstract model for paramterized module '%s' is mapped to model in path '%s' without any instance specification. This abstraction was generation using paramter value combination '%s'. Ensure that in the design all instances of module '%s' are instantiated using these paramter value combination. Otherwise, specify the instance binding to avoid incorrect linking of instances with different parameter values."
+}
+
+{   ID       : ELAB_ABSTRACTMODEL_OPT_DISABLED,
+    CODE_ID  : ELAB_ABSTRACTMODEL_OPT_DISABLED,
+    Severity : Warning,
+    Primary  : "Design elaboration optimization is disabled for abstract model function module '%s' as instance specific binding is used. If all instances of module '%s' is mapped to all required abstract models, use 'set_blackbox -designs %s' to optimize design elaboration time. "
+}
+
+{	ID       : ABSTRACT_MODEL_PARAM_MISMATCH,
+	CODE_ID  : ABSTRACT_MODEL_PARAM_MISMATCH,
+	Severity : Error,
+	Primary  : "Parameter values for instance '%s' do not match for any SAM for parameterized module '%s'. Ensure that SAM model is also generated for same parameter combination as with this instance for proper linking."
+}
+
+{
+    ID       : ABSTRACT_MODEL_DUPLICATE_MODMAP,
+	CODE_ID  : ABSTRACT_MODEL_DUPLICATE_MODMAP,
+	Severity : Error,
+	Primary  : "Duplicate mapping provided for module  '%s' through command  'set_abstract_model'. This mapping will be ignored. Ensure that there is no duplicate entry previously defined for the same module."
+}
+
+{
+    ID       : ABSTRACT_MODEL_DUPLICATE_MODEINSTMAP,
+	CODE_ID  : ABSTRACT_MODEL_DUPLICATE_MODEINSTMAP,
+	Severity : Error,
+	Primary  : "Duplicate mapping provided for instance  '%s' with mode '%s' through command  'set_abstract_model'. This mapping will be ignored. Ensure that there is no duplicate entry previously defined for the same instance with different mode."
+}
+
+
+{	ID       : ABSTRACT_MODEL_DUPLICATE_PATHMAP,
+	CODE_ID  : ABSTRACT_MODEL_DUPLICATE_PATHMAP,
+	Severity : Error,
+	Primary  : "Duplicate mapping provided for path '%s' with module '%s' through command  'set_abstract_model'. Previously, mapping was done for module '%s'. This mapping will be ignored. Ensure that there is no duplicate entry previously defined for the same module."
+}
+
+{
+    ID       : ABSTRACT_MODEL_DUPLICATE_INSTPATHMAP,
+	CODE_ID  : ABSTRACT_MODEL_DUPLICATE_INSTPATHMAP,
+	Severity : Error,
+	Primary  : "Duplicate mapping provided for instance '%s' with path '%s' through command  'set_abstract_model'. Previously, mapping was done for path '%s'. This mapping will be ignored. Ensure that there is no duplicate entry previously defined for the same module."
+}
+
+
+{
+    ID       : ABSTRACT_MODEL_DIR_CORRUPT,
+	CODE_ID  : ABSTRACT_MODEL_DIR_CORRUPT,
+	Severity : Warning,
+	Primary  : "Corrupted SAM model directory '%s' - there is no valid abstraction present in the directory."
+}
+
+{
+    ID       : ABSTRACT_MODEL_DUPLICATE_PARAMPATHMAP,
+	CODE_ID  : ABSTRACT_MODEL_DUPLICATE_PARAMPATHMAP,
+	Severity : Error,
+	Primary  : "Duplicate mapping provided for parameterized module '%s' and specific parameter set through command 'set_abstract_model' with path '%s'. Previously, mapping was done for path '%s'. This mapping will be ignored. Ensure that there is no duplicate entry previously defined for the same module."
+}
+
+
+{	ID       : ABSTRACT_MODEL_UNRESOLVED,
+	CODE_ID  : ABSTRACT_MODEL_UNRESOLVED,
+	Severity : Warning,
+	Primary  : "Abstract model cannot be resolved for module '%s'"
+}
+
+{	ID       : ABSTRACT_MODEL_INST_UNRESOLVED,
+	CODE_ID  : ABSTRACT_MODEL_INST_UNRESOLVED,
+	Severity : Warning,
+	Primary  : "Abstract model cannot be resolved for instance '%s' of module '%s'."
+}
+
+{	ID       : ABSTRACT_MODEL_MAP_MISSING,
+	CODE_ID  : ABSTRACT_MODEL_MAP_MISSING,
+	Severity : Warning,
+	Primary  : "Design has abstract models present. However, abstract model mapping was not provided. It may be possible that all the instances of abstract models are not linked properly and hence verification may not be complete. Ensure that abstract models are mapped through 'set_abstract_model' command."
+}
+
+{
+    ID       : CMD_IGNORED_MODULE_MISSING,
+    CODE_ID  : CMD_IGNORED_MODULE_MISSING,
+    Severity : Error,
+    Primary  : "Verilog module '%s' not found under the current design hierarchy. Command '%s' will be ingored. Ensure that the design is properly compiled and elaborated."
+}
+
+{
+  ID       : EXCLUSION_CROSSFEED_LINE_SVA_MISSING,
+  CODE_ID  : EXCLUSION_CROSSFEED_LINE_SVA_MISSING,
+  Severity : Warning,
+  Primary  : "Exclusion crossfeed requested, but both line coverage and sva must be enabled for that."
+}
+
+{
+  ID       : CDC_SPYGLASS_MODE_TURN_OFF_NOT_SUPPORTED,
+  CODE_ID  : CDC_SPYGLASS_MODE_TURN_OFF_NOT_SUPPORTED,
+  Severity : Warning,
+  Primary  : "app_var %s can only be set to true."
+}
+
+{
+  ID       : SCA_NETS_WILL_DISALLOWED,
+  CODE_ID  : SCA_NETS_WILL_DISALLOWED,
+  Severity : Warning,
+  Primary  : "Set_case_analysis on nets will be disallowed from the next release."
+}
+
+
+{
+  ID       : TCL_COMMAND_FAILED,
+  CODE_ID  : TCL_COMMAND_FAILED,
+  Severity : Warning,
+  Primary  : "'%s' command failed."
+}
+
+{
+  ID       : GOAL_NOT_DEFINED,
+  CODE_ID  : GOAL_NOT_DEFINED,
+  Severity : Warning,
+  Primary  : "Goal name '%s' is not defined. Goal ignored, running all related checks."
+}
+
+
+{
+  ID       : INVALID_GOAL_NAME,
+  CODE_ID  : INVALID_GOAL_NAME,
+  Severity : Error,
+  Primary  : "Goal name '%s' is not valid.  The name must be a valid tcl identifier."
+}
+
+
+{
+  ID       : ERR_COUNT_REACHED,
+  CODE_ID  : ERR_COUNT_REACHED,
+  Severity : Info,
+  Primary  : "Maximum error count which is set using 'set_message_error_action' is reached. Exiting the run."
+}
+
+{
+	ID       : ABSTRACT_MODEL_GEN,
+	CODE_ID  : ABSTRACT_MODEL_GEN,
+	Severity : Info,
+	Primary  : "Abstract info related to '%s' for design '%s' is saved in file '%s'."
+}
+
+{
+	ID       : ABSTRACT_MODEL_DIR_EXISTS,
+	CODE_ID  : ABSTRACT_MODEL_DIR_EXISTS,
+	Severity : Warning,
+	Primary  : "Abstract info already exists in directory '%s' - previous content will be overwritten."
+}
+
+{
+	ID       : ABSTRACT_VLOG_FILE_EXISTS,
+	CODE_ID  : ABSTRACT_VLOG_FILE_EXISTS,
+	Severity : Info,
+	Primary  : "Abstract verilog file, '%s' already exists - previous content will be overwritten."
+}
+
+{
+	ID       : ABSTRACT_DEBUG_DIR_EXISTS,
+	CODE_ID  : ABSTRACT_DEBUG_DIR_EXISTS,
+	Severity : Info,
+	Primary  : "Abstract info already exists in directory '%s' - previous content will be overwritten."
+}
+
+{
+	ID       : ABSTRACT_DEBUG_DIR_INVALID,
+	CODE_ID  : ABSTRACT_DEBUG_DIR_INVALID,
+	Severity : Info,
+	Primary  : "Abstract info already exists in directory '%s' - previous content will be overwritten."
+}
+
+{
+	ID       : ABSTRACT_MODEL_EMPTY,
+	CODE_ID  : ABSTRACT_MODEL_EMPTY,
+	Severity : Info,
+	Primary  : "Empty data model for abstraction - no abstract model data will be written on disk. Ensure that constraints are defined correctly and design data including the constraints are read correctly for generating the abstract model."
+}
+
+{
+	ID       : ABSTRACT_MODEL_DIR_INVALID,
+	CODE_ID  : ABSTRACT_MODEL_DIR_INVALID,
+	Severity : Info,
+	Primary  : "The designated directory '%s' for abstract model output data cannot be created"
+}
+
+{
+	ID       : ABSTRACT_VLOG_FILE_INVALID,
+	CODE_ID  : ABSTRACT_VLOG_FILE_INVALID,
+	Severity : Error,
+	Primary  : "Abstract verilog file, '%s' cannot be created",
+    Secondary: "Please specify a valid file name."
+}
+
+
+{   ID: ATE_FTA_NOT_SUPPORTED,
+    CODE_ID: ATE_FTA_NOT_SUPPORTED,
+    Severity: Warning,
+    Primary: "Automatic Testcase Extraction (ATE) is currently not supported with Formal Testbench Analysis (FTA).",
+    Secondary: "Please unset the environment variables SNPS_VCS_ATE_COLLECT and SNPS_VCS_ATE_BUILD to avoid seeing this warning."
+}
+
+{   ID: ATE_FCA_NOT_SUPPORTED,
+    CODE_ID: ATE_FCA_NOT_SUPPORTED,
+    Severity: Warning,
+    Primary: "Automatic Testcase Extraction (ATE) is currently not supported with Formal Coverage Analysis (FCA).",
+    Secondary: "Please unset the environment variables SNPS_VCS_ATE_COLLECT and SNPS_VCS_ATE_BUILD to avoid seeing this warning."
+}
+
+{	ID: MUTUALLY_EXCLUSIVE_OPTION,
+        CODE_ID: MUTUALLY_EXCLUSIVE_OPTION,
+        Severity: Error,
+        Primary: "Option's' %s and %s are mutually exclusive.",
+        Secondary: "Please use correct combination of options."
+}
+
+{	ID: INVALID_WAIVER_NAME,
+	CODE_ID: INVALID_WAIVER_NAME,
+	Severity: Error,
+	Primary: "Waiver name (%s) contains invalid characters.",
+	Secondary: "Waiver names are constrained to the following character set: [a-zA-Z0-9_][a-zA-Z0-9_$-]*."
+}
+
+{	ID: ILLEGAL_VID,
+        CODE_ID: ILLEGAL_VID,
+        Severity: Error,
+        Primary: "The violation id specified '%s' is invalid.",
+        Secondary: "Please correct this id and try again."
+}
+
+{	ID: IGNORED_OPTION,
+	CODE_ID: IGNORED_OPTION,
+	Severity: Warning,
+	Primary: "Option's' '%s' ignored when '%s' %s specified.",
+	Secondary: "Please use correct combination of options."
+}
+
+{       ID: WAIVE_READ_MUTEX_OPTION,
+	CODE_ID: WAIVE_READ_MUTEX_OPTION,
+	Severity: Error,
+	Primary: "waive_read command modes 'add', 'append', 'delete', 'delete_all' and 'tcl' are mutually exclusive.",
+	Secondary: "Please specify only one mode per waive_read command invocation."
+}
+
+{	ID: WAIVE_READ_BAD_OPTION,
+	CODE_ID: WAIVE_READ_BAD_OPTION,
+	Severity: Error,
+	Primary: "waive_read option '%s' is only valid in mode(s) '%s'.",
+	Secondary: "Re-invoke the waive_read command without this option."
+}
+
+{	ID: WAIVE_READ_BAD_COMB,
+	CODE_ID: WAIVE_READ_BAD_COMB,
+	Severity: Error,
+	Primary: "waive_read option '%s' cannot be used with mode(s) '%s'.",
+	Secondary: "Re-invoke the waive_read command without this option."
+}
+
+{	ID: WAIVE_READ_REQUIRES_OPTION,
+	CODE_ID: WAIVE_READ_REQUIRES_OPTION,
+	Severity: Error,
+	Primary: "waive_read '%s' mode must include violation selection option(s).",
+	Secondary: "Re-issue this command with the 'tag', 'id', 'family', 'severity' and/or 'filter' specifications."
+}
+
+{	ID: WAIVE_READ_FORCE,
+	CODE_ID: WAIVE_READ_FORCE,
+	Severity: Error,
+	Primary: "The -force option may only be used when adding a new waiver.",
+	Secondary: "Re-issue this command without the -force option."
+}
+
+{       ID: CONFIGURE_TAG_MUTEX_OPTION,
+	CODE_ID: CONFIGURE_TAG_MUTEX_OPTION,
+	Severity: Error,
+	Primary: "Command modes 'tag ', 'clear' and 'tcl' are mutually exclusive.",
+	Secondary: "Please specify only one mode per command invocation."
+}
+
+{	ID: CONFIGURE_TAG_BAD_OPTION,
+	CODE_ID: CONFIGURE_TAG_BAD_OPTION,
+	Severity: Error,
+	Primary: "Command option '%s' is only valid in mode(s) '%s'.",
+	Secondary: "Re-invoke the command without this option."
+}
+
+{	ID: CONFIGURE_TAG_MISSING_OPTION,
+	CODE_ID: CONFIGURE_TAG_MISSING_OPTION,
+	Severity: Error,
+	Primary: "Command option '%s' required in mode(s) '%s'.",
+	Secondary: "Re-invoke the command with (at least) one of these options."
+}
+
+{
+    ID:READ_VHDL_WITH_NETLIST_NOT_SUPPORTED,
+    CODE_ID: READ_VHDL_WITH_NETLIST_NOT_SUPPORTED,
+    Severity: Error,
+    Primary: "read_vhdl command does not support -netlist option."
+}
+
+{
+    ID: NOT_HONORED_AFTER_DESIGN_READ,
+    CODE_ID: NOT_HONORED_AFTER_DESIGN_READ,
+    Severity: Warning,
+    Primary: "%s app_var not honored after design read."
+}
+
+{
+	ID: BLACKBOX_NOT_FOUND,
+	CODE_ID: BLACKBOX_NOT_FOUND,
+	Severity: Error,
+	Primary: "There has to be atleast 1 black-box to remove."
+}
+
+{
+    ID: READ_FILE_FAIL,
+	CODE_ID: READ_FILE_FAIL,
+	Severity: Error,
+	Primary: "Fail to read file %s."
+}
+
+}
+
+
+{ Category:SDC
+
+// Add SDC related message here, using the syntax of following dummy message
+
+{   ID: SDC_INVALIDLIBPIN_SDT,
+    CODE_ID:    SDC_INVALIDLIBPIN_SDT,
+    Severity: Error,
+    Primary: "Cannot find pin '%s' on library cell '%s' \n"
+}
+
+{   ID: SDC_INVALIDCELLPIN_SDT,
+    CODE_ID:    SDC_INVALIDCELLPIN_SDT,
+    Severity: Error,
+    Primary: "Cannot find pin '%s' on cell '%s'\n"
+}
+
+{   ID: SDC_OPTIONS_INCOMPLETE,
+    CODE_ID:    SDC_OPTIONS_INCOMPLETE,
+    Severity: Error,
+    Primary: "SDC command options incomplete",
+    Secondary: "Cannot specify command option '%s' without '%s' in command '%s' \n"
+}
+
+{
+   ID:  SDC_OBJECT_NONEXIST,
+   CODE_ID:SDC_OBJECT_NONEXIST,
+   Severity: Error,
+   Primary: "Object(s) not found",
+   Secondary: "Object(s) '%s' specified in the sdc command '%s' does not exist\n"
+}
+
+{
+   ID:  SRC_LIST_NOTMATCHED,
+   CODE_ID:SRC_LIST_NOTMATCHED,
+   Severity: Error,
+   Primary: "Nothing matched for source list\n"
+}
+
+{
+   ID:  CLOCK_WITHOUT_SOURCES,
+   CODE_ID: CLOCK_WITHOUT_SOURCES,
+   Severity: Warning,
+   Primary: "Creating clock named '%s' with no sources.\n"
+}
+
+{
+   ID:  SDC_OBJECT_INVALID,
+   CODE_ID:SDC_OBJECT_INVALID,
+   Severity: Warning,
+   Primary: "Object(s) invalid",
+   Secondary: "Object(s) '%s' specified in the sdc command '%s' is invalid\n"
+}
+
+{
+   ID:  SDC_DUTYCYCLE_INVALID,
+   CODE_ID:SDC_DUTYCYCLE_INVALID,
+   Severity: Error,
+   Primary: "Object(s) not valid",
+   Secondary: "Duty Cycle specified in the sdc command '%s' is a negative value.\n"
+}
+
+{
+   ID:  SDC_CLKNAME_MISSING,
+   CODE_ID:SDC_CLKNAME_MISSING,
+   Severity: Error,
+   Primary: "SDC clock name Missing",
+   Secondary: "Must specify one of these options '%s' or '%s' in command '%s' \n"
+}
+
+{
+   ID:  SDC_RSTNAME_MISSING,
+   CODE_ID:SDC_RSTNAME_MISSING,
+   Severity: Error,
+   Primary: "SDC reset name Missing",
+   Secondary: "Must specify one of these options '%s' or '%s' in command '%s' \n"
+}
+
+{
+   ID:  SDC_CLKGRP_INVALID,
+   CODE_ID:SDC_CLKGRP_INVALID,
+   Severity: Error,
+   Primary: "Invalid clock group command",
+   Secondary: " '%s' \n"
+}
+
+{
+   ID:  SDC_CLKCHECK_INVALID,
+   CODE_ID:SDC_CLKCHECK_INVALID,
+   Severity: Error,
+   Primary: "Invalid clock check command",
+   Secondary: " '%s' \n"
+}
+
+{
+   ID:  SDC_EMPTY_CLKGRP,
+   CODE_ID:SDC_EMPTY_CLKGRP,
+   Severity: Error,
+   Primary: "Empty clock groups found",
+   Secondary: "Detected '%d' empty clock groups\n"
+}
+
+{
+   ID:  SDC_CLK_NOTFOUND,
+   CODE_ID:SDC_CLK_NOTFOUND,
+   Severity: Error,
+   Primary: "SDC clock not found",
+   Secondary: "SDC clock '%s' specified in SDC command '%s' does not exist \n"
+}
+
+{
+   ID:  TWO_CLCOKS_REQUIRED,
+   CODE_ID:TWO_CLCOKS_REQUIRED,
+   Severity: Error,
+   Primary: "2 SDC clocks required",
+   Secondary: "SDC command '%s'expects 2 clocks \n"
+}
+
+{
+   ID:  SAME_CLOCK_GIVEN,
+   CODE_ID:SAME_CLOCK_GIVEN,
+   Severity: Error,
+   Primary: "Same SDC clock given",
+   Secondary: "SDC command '%s'expects 2 distinct clocks \n"
+}
+
+{
+   ID:  CLKPROP_NO_CLK,
+   CODE_ID:CLKPROP_NO_CLK,
+   Severity: Error,
+   Primary: "No clock found in the SDC file",
+   Secondary: " SDC files does not have any create_clock or create_generated_clock command."
+}
+
+{
+   ID:  SDC_GEN_CLK_IGNORED,
+   CODE_ID:SDC_GEN_CLK_IGNORED,
+   Severity: Warning,
+   Primary: "Generated Clock ignored",
+   Secondary: "Generated Clock command is ignored because : '%s'.\n"
+}
+
+{   ID:CLK_WAVEFORM_SIZE,
+    CODE_ID: CLK_WAVEFORM_SIZE,
+    Severity:Warning,
+    Primary: "create_clock %s: There must be an even number of increasing edges alternating the rise and fall of a clock.",
+    Secondary: " -waveform will be ignored.\n"
+}
+
+{   ID:CLK_WAVEFORM_VALUE,
+    CODE_ID:CLK_WAVEFORM_VALUE,
+    Severity: Warning,
+    Primary: "create_clock %s: The value of %s should not be negative. Current value is %s." ,
+    Secondary: " -waveform will be ignored.\n"
+}
+
+{   ID:CLK_WAVEFORM_NOT_INCREAMENTAL,
+    CODE_ID:CLK_WAVEFORM_NOT_INCREAMENTAL,
+    Severity:Warning,
+    Primary: "create_clock %s: The edge value %s is not increasing",
+    Secondary: " -waveform will be ignored."
+}
+
+{   ID:CLK_WAVEFORM_BEYOND_PERIOD,
+    CODE_ID:CLK_WAVEFORM_BEYOND_PERIOD,
+    Severity:Warning,
+    Primary: "create_clock %s: The edge value %s is bigger than the period value %s",
+    Secondary: " -waveform will be ignored."
+}
+
+{   ID:CLK_WAVEFORM_DUTY,
+    CODE_ID:CLK_WAVEFORM_DUTY ,
+    Severity:Warning,
+    Primary: "create_clock %s: The interval starting from %s is less than 2.",
+    Secondary: "-waveform will be ignored."
+}
+
+{   ID:CLK_WAVEFORM_OVERWRITTEN,
+    CODE_ID:CLK_WAVEFORM_OVERWRITTEN,
+    Severity:Warning,
+    Primary: "create_clock %s: The new waveform pattern will overwrite the previous one \n"
+}
+
+{   ID:INVALID_HIERARCHY_SEPARATOR,
+    CODE_ID:INVALID_HIERARCHY_SEPARATOR,
+    Severity:Error,
+    Primary: "hierarchy separator '%s' is not a valid hierarchy separator \n"
+}
+
+}
+
+{ Category: SCA
+
+{
+   ID:  CPROP_CONFLICT,
+   CODE_ID: CPROP_CONFLICT,
+   Severity: Warning,
+   Primary: "Conflicting value of propagated constant found at '%s'",
+   Secondary: "Current propagation will be stopped and previously propagated value will be retained."
+}
+
+
+{
+   ID:  CPROP_IE,
+   CODE_ID: CPROP_IE,
+   Severity: Error,
+   Primary: "Internal tool error occurred during constant propagation - the constant propagation may not be complete."
+}
+
+}
+
+{ Category: TRACECONSTRAINT
+
+{
+  ID       : INVALID_CONN_DIR,
+  CODE_ID  : INVALID_CONN_DIR,
+  Severity : Error,
+  Primary  : "Invalid direction for port (or pin) '%s' for command option '%s' - this constraint will be ignored."
+}
+
+{
+  ID       : INVALID_CONN_TYPE,
+  CODE_ID  : INVALID_CONN_TYPE,
+  Severity : Error,
+  Primary  : "Invalid port (or pin) type for port (or pin) '%s' - this constraint will be ignored. Ensure to specify only logic port (or  pin) in this command."
+}
+
+{
+  ID       : FUNC_INTERNAL_ERROR,
+  CODE_ID  : FUNC_INTERNAL_ERROR,
+  Severity : Error,
+  Primary  : "Internal error occurred while setting function constraint - function will be ignored."
+}
+
+{
+  ID       : FUNC_INVALID_DIR,
+  CODE_ID  : FUNC_INVALID_DIR,
+  Severity : Error,
+  Primary  : "The function constraint is specified on port (or pin) '%s' with direction 'input' or 'internal' - function will be ignored. Ensure that the function constraint is specified on output or inout port (or pin)."
+}
+
+{
+  ID       : FUNC_SPEC_EXISTS,
+  CODE_ID  : FUNC_SPEC_EXISTS,
+  Severity : Error,
+  Primary  : "The function constraint or function attribute or  constant attribute '%s' already exist on port (or pin) '%s' - the function constraint '%s' specified will be ignored."
+}
+
+{
+  ID       : FUNC_WITHOUT_CONN,
+  CODE_ID  : FUNC_WITHOUT_CONN,
+  Severity : Error,
+  Primary  : "Functionality specified on output port (or pin) '%s' without specifying all the driving inputs of the output port (or pin) - the function constraint will be ignored. Specify all driving inputs first before specifying functionality."
+}
+
+{
+  ID       : FUNC_CONN_UPDATE,
+  CODE_ID  : FUNC_CONN_UPDATE,
+  Severity : Error,
+  Primary  : "The driving port (or pin) information of the output port (or pin) '%s' is being updated after specifying function constraint on the same port (or pin) - the additional connectivity being specified will be ignored. Specify all driving inputs first before specifying functionality."
+}
+
+{
+  ID       : FUNC_PARSE_FAILED,
+  CODE_ID  : FUNC_PARSE_FAILED,
+  Severity : Error,
+  Primary  : "Function expression parsing failed - the function constraint will be ignored. Ensure that function string is not empty and it contains only valid set of operators (&, | and !)."
+}
+
+{
+  ID       : FUNC_VAR_MISMATCH,
+  CODE_ID  : FUNC_VAR_MISMATCH,
+  Severity : Error,
+  Primary  : "The support set of function does not match with driving inputs - the function constraint will be ignored. Ensure that all driving inputs are covered in the support set of the function."
+}
+
+{
+  ID       : FUNC_WIDTH_MISMATCH,
+  CODE_ID  : FUNC_WIDTH_MISMATCH,
+  Severity : Error,
+  Primary  : "The width of driving port (or pin) does not match with the width of the driven port (or pin) - the function constraint will be ignored."
+}
+
+{
+  ID       : DIR_NOT_EXIST,
+  CODE_ID  : DIR_NOT_EXIST,
+  Severity : Error,
+  Primary  : "%s '%s' does not exist."
+}
+
+{
+  ID       : UNABLE_TO_WRITE,
+  CODE_ID  : UNABLE_TO_WRITE,
+  Severity : Error,
+  Primary  : "File '%s' couldn't be opened for writing."
+}
+
+{
+  ID       : UNABLE_TO_CREATE_DIR,
+  CODE_ID  : UNABLE_TO_CREATE_DIR,
+  Severity : Error,
+  Primary  : "Directory '%s' couldn't be created."
+}
+
+{
+   ID:  INSTANCE_NOT_FOUND,
+   CODE_ID: INSTANCE_NOT_FOUND,
+   Severity: Error,
+   Primary: "No matching instance found for the value {%s} specified for option %s. This command or the option will be ignored",
+   Secondary: "Please provide correct intsance name"
+}
+
+}

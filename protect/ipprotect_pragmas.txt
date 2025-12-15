@@ -1,0 +1,5 @@
+`pragma protect key_keyowner="Synopsys", key_method="rsa", key_keyname="SNPS-VCS-RSA-1", key_public_key
+MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDjJMv7PI1V+DJDaHZuVIFbAXvr
+6/tEpuM8cAKFuvpIoO6PE3DRqEwaHEJRyIsFnJnavVJ33+Kub54Cr/9JCh6fnQht
+AmKt/nAznESOLExCKO1tmjYNCXLJ+QqWFoCuDuI4QS8Ruy1u3RwABCw7ESQwwIuV
+SZpOghOvjrPHzvlc0QIDAQAB

@@ -1,0 +1,223 @@
+
+set instlist [find_objects . -pattern {*} -object_type inst -transitive TRUE ]
+set ctrl_list [find_objects . -pattern {*} -object_type net -transitive TRUE ]
+set ctrl_signal [lindex $ctrl_list 0]
+set inst_num [llength $instlist]
+
+set new_inst_list {}
+
+if {$inst_num > 100} {
+   set new_inst_list [lrange $instlist 0 99]
+} else {
+    set ll [expr $inst_num -1]
+    set new_inst_list [lrange $instlist 0 $ll]
+}
+
+set new_inst_num [llength $new_inst_list]
+set num_pd 1
+set incr_amt 1
+
+if {$new_inst_num/10 > 0} {
+    set num_pd 10
+    set incr_amt 10
+} elseif {$new_inst_num/5 > 0} {
+    set num_pd 5
+    set incr_amt 5
+} elseif {$new_inst_num/3 > 0} {
+    set num_pd 3
+    set incr_amt 3
+} else {
+    set num_pd 1
+}
+
+puts "NUM OF POWER DOMAIN IS $num_pd  $new_inst_num $inst_num AND incr_amt is $incr_amt"
+
+create_power_domain TOP_PD -include_scope
+create_supply_port VSS
+create_supply_net VSS
+connect_supply_net VSS -ports { VSS }
+
+for {set ii 0} {$ii < $num_pd} {incr ii} {
+
+    set pd_elem_list {}
+    for {set i $ii} {$i < $new_inst_num} {incr i $incr_amt} { 
+        lappend pd_elem_list [lindex $new_inst_list $i]
+    }
+
+    foreach inst $pd_elem_list {
+        puts "POWER DOMAIN :- $inst"
+    }
+
+    set iso_self_elem_list {}
+    set iso_parent_elem_list {}
+    set iso_fanout_elem_list {}
+    set reten_net_elem_list {}
+
+    foreach inst $pd_elem_list {
+        set p_list [find_objects $inst -pattern {*[*]} -object_type port -transitive FALSE]
+        set p_list_star [find_objects $inst -pattern {*} -object_type port -transitive FALSE]
+        set p_list_in [find_objects $inst -pattern {*[*]} -object_type port -transitive FALSE -direction in]
+        set p_list_in_star [find_objects $inst -pattern {*} -object_type port -transitive FALSE -direction in]
+        set p_list_out [find_objects $inst -pattern {*[*]} -object_type port -transitive FALSE -direction out]
+        set p_list_out_star [find_objects $inst -pattern {*} -object_type port -transitive FALSE -direction out]
+        set p_list_net [find_objects $inst -pattern {*[*]} -object_type net -transitive FALSE]
+
+        set p_list_num [llength $p_list]
+        set p_list_in_num [llength $p_list_in]
+        set p_list_out_num [llength $p_list_out]
+
+        set p_list_star_num [llength $p_list_star]
+        set p_list_net_num [llength $p_list_net]
+
+        foreach pp $p_list {
+            puts $pp
+        }
+
+        if {$p_list_net_num > 0} {
+            for {set z 0} {$z < $p_list_net_num} {incr z 1} {
+                lappend reten_net_elem_list [lindex $p_list_net $z]
+            }
+        }
+
+        if {$p_list_out > 0} {
+            for {set z 0} {$z < $p_list_out_num} {incr z 1} {
+                lappend reten_net_elem_list [lindex $p_list_out $z]
+            }
+        }
+        
+        if {$p_list_num > 0} {
+            
+            for {set x 0} {$x < 3} {incr x} {
+                set incr_amt_1  [expr $x + 1]
+                for {set y 0} {$y < $p_list_num} {incr y $incr_amt_1} {
+
+                    if {$x == 0} {
+                        lappend iso_self_elem_list [lindex $p_list $y]
+                    } elseif {$x == 1 } {
+                        lappend iso_parent_elem_list [lindex $p_list $y]
+                    } else {
+                        lappend iso_fanout_elem_list [lindex $p_list $y]
+                    }
+                    
+                }
+            }
+        } elseif { $p_list_star_num > 0 } {
+
+            for {set x 0} {$x < 3} {incr x} {
+                
+                set incr_amt_1  [expr $x + 1]
+                for {set y 0} {$y < $p_list_star_num} {incr y $incr_amt_1} {
+
+                    if {$x == 0} {
+                        lappend iso_self_elem_list [lindex $p_list_star $y]
+                    } elseif {$x == 1 } {
+                        lappend iso_parent_elem_list [lindex $p_list_star $y]
+                    } else {
+                        lappend iso_fanout_elem_list [lindex $p_list_star $y]
+                    }
+                }
+            }
+        }
+    }
+
+    set pd_name "PD_" 
+    set port_name "VDD1_"
+    set pd_name [concat $pd_name$ii]
+    set port_name [concat $port_name$ii]
+
+    set iso_parent_name "ISO_PARENT_"
+    set iso_self_name "ISO_SELF_"
+    set iso_fanout_name "ISO_FANOUT_"
+
+    set iso_parent_name [concat $iso_parent_name$ii]
+    set iso_self_name [concat $iso_self_name$ii]
+    set iso_fanout_name [concat $iso_fanout_name$ii]
+
+    set set_name "SUPPLY_SET_"
+    set set_name [concat $set_name$ii]
+
+    create_power_domain $pd_name -elements $pd_elem_list 
+    create_supply_port $port_name
+    create_supply_net $port_name
+    set supply_port_list {}
+    lappend supply_port_list $port_name
+    connect_supply_net  $port_name -ports $supply_port_list
+
+    set iso_parent_elem_list_num [llength $iso_parent_elem_list]
+    set iso_self_elem_list_num [llength $iso_self_elem_list ]
+    set iso_fanout_elem_list_num [llength $iso_fanout_elem_list ]
+
+    if {$iso_parent_elem_list_num > 0} {
+        set_isolation $iso_parent_name -domain $pd_name -elements $iso_parent_elem_list -diff_supply_only TRUE
+        set_isolation_control $iso_parent_name -domain $pd_name -isolation_signal $ctrl_signal -isolation_sense high -location parent
+    }
+
+    if {$iso_self_elem_list_num > 0} {
+        set_isolation $iso_self_name -domain $pd_name -elements $iso_self_elem_list -diff_supply_only TRUE
+        set_isolation_control $iso_self_name -domain $pd_name -isolation_signal $ctrl_signal -isolation_sense high -location self
+    }
+
+    if {$iso_fanout_elem_list_num > 0} {
+        set_isolation $iso_fanout_name -domain $pd_name -elements $iso_fanout_elem_list -diff_supply_only TRUE
+
+        set_isolation_control $iso_fanout_name -domain $pd_name -isolation_signal $ctrl_signal -isolation_sense high -location fanout
+    }
+
+    set set_power_list {}
+    lappend set_power_list "power"
+    lappend set_power_list $port_name
+
+    create_supply_set  $set_name -function $set_power_list -function {ground VSS}
+
+    if {$p_list_in_num > 0} {
+        set_port_attributes -ports $p_list_in -driver_supply $set_name
+    }
+
+    if {$p_list_out_num > 0 } {
+        set_port_attributes -ports $p_list_out -receiver_supply $set_name
+    }
+
+    set num_ret 1
+    set incr_amt_ret 1
+    set reten_net_elem_num [llength $reten_net_elem_list]
+
+    if {$reten_net_elem_num/10 > 0} {
+        set num_ret 10
+        set incr_amt_ret 10
+    } elseif {$reten_net_elem_num/5 > 0} {
+        set num_ret 5
+        set incr_amt_ret 5
+    } elseif {$reten_net_elem_num/3 > 0} {
+        set num_ret 3
+        set incr_amt_ret 3
+    } else {
+        set num_ret 1
+    }
+
+    puts "NUMBER OF RETENTION = $reten_net_elem_num"
+
+    for {set jj 0} {$jj < $num_ret} {incr jj} {
+        set ret_elem_list {}
+        for {set k $jj} {$k < $reten_net_elem_num} {incr k $incr_amt_ret} { 
+            set abc [lindex $reten_net_elem_list $k]
+            puts "appending $abc turn $jj"
+            lappend ret_elem_list [lindex $reten_net_elem_list $k]
+        }
+        
+        set ret_name "RETEN_"
+        set ret_name [concat $ret_name$jj$pd_name]
+        set save_list {}
+        lappend save_list $ctrl_signal
+        lappend save_list "low"
+
+        set restore_list {}
+        lappend restore_list $ctrl_signal
+        lappend restore_list "high"
+        
+        set ret_elem_list_num [llength $ret_elem_list]
+
+        if {$ret_elem_list_num > 0} {
+            set_retention $ret_name -domain $pd_name -retention_power_net $port_name -retention_ground_net VSS -elements $ret_elem_list -save_signal $save_list -restore_signal $restore_list -save_condition { !UPF_GENERIC_CLOCK && !UPF_GENERIC_ASYNC_LOAD} -restore_condition { !UPF_GENERIC_CLOCK && !UPF_GENERIC_ASYNC_LOAD}
+        }
+    }
+}

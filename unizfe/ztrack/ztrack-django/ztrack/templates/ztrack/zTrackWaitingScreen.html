@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <script>
+            var timer        = { "seconds": 0 };
+            var url          = new URL(location.href);
+            var host         = "http://" + url.searchParams.get('host');
+            function myTimer( host , timer ) {
+                timer.seconds = timer.seconds + 1;
+                document.getElementById("progressbar").value = timer.seconds;
+                if ( timer.seconds == 4 ) {
+                    location = host;
+                }
+            }
+            setInterval(function(){ myTimer(host,timer); }, 1000);
+        </script>
+    </head>
+    <body>
+        <h1>
+            zTrack is loading
+            <progress id="progressbar" value="0" max="4"></progress>
+        </h1>
+    </body>
+</html>

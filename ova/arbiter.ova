@@ -1,0 +1,158 @@
+template arbiter(en=1, clk, reqs, priority=2'b00,  bw_prio=1, 
+                 grants, no_chnl=2, 
+                 grant_one_chk=1, fairness_chk=0, 
+                 priority_chk=0, fifo_chk=0, min_lat=1, max_lat=0,
+                 msg="assertion triggered",
+                 severity = %severity%, category = %category% ) : { 
+
+   // build an expression that computes the highest active priority
+logic [no_chnl*bw_prio -1 : 0] highest;
+
+assign highest[bw_prio-1 : 0] = reqs[0] ? 
+                                   priority[bw_prio-1:0] : 0;
+
+for (i=1; i<no_chnl; i=i+1) {
+    assign highest[bw_prio*(i+1)-1 : bw_prio*i] = (reqs[i] &&
+                  (priority[bw_prio*(i+1)-1 : bw_prio*i] >
+                      highest[bw_prio*i-1 : bw_prio*(i-1)])) ?
+                         priority[bw_prio*(i+1)-1 : bw_prio*i] :
+                         highest[bw_prio*i-1 : bw_prio*(i-1)];
+  }
+
+  // bool that detects a start of a request
+  bool b_req_start(k) : 
+                 (posedge reqs[k]) || // newcomer
+                 (reqs[k] && past(reqs[k] && grants[k])); // req again
+
+  clock clk { 
+
+    for (g=min_lat; g>0; g=g-min_lat) { // do only if min_lat > 0
+      var [bw_prio-1:0] pre_highest[1:min_lat] = {min_lat*bw_prio{1'b0}};
+      pre_highest[1] <= en? 
+                  highest[bw_prio*no_chnl-1 : bw_prio*(no_chnl-1)] : 
+                  {bw_prio{1'b0}} ;
+      for (j=2; j<=min_lat; j=j+1) {
+        pre_highest[j] <= en ? pre_highest[j-1] : {bw_prio{1'b0}} ;
+      }
+    }
+
+    for (i=0; i<no_chnl; i=i+1) {
+
+      // event that checks that grant is removed after one cycle 
+      // if not requested again.
+      event e_one_cycle_gnt[i] : if en then
+                if (past(reqs[i] && grants[i])) &&
+                   (!reqs[i] || (min_lat > 0)) then 
+                                                    !grants[i];
+
+      // a non-cancelled req is eventually granted within allowed latency
+      for (m=max_lat; m>0; m=m-max_lat) { // only when max_lat > 0
+        for (g=min_lat; g>0; g=g-min_lat) { // when min_lat > 0
+          event e_req_granted[i] : if en then
+            if (b_req_start(i)) then (
+              ( #[min_lat .. max_lat] (grants[i] || //OK
+                                       !reqs[i] || //cancel req
+                                       !en) // not enabled
+              ) &&
+              (!grants[i])*[min_lat]  ); 
+        }
+        for (g=min_lat; g==0; g=g+1) { // when min_lat == 0  combinational
+          event e_req_granted[i] : if en then
+            if (b_req_start(i)) then 
+               ( #[0 .. max_lat] (grants[i] || //OK
+                                  !reqs[i] || //cancel req
+                                  !en) // not enabled
+               ) ; 
+         }
+       }
+
+       // granted only if requested 
+       // assumes that reqs stay asserted until granted unless cancelled
+       event e_granted_only_if_req[i]: if en then
+               if (!reqs[i]) then !grants[i];
+
+       // granted to highest priority
+       for (k=priority_chk; k==1; k=k-1) {
+         for (g=min_lat; g>0; g=g-min_lat) { // do only if min_lat > 0
+           event e_highest_grant[i] : 
+             if en then  if (grants[i]) then 
+               (priority[bw_prio*(i+1)-1 : bw_prio*i] == pre_highest[min_lat]);
+         }
+
+         for (g=min_lat; g==0; g=g+1) { // do only if min_lat == 0
+             event e_highest_grant[i] : 
+               if en then  if (grants[i]) then 
+                 (priority[bw_prio*(i+1)-1 : bw_prio*i] == 
+                     highest[bw_prio*no_chnl-1 : bw_prio*(no_chnl-1)]);
+         }
+       }
+        
+       for (j=0; j<no_chnl; j=j+1) {
+       // fifo check
+       // detect request i holding and not yet granted and 
+       // another req j comes along. j should be granted after i.
+       // would need an "if" to eliminate the case when i == j 
+       // but this is handled by a vacuous success here
+         for (k=fifo_chk; k==1; k=k-1) {
+           event e_order_detect[i][j]: 
+             istrue reqs[i] && en && !grants[i] in
+                   b_req_start(i) #[1..] 
+                     (b_req_start(j) && 
+                       (!priority_chk || 
+                       (priority[bw_prio*(i+1)-1 : bw_prio*i] == 
+                          priority[bw_prio*(j+1)-1 : bw_prio*j])));
+
+           event e_fifo_chk[i][j]: if (i != j) then
+             if (ended e_order_detect[i][j]) then 
+               istrue !grants[j] in #[0..] 
+                       (grants[i] || // OK
+                        !reqs[i] || // req i cancelled
+                        !en);       // not enabled
+       }
+
+       // fairness check
+       // forbid requests i and j active at the same priority 
+       // and i is granted twice
+       for (k=fairness_chk; k==1; k=k-1) {         
+         event e_two_active_trig[i][j]: 
+            (istrue
+                reqs[j] && reqs[i] && (i!=j) && en && !grants[j] &&
+                (!priority_chk || (priority[bw_prio*(i+1)-1 : bw_prio*i] == 
+                                   priority[bw_prio*(j+1)-1 : bw_prio*j]))
+                in
+              (!grants[i])*[min_lat] #1 grants[i]);
+         event e_two_active[i][j]:
+            if (ended e_two_active_trig[i][j]) then
+               #1 (!grants[i])*[0..] #1 (grants[j] || !reqs[j]) ;
+       }
+     }
+   }
+   for (k=grant_one_chk; k==1; k=k-1) {          
+     event ova_e_single_grant: if en then (count(grants) <= 1); 
+   }
+
+ } 
+ for (i=0; i<no_chnl; i=i+1) {
+   assert ova_c_one_cycle_gnt[i] : check(e_one_cycle_gnt[i], msg,severity, category);
+   for (m=max_lat; m>0; m=m-max_lat) { // only when max_lat > 0
+     assert ova_c_req_granted[i] : check(e_req_granted[i], msg,severity, category);
+   }
+   assert ova_c_granted_only_if_req[i] : 
+     check(e_granted_only_if_req[i], msg,severity, category);
+   for (k=priority_chk; k==1; k=k-1) {
+     assert ova_c_highest_grant[i] : check(e_highest_grant[i], msg,severity, category);
+   }
+
+   for (j=0; j<no_chnl; j=j+1) {
+     for (k=fifo_chk; k==1; k=k-1) {
+       assert ova_c_fifo_chk[i][j] : check(e_fifo_chk[i][j], msg,severity, category);
+     }
+     for (k=fairness_chk; k==1; k=k-1) {          
+       assert ova_c_two_active[i][j] : check(e_two_active[i][j], msg,severity, category);
+     }
+   }
+ }
+ for (k=grant_one_chk; k==1; k=k-1) {         
+   assert ova_c_single_grant : check(ova_e_single_grant, msg,severity, category); 
+ }
+}

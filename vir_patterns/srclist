@@ -1,0 +1,26 @@
+VIR_PATTERNS_VP_FILES = \
+$(VIR_PATTERNS_SRC)/pattern_lib_vp/vcs_pat_bropt1.vp \
+$(VIR_PATTERNS_SRC)/pattern_lib_vp/vcs_pat_bropt2.vp \
+$(VIR_PATTERNS_SRC)/pattern_lib_vp/vcs_pat_example.vp \
+$(VIR_PATTERNS_SRC)/pattern_lib_vp/vcs_pat_hnlo.vp \
+$(VIR_PATTERNS_SRC)/pattern_lib_vp/vcs_pat_hsraopt1.vp \
+$(VIR_PATTERNS_SRC)/pattern_lib_vp/vcs_pat_hsraopt2.vp \
+$(VIR_PATTERNS_SRC)/pattern_lib_vp/vcs_pat_hsraopt3.vp \
+$(VIR_PATTERNS_SRC)/pattern_lib_vp/vcs_pat_igsf.vp \
+$(VIR_PATTERNS_SRC)/pattern_lib_vp/vcs_pat_memoryOpt1.vp \
+$(VIR_PATTERNS_SRC)/pattern_lib_vp/vcs_pat_memoryOpt2.vp \
+$(VIR_PATTERNS_SRC)/pattern_lib_vp/vcs_pat_nopt.vp \
+$(VIR_PATTERNS_SRC)/pattern_lib_vp/vcs_pat_secm_perf.vp \
+$(VIR_PATTERNS_SRC)/pattern_lib_vp/vcs_pat_secm_opts.vp \
+$(VIR_PATTERNS_SRC)/pattern_lib_vp/vcs_pat_secm_opts_ocmr.vp \
+$(VIR_PATTERNS_SRC)/pattern_lib_vp/vcs_xxa.vp \
+$(VIR_PATTERNS_SRC)/pattern_lib_vp/vcs_xxb.vp \
+$(VIR_PATTERNS_SRC)/pattern_lib_vp/vcs_pat_oez1.vp \
+$(VIR_PATTERNS_SRC)/pattern_lib_vp/vcs_pat_oez2.vp \
+$(VIR_PATTERNS_SRC)/pattern_lib_vp/vcs_pat_oez3.vp \
+$(VIR_PATTERNS_SRC)/pattern_lib_vp/vcs_pat_dmaopt1.vp \
+$(VIR_PATTERNS_SRC)/pattern_lib_vp/vcs_pat_dmaopt2.vp \
+$(VIR_PATTERNS_SRC)/pattern_lib/vcs_pat_secm_opts_dev.vp \
+$(VIR_PATTERNS_SRC)/pattern_lib/vcs_pat_smdmopt.vp \
+$(VIR_PATTERNS_SRC)/pattern_lib/vcs_pat_rshift.vp \
+$(VIR_PATTERNS_SRC)/pattern_lib/vcs_pat_rshift_1.vp

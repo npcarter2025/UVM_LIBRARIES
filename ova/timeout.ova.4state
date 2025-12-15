@@ -1,0 +1,11 @@
+template timeout(en=1, clk, exp, period=1, 
+                 msg = "assertion triggered",
+			severity = %severity%, category = %category% ) : {
+   clock clk {
+      bool ova_b_start : (en && (`b_at(exp)) && period > 0);
+      bool ova_b_stable : (!`b_at(exp));
+      event ova_e_timeout : (ova_b_start) #1
+							  ((ova_b_stable)*[period]);
+   }
+   assert ova_c_timeout : forbid( ova_e_timeout, msg,severity, category );
+}

@@ -1,0 +1,61 @@
+/*
+ ova_hold
+
+ Ensure that <exp> value remains constant for <min> to <max> number of
+ cycles after the last change.
+ <min> = <max> = 0 means that <exp> is to change on every clock cycle. 
+ <min> = <max> = 1 means that <exp> will keep the same value for two cycles.
+ A value <min> > 0 and max = 0 is 
+ interpreted as  the open-ended interval [min..]. 
+ If <max> is specified, then <exp> must change within 
+ [<min>+1 .. <max>+1] cycles.
+ The check is not enabled unless <en> evaluates true. 
+ <en> is checked only at the beginning of each sequence.
+ A new check begins every time <exp> changes.  
+ The check is performed on the active <clk> edge specification.
+
+  Defaults:
+ <min> = <max> = 0
+
+ Failure modes:
+ The assertion ova_c_hold will report the following:
+ If <min> == <max> == 0 then 
+  #1 (past(exp) !== exp), meaning that <exp> did not change on the 
+  next clock tick
+ If <min> >= 0 and <max> > 0 then 
+  #[1..max] (past(exp) !== exp), meaning that <exp> did not change 
+  within 1 to  <max> clock ticks.
+  or
+  (!(past(exp) !== exp)) * [min..max]
+  if exp did not hold the current value for at least <min> + 1 clock
+  ticks.
+
+ Example:
+	  hold #(3, 0, 8, `N_EDGE)(1 , clk, sig);
+ requires that sig (of width 8 bits)as sampled by negedge of clk
+ should hold the current value for 4 cycles. There is no upper
+ limit on when it must change, since the interval is [3..0] = [3..].
+ The failing expression is
+ (!(past(sig) !== sig)) * [3..]
+
+*/
+
+`include "hold.ova"
+
+unit ova_hold  #(
+			parameter integer min=0, max=0, bw=1, edge_expr=0;
+            parameter string  msg = "assertion triggered";
+	    parameter integer severity = %severity%, category = %category% 
+			)
+			(
+			logic en, 
+			logic clk, 
+			logic [bw-1:0] exp
+			);
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+   hold(en, clk_edge, exp, min, max, msg ,severity, category );
+
+endunit

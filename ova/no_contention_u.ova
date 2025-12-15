@@ -1,0 +1,159 @@
+/*
+
+ ova_no_contention
+
+ Ensures that bus always has a single active driver and that there 
+ is no X or Z on the bus when driven (<en_vector> != 0).  
+ The total number of <en_vector> bits that are asserted can be at most 1.  
+ <bw_en> is the number of bits in <en_vector>. <bw_bus> is the number
+ of bits in <bus>.
+
+ <min_quiet> specifies the minimum number of cycles between bus activity 
+ during which all bits in <en_vector> must be 0.  
+ (Specify 0 for no minimum bus quiet time between bus transactions.)  
+ <max_quiet> specifies the maximum number of cycles that the bus can
+ remain quiet (without an active driver). 
+ 
+ Defaults:
+ <min_quiet> = <max_quiet> = 0, 
+ meaning that there is no quiet period between bus transactions.
+
+ Failure modes:
+ The assertion ova_c_no_xs will report 
+   (^bus !== 1'bx) || (count(en_vector) == 0)   
+ as the failing expression. This means that when the failure occured 
+ the bus had an x or z on one of its bits when at least one driver 
+ was enabled (i.e., when <en_vector> had all bits 0).
+
+NOTE: The assertion ova_c_no_xs is eliminated when the template or
+unit is used with Magellan. This is because the tool uses only 2-state
+signal values.
+
+ The assertion ova_c_1_driver will report 
+   (count(en_vector) <= 1)
+ as the failing expression, meaning that there was more than one driver
+ enabled.
+ The assertion ova_c_quiet_time will report the following:
+ If (<min_quiet> == 0) && (<max_quiet> == 0) then 
+         count(en_vector) == 1
+   meaning that there was no driver enabled or more than one
+   enabled. The second possibility can be eliminated by checking for
+   failure of the assertion ova_c_1_driver.
+ If (<min_quiet> > 0) || (<max_quiet> > 0) then
+         (count(en_vector) == 0)*[min_quiet .. max_quiet] 
+                                  #1 (count(en_vector) == 1)
+   meaning that the bus was not quiet for <min_quiet> clock cycles 
+   or that it remained quiet after <max_quiet> cycles. 
+   (Or that there was more than one driver after <max_quiet> cycles, 
+   however, this can be checked by observing the assertions ova_c_1_driver.
+
+Coverage modes :
+
+Level_1 (bit 0 set in coverage_level) :
+
+ Cover cover_driver_enable[i] indicates how many times bit
+ en_vector[i] was set to 1 (enabled).
+
+Level_3 (bit 2 set in coverage_level) :
+
+ Cover cover_no_contention_quiet_time_equal_to_min_quiet
+ indicates how many times the observed quiet time is exactly equal to
+ the specified min value.
+
+ Cover cover_no_contention_quiet_time_equal_to_max_quiet
+ indicates how many times the observed quiet time is exactly equal to
+ the specified max value.
+
+ Example:
+
+   no_contention #(0, 0, , 32, , , , , 1)
+     contention_inst (1 , bus_enables, clk, bus);
+ may report the following as the failing expression for this 32-bit
+ bus:
+   count(bus_enables) == 1
+ meaning that there was either no driver or more than one driver
+ enabled among the 2 bits in bus_enables. If the assertion
+ ova_e_1_driver did not report a failure at the same time then the
+ error is that there was no driver enabled on
+ the next posedge clk tick, while the unit parameters indicated that
+ there is no quiet period between bus accesses. Coverage Level 1 is
+ enabled.
+
+*/
+
+
+`ifdef OVA_COV_GLOBAL_ENABLE
+`else
+`define OVA_COV_GLOBAL_ENABLE 1
+`endif
+`include "no_contention.ova"
+
+unit ova_no_contention  #( parameter integer min_quiet=0, max_quiet=0, 
+			   bw_en=2, bw_bus=2, 
+			   edge_expr=0;
+		           parameter string msg = "assertion triggered" ;
+			   parameter integer severity = %severity%, 
+                           category = %category%,
+                           coverage_level=`OVA_COV_GLOBAL_ENABLE)
+			 ( logic en, logic clk, 
+                           logic [bw_en-1:0] en_vector, logic [bw_bus-1:0] bus);
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+
+
+   no_contention(en, en_vector, clk_edge, bus, min_quiet, 
+                       max_quiet, msg,severity, category);
+
+
+`ifdef OVA_COVER_ON
+   clock clk_edge {
+      for( g=1; g== coverage_level[0]; g=g+1) {
+        for( i = 0; i< bw_en; i=i+1) { 
+          event ova_e_cover_driver_enable[i]:
+            ( en && en_vector[i]);
+        }
+      }
+      for( g=1; g== coverage_level[2];g=g+1) {
+        for( j=max_quiet*min_quiet;j>0;j=j-max_quiet*min_quiet) {
+          event ova_e_cover_no_contention_quiet_time_equal_to_max_quiet :
+            ( en && 
+              ( past(en_vector) != 0) && 
+                ( en_vector == 0) #0
+                  ( en_vector == 0)*[max_quiet] 
+                    #1 (count(en_vector) == 1));
+          event ova_e_cover_no_contention_quiet_time_equal_to_min_quiet :
+            ( en && 
+              ( past(en_vector) != 0) && 
+                ( en_vector == 0) #0
+                  ( en_vector == 0)*[min_quiet] 
+                    #1 (count(en_vector) == 1));
+        }
+        for( j=min_quiet;j==0;j=j-1) {
+          event ova_e_cover_no_contention_quiet_time_equal_to_min_quiet :
+            ( en && 
+              ( past( en_vector) != 0) && 
+                ( en_vector != 0) &&
+                  ( en_vector != past(en_vector))); 
+        }
+      }
+   } // clock
+   for( g=1; g== coverage_level[0]; g=g+1) {
+     for( i = 0; i< bw_en; i=i+1) { 
+       cover rvmSEQ__1cover_driver_enable[i]: 
+         ( ova_e_cover_driver_enable[i], , severity, category);
+     }
+   }
+   for( g=1; g== coverage_level[2];g=g+1) {
+     for( j=max_quiet*min_quiet;j>0;j=j-max_quiet*min_quiet) {
+       cover rvmLIMIT3cover_no_contention_quiet_time_equal_to_max_quiet :
+         ( ova_e_cover_no_contention_quiet_time_equal_to_max_quiet, , severity, category);
+       cover rvmLIMIT3cover_no_contention_quiet_time_equal_to_min_quiet :
+         ( ova_e_cover_no_contention_quiet_time_equal_to_min_quiet, , severity, category);
+     }
+   }
+`endif // OVA_COVER_ON
+ 
+endunit
+

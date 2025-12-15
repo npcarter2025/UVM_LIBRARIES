@@ -1,0 +1,2 @@
+SEM_ZEBU_LIB      : $VCS_HOME/packages/sem
+SEM_ZPRD_ZEBU_LIB : $VCS_HOME/packages/sem_zprd

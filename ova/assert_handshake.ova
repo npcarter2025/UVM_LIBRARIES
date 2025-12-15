@@ -1,0 +1,152 @@
+/*
+assert_handshake
+
+assert_handshake checker continuously monitors the req and ack 
+signals at every positive edge of the clock clk. 
+
+Note that both req and ack must go inactive prior to starting a new
+cycle.
+
+To activate one or more checks in the checker, the following 
+parameters should be specified with a non-zero value. 
+
+min_ack_cycle: When this parameter is greater than 0, the assertion 
+                 will ensure that an ack does not 
+                 occur before min_ack_cycle clock ticks.
+
+max_ack_cycle: When this parameter is greater than 0, the assertion 
+                 will ensure that an ack does not 
+                 occur after max_ack_cycle clock ticks.
+
+req_drop:      When this parameter is greater than 0, the assertion
+                 will ensure that req remains active until an ack occurs.
+
+deassert_count: When this parameter is greater than 0, the assertion
+                  will ensure that req becomes inactive (0)
+                  within deassert_count clock ticks after an ack.
+
+max_ack_length: When this parameter is greater than 0, the assertion 
+                  will ensure that ack is not asserted 
+                  for greater than max_ack_length clock cycles and does 
+                  not become inactive (0) within deassert_count clocks 
+                  after ack is asserted (that is, check for ack 
+                  stuck active).  
+
+Note that if you do not specifiy a parameter with a non-zero value,
+the corresponding check will not be active.
+
+SYNTAX
+
+assert_handshake 
+   [#(severity_level, min_ack_cycle, max_ack_cycle, req_drop, 
+      deassert_count, max_ack_length, options, msg)] 
+   instance_name (clk, reset_n, req, ack);
+
+ARGUMENTS
+
+severity_level: Severity of the failure, default 0.
+
+min_ack_cycle: Activate min_ack_cycle check if greater than 0.
+
+max_ack_cycle: Activate max_ack_cycle check if greater than 0.  
+
+req_drop: Activate req_drop check if greater than 0.
+
+deassert_count: Activate deassert_count if greater than 0.
+
+max_ack_length: Activate max_ack_length check if greater than 0.
+
+options: Currently, the only supported option is options=1, which
+         defines the assertion is an assumption for formal tools.
+
+msg: Error message that will be printed when the assertion fires.
+
+clk: Sampling clock of the checker.
+
+reset_n: Signal indicating completed initialization.
+
+*/
+
+unit assert_handshake #(parameter integer severity_level=0,
+                                       min_ack_cycle=0, 
+                                       max_ack_cycle=0,
+                                       req_drop=0,
+                                       deassert_count=0,
+                                       max_ack_length=0,
+                                       options=0;
+                     parameter string msg="VIOLATION";
+                     parameter integer category=0)
+                    (logic clk, 
+                     logic reset_n, 
+                     logic req, 
+                     logic ack);
+
+clock posedge clk {
+
+  for (i=min_ack_cycle; i>0; i=i-min_ack_cycle) {
+    event assert_handshake_min_check_e: 
+                  if (reset_n && (posedge req) )
+                  then (!posedge ack)*[min_ack_cycle]; 
+  }
+
+  for (i=max_ack_cycle; i>0; i=i-max_ack_cycle) {
+    event assert_handshake_max_check_e: 
+                  if (reset_n && (posedge req) ) 
+                  then #[1..max_ack_cycle] (posedge ack);
+  }
+
+  for (i=req_drop; i>0; i=i-req_drop) {
+    event assert_handshake_req_drop_check_e:
+                  if (reset_n && (posedge req) ) then 
+                   req*[1..] #1 (posedge ack);
+  }
+
+  for (i=deassert_count; i>0; i=i-deassert_count) {
+    event assert_handshake_req_deassert_count_after_ack_e: 
+                  if (reset_n && req && (posedge ack) )  
+                  then #[1..(deassert_count + 1)] (negedge req);
+  }
+ 
+  for (i=max_ack_length; i>0; i=i-max_ack_length) {
+    event assert_handshake_max_ack_length_e: 
+                  if (reset_n && posedge ack) then 
+                  ( (#max_ack_length !ack) &&
+                    (ack*[deassert_count]) );
+  }
+
+  event assert_multiple_req_violation_e: if (reset_n && ack && !req) 
+                                      then #1(!ack || !req);
+
+} //clock posedge clk
+
+for (i=min_ack_cycle; i>0; i=i-min_ack_cycle) {
+  assert assert_handshake_min_check: 
+    check(assert_handshake_min_check_e, msg, severity_level, category);
+}
+
+for (i=max_ack_cycle; i>0; i=i-max_ack_cycle) {
+  assert assert_handshake_max_check: 
+    check(assert_handshake_max_check_e, msg, severity_level, category);
+}
+
+for (i=req_drop; i>0; i=i-req_drop) {
+  assert assert_handshake_req_drop_check: 
+    check(assert_handshake_req_drop_check_e, msg, severity_level, category);
+}
+
+for (i=deassert_count; i>0; i=i-deassert_count) {
+  assert assert_handshake_req_deassert_count_after_ack: 
+   check(assert_handshake_req_deassert_count_after_ack_e, 
+                                          msg, severity_level, category);
+}
+
+for (i=max_ack_length; i>0; i=i-max_ack_length) {
+  assert assert_handshake_max_ack_length: 
+    check(assert_handshake_max_ack_length_e, msg, severity_level, category);
+}
+
+assert assert_multiple_req_violation: 
+  check(assert_multiple_req_violation_e, msg, severity_level, category); 
+
+endunit
+ 

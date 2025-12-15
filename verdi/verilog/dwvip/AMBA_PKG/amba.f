@@ -1,0 +1,12 @@
+novas_ahbBus.sv
+novas_ahbMaster.sv
+novas_ahbMonitor.sv
+novas_ahbSlave.sv
+novas_apbMaster.sv
+novas_apbMonitor.sv
+novas_apbSlave.sv
+novas_axiMaster.sv
+novas_axiMonitor.sv
+novas_axiSlave.sv
+novas_AxiPortMonitor_rvm.sv
+novas_AxiInterconnect_rvm.sv

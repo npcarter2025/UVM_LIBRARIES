@@ -1,0 +1,9 @@
+template one_hot(en=1, clk, state, strict=0, 
+                  msg = "assertion triggered", severity = %severity%, category = %category% ) : {
+   clock clk {
+      event ova_e_one_hot :
+		 if (en) then
+         ((count(state) == 1) || (!strict && (count(state) == 0)));
+   }
+   assert ova_c_one_hot : check( ova_e_one_hot, msg ,severity, category);
+}

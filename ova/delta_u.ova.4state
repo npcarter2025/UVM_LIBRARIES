@@ -1,0 +1,48 @@
+/*
+ ova_delta
+
+ Ensures that when <exp> changes value the new value is +/- <min> to
+ <max> of the previous value. <bw> is the width of bitvector <exp>.
+ The check is not enabled unless <en> evaluates true.
+ The check is performed on the active <clk> specification.
+
+ Valid values of constant parameters:
+ <min> and <max> must be positive values.
+ 
+ Defaults:
+ <min> = <max> = 1
+ <bw> = 2
+
+ Failure modes:
+ The assertion ova_c_delta will report 
+  ((exp <= (past(exp)-min)) && (exp >= (past(exp)-max))) ||
+  (((past(exp)+min) <= exp) && (exp <= (past(exp)+max)));
+ as the failing expression.
+
+ For example:
+ delta #(1, 1, 6)(1, clk, sig);
+ will report
+   ((exp <= (past(exp)-1)) && (exp >= (past(exp)-1))) ||
+   (((past(exp)+1) <= exp) && (exp <= (past(exp)+1)));
+*/  
+
+`include "delta.ova"
+
+unit ova_delta #(
+			parameter integer min=1, max=1, bw=2, edge_expr=0;
+            parameter string msg = "assertion triggered";
+	    parameter integer severity = %severity%, category = %category% 
+			)
+			(
+			logic en,
+			logic clk, 
+			logic [bw:0] exp
+			);
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+   delta(en, clk_edge, exp, min, max, msg,severity, category );
+
+endunit
+

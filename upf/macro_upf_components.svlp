@@ -1,0 +1,1171 @@
+(* snps_macro_upf_component, macro_upf_powernetwork_model *)
+module MacroPowerNetworkModel;
+endmodule
+
+(* snps_macro_upf_component, macro_upf_power_scope *)
+module MacroPowerScope;
+endmodule
+
+(* snps_macro_upf_component, macro_upf_basic_supply_set *) 
+module macro_SNPS_UPF_BasicSupplySet(upf_simstate, supplies, power, ground);
+    import UPF::*;
+    import SNPS_UPF::*;
+
+    (*replace_rhs="supplies", direction="to"*)
+    parameter int   NumOfSupplies   = 2;
+
+    output          upf_simstate;
+    input           supplies;
+    input           power;
+    input           ground;
+
+    power_state_simstate                    upf_simstate;
+    supply_net_type                         supplies[0:NumOfSupplies-1];
+    (*power, supply_net, instrument_type="port_connect"*)
+    supply_net_type                         power;
+    (*ground, supply_net, instrument_type="port_connect"*)
+    supply_net_type                         ground;
+
+    power_state_simstate supply_set_state;
+    bit         partialOnisFullOn;
+    state      supplyState;
+
+    //assign lpConfig = PowerNetworkModel.lpConfig;
+    //assign partialOnisFullOn = lpConfig.partial_on_is_full_on;
+    assign partialOnisFullOn = 1'b0; //TODO: //NS: handle as XMR/input
+
+    always_comb  begin
+        supply_set_state = NORMAL;
+        begin : unnamed$$_1
+
+        automatic int   i;
+        for (i = 0; (i < NumOfSupplies); i = (i + 1)) begin
+            supplyState = supplies[i].state;
+
+            if (partialOnisFullOn)
+            begin
+                if (!((supplyState == FULL_ON) || (supplyState == PARTIAL_ON)))
+                begin
+                    supply_set_state = CORRUPT;
+                end
+            end
+            else
+            begin
+                if (supplyState != FULL_ON) begin
+                    supply_set_state = CORRUPT;
+                end
+            end
+        end
+        end
+        upf_simstate = supply_set_state;
+    end
+endmodule
+
+(* snps_macro_upf_component, macro_upf_supply_set *)
+module macro_SNPS_UPF_SupplySet(upf_simstate, supplies, power, ground, supply_set_state, logic_expr_present, logic_expr, supply_expr_present, supply_expr, States, SimStates, Legality, ssName);
+import UPF::*;
+import SNPS_UPF::*;
+
+(*replace_rhs="supply_set_state,logic_expr_present,logic_expr,supply_expr_present,supply_expr,States,SimStates,Legality", direction="to"*)
+parameter int                    NumOfStates             = 2;
+(*replace_rhs="supplies", direction="to"*)
+parameter int                    NumOfSupplies           = 2;
+parameter bit                    encrypted               = 1'b0;
+
+typedef string SNPS_string ;
+typedef int SNPS_int ;
+typedef bit SNPS_bit ;
+
+output upf_simstate;
+input  supplies;
+input  power;
+input  ground;
+output supply_set_state;
+input  logic_expr_present;
+input  logic_expr;
+input  supply_expr_present;
+input  supply_expr;
+input  States;
+input  SimStates;
+input  Legality;
+input  ssName;
+
+power_state_simstate                    upf_simstate;
+supply_net_type                         supplies[0:NumOfSupplies-1];
+(*power, supply_net, instrument_type="port_connect"*)
+supply_net_type                         power;
+(*ground, supply_net, instrument_type="port_connect"*)
+supply_net_type                         ground;
+SNPS_bit[0:NumOfStates-1]               supply_set_state;
+SNPS_bit [0:NumOfStates-1]              logic_expr_present;
+SNPS_bit[0:NumOfStates-1]               logic_expr;
+SNPS_bit [0:NumOfStates-1]              supply_expr_present;
+SNPS_bit[0:NumOfStates-1]               supply_expr;
+SNPS_string                             States[0:NumOfStates-1];
+power_state_simstate                    SimStates[0:NumOfStates-1];
+SNPS_bit                                Legality[0:NumOfStates-1];
+SNPS_string                             ssName;
+
+bit                  first;
+bit                  firstIllegal;
+int                  numOfCurrentStates;
+int                  numOfIllLegalStates;
+string               currentStates;
+string               illegalStates;
+
+bit                  any_supply_off;
+bit                  partialOnisFullOn;
+
+logic initialized;
+
+power_state_simstate tmp_simstate;
+bit[0:NumOfStates-1] tmp_supply_set_state;
+int                  tmp_numOfCurrentStates;
+power_state_simstate prev_simstate;
+
+initial begin
+  initialized  <= 1'b0;
+end
+
+//assign lpConfig                  = PowerNetworkModel.lpConfig;
+assign partialOnisFullOn         = 1'b0; //lpConfig.partial_on_is_full_on;
+
+always @(supplies, logic_expr, supply_expr, initialized) begin 
+    if (initialized !== 1'bx) begin
+        any_supply_off = 1'b0;
+
+        for (int i = 0; i < NumOfSupplies; i = i+1) begin
+            if (!is_supply_on(partialOnisFullOn, supplies[i].state))
+                any_supply_off = 1'b1;
+        end
+
+        tmp_simstate           = NORMAL;
+        tmp_numOfCurrentStates = 0;
+        tmp_supply_set_state   = 'h0;
+
+        for (int i = 0; i < NumOfStates; i = i+1) begin
+            if (logic_expr_present[i]) begin
+                if (logic_expr[i]) begin
+                    tmp_supply_set_state[i] = 1'b1;
+                end
+                else
+                    tmp_supply_set_state[i] = 1'b0;
+            end
+            else if (supply_expr_present[i]) begin
+                if (supply_expr[i]) 
+                    tmp_supply_set_state[i] = 1'b1;
+                else
+                    tmp_supply_set_state[i] = 1'b0;
+            end
+
+            if (tmp_supply_set_state[i] == 1'b1) begin
+                tmp_numOfCurrentStates = tmp_numOfCurrentStates + 1;
+                tmp_simstate  = SNPS_UPF::simstate_lookup(tmp_simstate, SimStates[i]);
+            end
+        end
+
+        if (tmp_numOfCurrentStates == 0) begin
+            if (any_supply_off == 1'b0)
+                tmp_simstate = NORMAL;
+            else
+                tmp_simstate = CORRUPT;
+        end
+
+        numOfCurrentStates = tmp_numOfCurrentStates;
+        supply_set_state   = tmp_supply_set_state;
+        prev_simstate      = upf_simstate;
+        upf_simstate       = tmp_simstate;
+
+        if (any_supply_off == 1'b1) begin
+            upf_simstate = CORRUPT;
+        end
+    end
+end
+
+(* snps_reactive_region *)
+always @(supply_set_state, upf_simstate, initialized) begin
+    if (initialized !== 1'bx) begin
+        first = 1'b1;
+        firstIllegal = 1'b1;
+        numOfIllLegalStates = 0;
+
+        for (int i = 0; i < NumOfStates; i = i+1) begin
+            if (supply_set_state[i] == 1'b1) begin
+                if (Legality[i] == 1'b0) begin
+                    numOfIllLegalStates = numOfIllLegalStates + 1;
+                    if (firstIllegal) begin
+                        illegalStates = States[i];
+                        firstIllegal  = 1'b0;
+                    end
+                    else 
+                        illegalStates = {illegalStates, ", ", States[i]};
+                end
+
+                if (first) begin
+                    currentStates = States[i];
+                    if ((any_supply_off == 1'b1) && (tmp_simstate != CORRUPT)) begin
+                        currentStates = {"DEFAULT_CORRUPT", ", ", currentStates};
+                        numOfCurrentStates = numOfCurrentStates + 1;
+                    end
+                    first         = 1'b0;
+                end
+                else
+                    currentStates = {currentStates, ", ", States[i]};
+            end
+        end
+    end
+
+    if (initialized === 1'b0) begin
+        if (numOfCurrentStates == 1) begin
+            if (numOfIllLegalStates == 1)
+                lpMsgReportInternal3(LP_SS_ILLEGAL, encrypted, ssName, illegalStates, upf_simstate.name);
+            else
+                lpMsgReportInternal3(LP_SS_INIT, encrypted, ssName, currentStates, upf_simstate.name);
+        end
+        else if (numOfCurrentStates > 1) begin
+            if (numOfIllLegalStates == numOfCurrentStates)
+                lpMsgReportInternal3(LP_SS_ILLEGALS, encrypted, ssName, illegalStates, upf_simstate.name);
+            else if (numOfIllLegalStates == 1) begin
+                lpMsgReportInternal3(LP_SS_INITS, encrypted, ssName, currentStates, upf_simstate.name);
+                lpMsgReportInternal2(LP_SS_STATE_ILLEGAL_ACTIVE, encrypted, ssName, illegalStates);
+            end
+            else if (numOfIllLegalStates > 1) begin
+                lpMsgReportInternal3(LP_SS_INITS, encrypted, ssName, currentStates, upf_simstate.name);
+                lpMsgReportInternal2(LP_SS_STATES_ILLEGAL_ACTIVE, encrypted, ssName, illegalStates);
+            end
+            else
+                lpMsgReportInternal3(LP_SS_INITS, encrypted, ssName, currentStates, upf_simstate.name);
+        end
+        else begin
+            if (upf_simstate == NORMAL)
+                lpMsgReportInternal3(LP_SS_INIT, encrypted, ssName, "DEFAULT_NORMAL", upf_simstate.name);
+            else 
+                lpMsgReportInternal3(LP_SS_INIT, encrypted, ssName, "DEFAULT_CORRUPT", upf_simstate.name);
+        end
+
+        initialized = 1'b1;
+    end
+    else if (initialized === 1'b1) begin
+        if (numOfCurrentStates == 1) begin
+            if (numOfIllLegalStates == 1)
+                lpMsgReportInternal3(LP_SS_STATE_CHANGE_ILLEGAL, encrypted, ssName, illegalStates, upf_simstate.name);
+            else
+                lpMsgReportInternal3(LP_SS_STATE_CHANGE, encrypted, ssName, currentStates, upf_simstate.name);
+        end
+        else if (numOfCurrentStates > 1) begin
+            if (numOfIllLegalStates == numOfCurrentStates)
+                lpMsgReportInternal3(LP_SS_STATES_CHANGE_ILLEGAL, encrypted, ssName, illegalStates, upf_simstate.name);
+            else if (numOfIllLegalStates == 1) begin
+                lpMsgReportInternal3(LP_SS_STATES_CHANGE, encrypted, ssName, currentStates, upf_simstate.name);
+                lpMsgReportInternal2(LP_SS_STATE_ILLEGAL_ACTIVE, encrypted, ssName, illegalStates);
+            end
+            else if (numOfIllLegalStates > 1) begin
+                lpMsgReportInternal3(LP_SS_STATES_CHANGE, encrypted, ssName, currentStates, upf_simstate.name);
+                lpMsgReportInternal2(LP_SS_STATES_ILLEGAL_ACTIVE, encrypted, ssName, illegalStates);
+            end
+            else
+                lpMsgReportInternal3(LP_SS_STATES_CHANGE, encrypted, ssName, currentStates, upf_simstate.name);
+        end
+        else begin
+            if (upf_simstate == NORMAL)
+                lpMsgReportInternal3(LP_SS_STATE_CHANGE, encrypted, ssName, "DEFAULT_NORMAL", upf_simstate.name);
+            else 
+                lpMsgReportInternal3(LP_SS_STATE_CHANGE, encrypted, ssName, "DEFAULT_CORRUPT", upf_simstate.name);
+        end
+    end
+end
+
+(* snps_read_only_synch *)
+always @(logic_expr, supply_expr) begin
+    for (int i = 0; i < NumOfStates; i = i+1) begin
+        if (supply_set_state[i] == 1'b1) 
+            if (logic_expr_present[i] && supply_expr_present[i])
+                if (!(logic_expr[i] == supply_expr[i]))
+                    lpMsgReportInternal4(LP_SS_EXPR_MISMATCH, encrypted, snps_upf_bit_to_str(supply_expr[i]), snps_upf_bit_to_str(logic_expr[i]), States[i], ssName); 
+    end
+end
+
+endmodule
+
+(* snps_macro_upf_component, macro_upf_power_domain_controller *) 
+module macro_SNPS_UPF_PowerDomain(ppnName, pgnName, power, ground, pwell, nwell,
+				deep_pwell, deep_nwell);
+    import UPF::*;
+    import SNPS_UPF::*;
+
+    input power;
+    input ground;
+    input pwell;
+    input nwell;
+    input deep_pwell;
+    input deep_nwell;
+    input ppnName;
+    input pgnName;
+
+    (*power, supply_net, instrument_type="port_connect"*)
+    supply_net_type power;
+    (*ground, supply_net, instrument_type="port_connect"*)
+    supply_net_type ground;
+    //(*pwell, supply_net, instrument_type="port_connect"*)
+    supply_net_type pwell;
+    //(*nwell, supply_net, instrument_type="port_connect"*)
+    supply_net_type nwell;
+    //(*deep_pwell, supply_net, instrument_type="port_connect"*)
+    supply_net_type deep_pwell;
+    //(*deep_nwell, supply_net, instrument_type="port_connect"*)
+    supply_net_type deep_nwell;
+    supply_net_type prev_primary_power_net;
+    supply_net_type prev_primary_ground_net;
+
+    string ppnName;
+    string pgnName;
+
+    (*upf_simstate, self_determined, instrument_type="svlp"*)
+    power_state_simstate upf_simstate;
+    (*upf_simstate, self_determined, instrument_type="svlp"*)
+    power_state_simstate upf_prev_simstate;
+    (*upf_simstate, self_determined, instrument_type="svlp"*)
+    power_state_simstate upf_prev_simstate_ler;
+
+    (*upf_corrupt ,self_determined, instrument_type="svlp"*) 
+    bit upf_corrupt;
+    
+    reg initialized;
+    string name = "";
+
+    initial begin
+        upf_corrupt = 1'b0;
+        //upf_simstate = NORMAL;
+        initialized = 1'b0;
+	name = $sformatf("%m");
+    end
+
+    (* snps_nlp2_sched *)
+    always @(initialized) begin
+        if (initialized === 1'b0) begin
+	    lpMsgReport2(LP_MACRO_PD_INIT_STATE, name , upf_simstate.name);
+	    lpMsgReport3(LP_MACRO_PPN_INIT_STATE, ppnName, name, power.state.name);
+	    lpMsgReport3(LP_MACRO_PGN_INIT_STATE, pgnName, name, ground.state.name);
+	    lpMsgReport3(LP_MACRO_PPN_INIT_VALUE, ppnName, name, snps_upf_realtoa((power.voltage)/1000000.0));
+	    lpMsgReport3(LP_MACRO_PGN_INIT_VALUE, pgnName, name, snps_upf_realtoa((ground.voltage)/1000000.0));
+	    upf_prev_simstate = upf_simstate;
+            upf_prev_simstate_ler = upf_simstate;
+            prev_primary_power_net = power;
+            prev_primary_ground_net = ground;
+	    if (upf_simstate == NORMAL)
+		upf_corrupt = 1'b0;
+	    else begin
+		upf_corrupt = 1'b1;
+	    end
+            initialized <= 1'b1;
+        end
+    end
+
+    (* snps_nlp2_sched *)
+    always @(upf_simstate) begin
+    if (initialized === 1'b1) begin
+      if (upf_simstate == NORMAL)
+        upf_corrupt = 1'b0;
+      else begin
+        upf_corrupt = 1'b1;
+      end
+      end
+    end
+
+    always @(upf_simstate, initialized) begin
+        if (initialized === 1'b1) begin
+            if (upf_simstate != upf_prev_simstate) 
+            begin
+                lpMsgReport3(LP_MACRO_PD_STATE_CHANGE, name, upf_prev_simstate.name, upf_simstate.name);
+            end
+
+            //upf_power_domain_state = upf_simstate;
+            upf_prev_simstate = upf_simstate;
+        end
+    end
+
+    (* snps_read_only_synch *)
+    always @(upf_simstate, initialized) begin
+        if (initialized === 1'b1) 
+        begin
+            if (upf_simstate != upf_prev_simstate_ler)
+                upf_prev_simstate_ler = upf_simstate;
+        end
+    end
+
+    macro_SNPS_UPF_BasicSupplySet #(2) 
+    primary_power (.upf_simstate(upf_simstate),
+                   .supplies('{power, ground}),
+                   .power(power),
+                   .ground(ground));
+
+    always @(power, initialized) begin
+	if (initialized === 1'b1) begin
+	if (prev_primary_power_net.state != power.state) 
+	    lpMsgReport4(LP_MACRO_PPN_STATE_CHANGE, ppnName, name, prev_primary_power_net.state.name, power.state.name);
+	if (prev_primary_power_net.voltage != power.voltage)
+	    lpMsgReport4(LP_MACRO_PPN_VALUE_CHANGE, ppnName, name, snps_upf_realtoa((prev_primary_power_net.voltage)/1000000.0), snps_upf_realtoa((power.voltage)/1000000.0));
+	prev_primary_power_net = power;
+	end
+    end
+
+    always @(ground, initialized) begin
+	if (initialized === 1'b1) begin
+	if (prev_primary_ground_net.state != ground.state) 
+	    lpMsgReport4(LP_MACRO_PGN_STATE_CHANGE, pgnName, name, prev_primary_ground_net.state.name, ground.state.name);
+	if (prev_primary_ground_net.voltage != ground.voltage)
+	    lpMsgReport4(LP_MACRO_PGN_VALUE_CHANGE, pgnName, name, snps_upf_realtoa((prev_primary_ground_net.voltage)/1000000.0), snps_upf_realtoa((ground.voltage)/1000000.0));
+	prev_primary_ground_net = ground;
+	end
+    end
+
+endmodule
+
+(* snps_macro_upf_component, macro_upf_port_state *) 
+module macro_SNPS_UPF_PortState(supply_state, active, root_net,
+				name, States,SupplyStates,SupplyStatesMin,
+				SupplyStatesNom, SupplyStatesMax,StateType);
+
+import UPF::*;
+import SNPS_UPF::*;
+typedef string SNPS_string ;
+typedef int SNPS_int ;
+typedef bit SNPS_bit ;
+
+parameter int     NumOfStates   = 2;
+
+output   supply_state;
+output   active;
+input    root_net;
+input	name;
+input	States;
+input	SupplyStates;
+input	SupplyStatesMin;
+input	SupplyStatesNom;
+input	SupplyStatesMax;
+input	StateType;
+
+SNPS_bit [0:NumOfStates-1] supply_state;
+SNPS_bit [0:NumOfStates-1] tmp_supply_state;
+SNPS_bit [3:0] active;
+
+(*root_net, supply_network, instrument_type="port_connect"*)
+supply_net_type       root_net;
+string  name;
+SNPS_string  States[0:NumOfStates-1];
+UPF::state  SupplyStates[0:NumOfStates-1];
+SNPS_int  SupplyStatesMin[0:NumOfStates-1];
+SNPS_int  SupplyStatesNom[0:NumOfStates-1];
+SNPS_int  SupplyStatesMax[0:NumOfStates-1];
+SNPS_UPF::SupplyStateType StateType[0:NumOfStates-1];
+
+reg                  initialized;
+int                  numOfActiveStates;
+string               currentStates;
+bit[3:0]             tmp_active;
+string               parent_path = "";
+bit                  partialOnisFullOn;
+//bit                  regressMode;
+//bit                  mvsim_msg_off;
+
+initial begin
+  initialized = 1'b0;
+  UpfGetParentInstanceName(parent_path);
+
+  #1 initialized = 1'b1;
+end
+
+assign partialOnisFullOn         = 1'b0; // TODO
+//assign regressMode		 = 1'b0; //TODO
+//assign mvsim_msg_off		 = 1'b0; //TODO
+
+always @(root_net or initialized) begin
+  if (initialized !== 1'bx) begin
+    tmp_active = 'h0;
+    tmp_supply_state = 'h0;
+    for (int i = 0; i < NumOfStates; i = i + 1) begin
+      case (StateType[i]) 
+          SUPPLY_STATE_T:
+            begin
+              if (is_supply_off(partialOnisFullOn, root_net.state))  begin
+                tmp_active[0] = 1'b1;
+                tmp_supply_state[i] = 1'b1;
+              end
+            end
+          SUPPLY_VOLTAGE_T:
+            begin
+              if ((is_supply_on(partialOnisFullOn, root_net.state)) && (root_net.voltage == SupplyStatesNom[i])) begin
+                tmp_active[0] = 1'b1;
+                tmp_supply_state[i] = 1'b1;
+              end
+            end
+          default:
+            begin
+              if (is_supply_on(partialOnisFullOn, root_net.state))
+                 if (root_net.voltage == SupplyStatesMin[i]) begin
+                   tmp_active[0] = 1'b1;
+                   tmp_supply_state[i] = 1'b1;
+                   tmp_active[1] = 1'b1; // min
+                 end else if (root_net.voltage == SupplyStatesNom[i]) begin
+                   tmp_active[0] = 1'b1;
+                   tmp_active[2] = 1'b1; // nom
+                   tmp_supply_state[i] = 1'b1;
+                 end else if (root_net.voltage == SupplyStatesMax[i]) begin
+                   tmp_active[0] = 1'b1;
+                   tmp_active[3] = 1'b1; // max
+                   tmp_supply_state[i] = 1'b1;
+                 end else if ((root_net.voltage >= SupplyStatesMin[i]) && (root_net.voltage <= SupplyStatesMax[i])) begin
+                   tmp_active[0] = 1'b1;
+                   tmp_supply_state[i] = 1'b1;
+                 end
+            end
+      endcase
+    end
+    active = tmp_active;
+    supply_state = tmp_supply_state;
+  end
+end
+(* snps_read_only_synch *)
+always @(initialized) begin
+  if (initialized !== 1'b1) begin
+    currentStates = "";
+    numOfActiveStates = 0;
+    for (int i = 0; i < NumOfStates; i = i+1) begin
+      if (supply_state[i]) begin
+        if (numOfActiveStates == 0) 
+          currentStates = States[i];
+        else
+          currentStates = {currentStates, ", ", States[i]};
+        numOfActiveStates = numOfActiveStates + 1;
+      end
+    end
+    if (numOfActiveStates == 0) 
+	currentStates = "UNDEFINED";
+//    if ((regressMode == 1'b0) && (mvsim_msg_off == 1'b0)) begin
+	if (initialized !== 1'b1)
+	    lpMsgReport5(LP_MACRO_PORT_STATE_INIT, parent_path, name, currentStates, root_net.state.name(), snps_upf_realtoa((root_net.voltage/1000000.0)) );
+	else
+	    lpMsgReport5(LP_MACRO_PORT_STATE_CHANGE, parent_path, name, currentStates, root_net.state.name(), snps_upf_realtoa((root_net.voltage/1000000.0)));
+  //  end
+end
+end
+
+(* snps_read_only_synch *)
+always @(supply_state) begin
+  if (initialized === 1'b1) begin
+    currentStates = "";
+    numOfActiveStates = 0;
+    for (int i = 0; i < NumOfStates; i = i+1) begin
+      if (supply_state[i]) begin
+        if (numOfActiveStates == 0)
+          currentStates = States[i];
+        else
+          currentStates = {currentStates, ", ", States[i]};
+        numOfActiveStates = numOfActiveStates + 1;
+      end
+    end
+    if (numOfActiveStates == 0)
+	currentStates = "UNDEFINED";
+//    if ((regressMode == 1'b0) && (mvsim_msg_off == 1'b0)) begin
+	if (initialized !== 1'b1)
+	    lpMsgReport5(LP_MACRO_PORT_STATE_INIT, parent_path,  name, currentStates, root_net.state.name(), snps_upf_realtoa((root_net.voltage/1000000.0)) );
+	else
+	    lpMsgReport5(LP_MACRO_PORT_STATE_CHANGE, parent_path, name, currentStates, root_net.state.name(), snps_upf_realtoa((root_net.voltage/1000000.0)));
+//    end
+  end
+end
+
+endmodule
+
+(* snps_macro_upf_component, macro_upf_power_switch *) 
+module macro_SNPS_UPF_PowerSwitch(
+  name,
+  outputname,
+  outputSigName,
+  controlSigName,
+  controlPortName,
+  inputSigName,
+  inputPortName
+);
+
+  import UPF::*;
+  import SNPS_UPF::*;
+  typedef string SNPS_string ;
+  typedef int SNPS_int ;
+  typedef bit SNPS_bit ;
+  typedef reg SNPS_reg ;
+  parameter int NumOfStates = 32;
+  parameter int input_supply_count = 8;
+  parameter int control_signal_count = 16;
+  parameter int ack_port_count = 16;
+
+  parameter int switchDelay = 0;
+  parameter int onDelay = 0;
+
+  
+  input outputname;
+  input outputSigName;
+  input controlSigName;
+  input controlPortName;
+  input inputSigName;
+  input inputPortName;
+  input name;
+ 
+  (*psw_simple_name, upf_simple_name, instrument_type="port_connect"*)
+  SNPS_string name;
+  
+  (*psw_output_port_name, upf_simple_name, instrument_type="port_connect"*)
+  SNPS_string outputname;
+  
+  (*psw_output_sig_name, upf_simple_name, instrument_type="port_connect"*)
+  SNPS_string outputSigName;
+
+  SNPS_string controlSigName [0:control_signal_count-1];
+  
+  SNPS_string controlPortName [0:control_signal_count-1];
+  
+  SNPS_string inputSigName [0:input_supply_count-1];
+
+  SNPS_string inputPortName [0:input_supply_count-1];
+
+  bit encrypted = 1'b0; //default value 0
+
+  typedef enum bit [(NumOfStates-1):0]{
+      INVALID
+   } switch_state;
+
+  switch_state    power_switch_state;
+  supply_net_type output_supply; 
+    
+//  (*output_delayed_supply, supply_source_expr, instrument_type="cont_assign_rhs" *)
+  supply_net_type output_delayed_supply; //output
+    
+  (*internal_temp_node, dummy , dummy="ignore"*)
+  reg             temp_node;
+
+  reg             initialized;
+  state           prevSwitchState;
+  integer         switchState;
+  SNPS_UPF::SwitchStateType stateType;
+  bit             partialOnisFullOn;
+  bit             allInputSuppliesOn;
+  string          sv1,sv2;
+  string full_name = "Powerswitch";
+  string               parent_path = "Scope";
+
+  (*power_switch_control_net, design_expr_array, instrument_type="local_assign_rhs", has_local_reference_array *)
+  SNPS_reg [0:control_signal_count-1] control_signal; //input
+
+  (*input_signal, supply_source_expr_array, instrument_type="local_assign_rhs", has_local_reference_array *)
+  supply_net_type [0:input_supply_count-1] input_signal; //input
+
+  (*ack_port, design_expr_array, instrument_type="local_assign_lhs", has_local_reference_array *)
+  SNPS_reg [0 : ack_port_count - 1] ack_port_signal;
+  
+  SNPS_reg [0:control_signal_count-1] prev_control_signal;
+  supply_net_type [0:input_supply_count-1] prev_input_signal;
+  supply_net_type prev_output_delayed_supply;
+  switch_state    prev_power_switch_state;
+  SNPS_UPF::SwitchStateType prev_stateType;
+  reg             ackEval; 
+  supply_net_type unswitchedSupply;
+  bit switch_supply_power_state;
+  power_state_simstate switch_supply_simstate;
+
+  assign switch_supply_power_state  = (switch_supply_simstate == CORRUPT) ? 1'b0 : 1'b1;
+
+  initial begin
+    initialized = 1'b0;
+    prevSwitchState = UNDETERMINED;
+    UpfGetParentInstanceName(parent_path);
+    #1 initialized = 1'b1;
+
+  end
+
+  (*template_initial, when_ctrl_is_X_or_Z*)
+    initial 
+    begin
+        output_supply.state = (temp_node) ? UPF::OFF : UPF::UNDETERMINED;
+        output_supply.voltage = 0;
+        switchState = 0;
+        stateType = SNPS_UPF::SWITCH_ERROR_STATE;
+        power_switch_state = INVALID;
+	
+    end
+ 
+   (*template_initial, when_ctrl_off_is_not_specified*)
+    initial
+    begin
+        output_supply.state = UPF::OFF;
+        output_supply.voltage = 0;
+        switchState = 0;
+        stateType = SNPS_UPF::SWITCH_ERROR_STATE;
+        power_switch_state = INVALID;
+    end
+ 
+   (*template_initial, when_ctrl_is_off*)
+    initial 
+    begin
+        output_supply.state = UPF::OFF;
+        output_supply.voltage = 0;
+        switchState = 0;
+        stateType = SNPS_UPF::SWITCH_OFF_STATE;
+        power_switch_state = INVALID;
+    end
+
+    (*template_initial, error_state*)
+    initial 
+    begin
+        output_supply.state = UPF::UNDETERMINED;
+        output_supply.voltage = 0;
+        switchState = 0;
+        stateType = SNPS_UPF::SWITCH_ERROR_STATE;
+        power_switch_state = INVALID;
+    end
+
+    (*template_initial, when_ctrl_is_on*)
+    initial 
+    begin
+        output_supply = input_signal[0];
+        switchState = 1;
+        stateType = SNPS_UPF::SWITCH_FULL_ON_STATE;
+        power_switch_state = INVALID;
+
+    end
+
+    (*template_initial, when_ctrl_is_partial_on*)
+    initial 
+    begin
+        output_supply = input_signal[0];
+        switchState = 2;
+        stateType = SNPS_UPF::SWITCH_PARTIAL_ON_STATE;
+        power_switch_state = INVALID;
+
+    end
+
+  always_comb begin
+      if ((output_supply.state == UPF::UNDETERMINED) || (switch_supply_power_state == 1'b0)) begin
+          ackEval = 1'bx;
+      end else begin
+          ackEval = is_supply_on(partialOnisFullOn, output_supply.state);
+      end
+  end
+
+  always @(output_supply) begin
+    if (!is_supply_on(partialOnisFullOn, output_supply.state))
+      output_delayed_supply = output_supply;
+    else if ((is_supply_on(partialOnisFullOn, output_supply.state)) && (!is_supply_on(partialOnisFullOn, prevSwitchState))) begin
+      if (onDelay != 0) begin
+        if (stateType == SNPS_UPF::SWITCH_PARTIAL_ON_STATE) 
+           output_delayed_supply = #(onDelay) '{PARTIAL_ON, output_supply.voltage};
+        else
+           output_delayed_supply = #(onDelay) output_supply;
+      end else begin
+        if (stateType == SNPS_UPF::SWITCH_PARTIAL_ON_STATE) 
+           output_delayed_supply = '{PARTIAL_ON, output_supply.voltage};
+        else
+           output_delayed_supply = output_supply;
+      end 
+    end else begin
+      if (switchDelay != 0) begin
+        if (stateType == SNPS_UPF::SWITCH_PARTIAL_ON_STATE) 
+          if (!is_supply_on(partialOnisFullOn, output_supply.state)) 
+             output_delayed_supply = #(switchDelay) '{UPF::PARTIAL_ON, output_supply.voltage};
+          else
+             output_delayed_supply = #(switchDelay) output_supply;
+        else
+          output_delayed_supply = #(switchDelay) output_supply;
+      end else begin
+        if (stateType == SNPS_UPF::SWITCH_PARTIAL_ON_STATE) 
+          if (!is_supply_on(partialOnisFullOn, output_supply.state)) 
+             output_delayed_supply = '{UPF::PARTIAL_ON, output_supply.voltage};
+          else
+             output_delayed_supply = output_supply;
+        else
+          output_delayed_supply = output_supply;
+      end
+    end
+  end
+
+  always @(control_signal) begin : PSW_MESSAGE_BLOCK_1
+    string controlSig = "";
+    if (initialized === 1'b1) begin
+      allInputSuppliesOn = 1'b1;
+      for (int i = 0 ; i < input_supply_count-1 ; i = i + 1) begin
+        if (!is_supply_on(partialOnisFullOn, input_signal[i].state)) 
+           allInputSuppliesOn = 1'b0;
+      end
+      for (int i = 0 ; i < control_signal_count-1 ; i = i + 1) begin
+       controlSig = $sformatf("%s.%s",parent_path, controlSigName[i]);
+        if (control_signal[i] !== prev_control_signal[i]) begin
+          if ((control_signal[i] === 1'bx) || (control_signal[i] === 1'bz)) begin
+            if (allInputSuppliesOn)
+              lpMsgReportInternal5(LP_PSW_CTRL_INVALID, encrypted, controlSig, controlPortName[i], full_name, snps_upf_logic_to_str(prev_control_signal[i]), snps_upf_logic_to_str(control_signal[i]));
+          end else begin
+            lpMsgReportInternal5(LP_PSW_CTRL_CHANGE, encrypted, controlSig, controlPortName[i], full_name, snps_upf_logic_to_str(prev_control_signal[i]), snps_upf_logic_to_str(control_signal[i]));
+          end
+        end 
+        prev_control_signal[i] = control_signal[i];
+      end
+    end
+  end
+
+  always @(input_signal) begin : PSW_MESSAGE_BLOCK_2
+    string inputSupply = "";
+    if (initialized === 1'b1) begin
+      for (int i = 0 ; i < input_supply_count-1 ; i = i + 1) begin
+        inputSupply = $sformatf("%s.%s",parent_path, inputSigName[i]);
+        if (input_signal[i].state !== prev_input_signal[i].state) begin
+          lpMsgReportInternal5(LP_PSW_ISP_STATE, encrypted, inputSupply, inputPortName[i], full_name, prev_input_signal[i].state.name, input_signal[i].state.name);
+        end
+        if (input_signal[i].voltage !== prev_input_signal[i].voltage) begin
+          lpMsgReportInternal5(LP_PSW_ISP_VALUE, encrypted, inputSupply, inputPortName[i], full_name, snps_upf_realtoa((prev_input_signal[i].voltage/1000000.0)), snps_upf_realtoa((input_signal[i].voltage/1000000.0)));
+        end
+        prev_input_signal[i] = input_signal[i];
+      end
+    end
+  end
+
+  always @(output_delayed_supply) begin : PSW_MESSAGE_BLOCK_4
+    string outputSupply = "";
+    if (initialized === 1'b1) begin
+     outputSupply = $sformatf("%s.%s",parent_path, outputSigName);
+      if (output_delayed_supply.state !== prev_output_delayed_supply.state) begin
+        lpMsgReportInternal5(LP_PSW_OSP_STATE, encrypted, outputSupply, outputname, full_name, prev_output_delayed_supply.state.name, output_delayed_supply.state.name);
+      end
+      if (output_delayed_supply.voltage !== prev_output_delayed_supply.voltage) begin
+        lpMsgReportInternal5(LP_PSW_OSP_VALUE, encrypted, outputSupply, outputname, full_name, snps_upf_realtoa((prev_output_delayed_supply.voltage/1000000.0)), snps_upf_realtoa((output_delayed_supply.voltage/1000000.0)));
+      end
+      prev_output_delayed_supply = output_delayed_supply;
+    end
+  end
+
+  always @(power_switch_state) begin
+    if (initialized === 1'b1) begin
+      if (prev_power_switch_state != power_switch_state)
+          lpMsgReportInternal5(LP_PSW_STATE_CHANGE, encrypted, full_name, prev_power_switch_state.name, SNPS_UPF::upf_SwitchStateType_to_str(prev_stateType), power_switch_state.name, SNPS_UPF::upf_SwitchStateType_to_str(stateType));
+
+    end
+    prev_power_switch_state = power_switch_state;
+    prev_stateType = stateType;
+  end
+
+  (* snps_read_only_synch *)
+  always @(negedge initialized) begin : PSW_MESSAGE_BLOCK_3
+    string controlSig = "";
+    string inputSupply = "";
+    string outputSupply = "";
+    full_name = $sformatf("%s.%s",parent_path,name);
+    if (initialized === 1'b0) begin
+     for(int i = 0; i < control_signal_count-1; i = i + 1) begin : control_init_msg
+       controlSig = $sformatf("%s.%s",parent_path, controlSigName[i]);
+       if ((control_signal[i] === 1'bx) || (control_signal[i] === 1'bz)) begin
+         lpMsgReportInternal4(LP_PSW_CTRL_INIT_INVALID, encrypted, controlSig, controlPortName[i], full_name, snps_upf_logic_to_str(control_signal[i]));
+       end else begin
+         lpMsgReportInternal4(LP_PSW_CTRL_INIT_VALUE, encrypted, controlSig, controlPortName[i], full_name, snps_upf_logic_to_str(control_signal[i]));
+       end
+       prev_control_signal[i] = control_signal[i];
+     end //control_init_msg
+     
+     for(int i = 0; i < input_supply_count-1; i = i + 1) begin : input_init_msg
+       inputSupply = $sformatf("%s.%s",parent_path, inputSigName[i]);
+       lpMsgReportInternal4(LP_PSW_ISP_INIT_STATE, encrypted, inputSupply, inputPortName[i], name, input_signal[i].state.name);
+       lpMsgReportInternal4(LP_PSW_ISP_INIT_VALUE, encrypted, inputSupply, inputPortName[i], name, snps_upf_realtoa((input_signal[i].voltage/1000000.0)));
+       prev_input_signal[i] = input_signal[i];
+     end //input_init_msg
+
+     outputSupply = $sformatf("%s.%s",parent_path, outputSigName);
+     lpMsgReportInternal4(LP_PSW_OSP_INIT_STATE, encrypted, outputSupply, outputname, full_name, output_delayed_supply.state.name);
+     lpMsgReportInternal4(LP_PSW_OSP_INIT_VALUE, encrypted, outputSupply, outputname, full_name, snps_upf_realtoa((output_delayed_supply.voltage/1000000.0)));
+     prev_output_delayed_supply = output_delayed_supply;
+
+     if (NumOfStates > 1) begin
+       lpMsgReportInternal3(LP_PSW_INIT_STATE, encrypted, full_name, power_switch_state.name, SNPS_UPF::upf_SwitchStateType_to_str(stateType));
+       prev_power_switch_state = power_switch_state;
+       prev_stateType = stateType;
+     end
+    end
+  end
+
+  (* snps_read_only_synch *)
+  always @(output_supply) begin
+    prevSwitchState = output_supply.state;
+  end
+  
+endmodule
+
+(* snps_macro_upf_component, macro_upf_pst *)
+module macro_SNPS_UPF_PST(designState, inputDesignState, States);
+        import SNPS_UPF::*;
+        parameter int NumOfStates = 2;
+        parameter int numOfSupplies= 1;
+typedef string SNPS_string ;
+
+        output designState;
+        input inputDesignState;
+    	input States;
+        
+        SNPS_string States[0:NumOfStates-1];
+
+        DesignStateT [0:NumOfStates-1]               designState;
+        DesignStateT [0:NumOfStates-1]               inputDesignState;
+
+        reg initialized;
+        reg is_previous_state_set;
+        int activeStateCount;
+        string currentStates;
+        string prevStates;
+	    string name;
+
+        initial begin
+          currentStates = "ILLEGAL";
+	  is_previous_state_set = 1'b0;
+	  name = $sformatf("%m");
+          initialized    <= 1'b0;
+          #1 initialized = 1'b1;
+        end
+
+	(* snps_reactive_region *)
+	always @(inputDesignState) begin
+	    activeStateCount = 0;
+	    if(is_previous_state_set === 1'b0) begin
+		prevStates = currentStates;
+		is_previous_state_set = 1'b1;
+	    end
+	    currentStates = "";
+	    for (int i = 0; i < NumOfStates; i = i+1) begin
+		if (inputDesignState[i]) begin
+		    if (activeStateCount == 0) 
+			currentStates = States[i];
+		    else
+			currentStates = {currentStates, ", ", States[i]};
+		    activeStateCount = activeStateCount + 1;
+		end
+	    end
+	    if (activeStateCount == 0) 
+		currentStates = "ILLEGAL";
+	    designState = inputDesignState;
+	end
+
+        (* snps_read_only_synch *)
+        always @(designState)
+        begin
+            if (initialized === 1'b1) begin
+		if(currentStates == "ILLEGAL") begin
+		    lpMsgReport3(LP_MACRO_PST_STATE_ILLEGAL, prevStates, currentStates, name);
+		end else begin
+		    lpMsgReport3(LP_MACRO_PST_STATE_CHANGE, prevStates, currentStates, name);
+		end
+		is_previous_state_set = 1'b0;
+            end
+        end
+
+        (* snps_read_only_synch *)
+        always @(initialized)
+        begin
+            if (initialized === 1'b0) begin
+		if (currentStates == "ILLEGAL") begin
+		    lpMsgReport2(LP_MACRO_PST_INIT_ILLEGAL, currentStates, name);
+		end else begin
+		    lpMsgReport2(LP_MACRO_PST_INIT_STATE, currentStates, name);
+		end
+		is_previous_state_set = 1'b0;
+	    end
+	end
+
+endmodule
+
+(* snps_macro_upf_component, macro_upf_isolation_controller *) 
+module macro_SNPS_UPF_IsolationStrategy(primary_power_net,
+                              primary_ground_net,
+                              isolation_power_net,
+                              isolation_ground_net,
+                              isolation_signal,
+                              upf_simstate,
+                              reference_power_domain,
+                              isopnName,
+                              isognName,
+                              enableName,
+                              name,
+                              isolation_sense);
+  import UPF::*;
+  import SNPS_UPF::*;
+
+  parameter bit isMappedLibCell = 1'b0;
+  parameter bit isAppliesToInput = 1'b0;
+  parameter bit isSinkBasedAssertions = 1'b0;
+  parameter bit encrypted = 1'b0;
+
+
+  (*primary_power_net, supply_net, instrument_type="port_connect"*)
+  input supply_net_type primary_power_net;
+  (*primary_ground_net, supply_net, instrument_type="port_connect"*)
+  input supply_net_type primary_ground_net;
+  (*isolation_power_net, supply_net, instrument_type="port_connect"*)
+  input supply_net_type  isolation_power_net;
+  (*isolation_ground_net, supply_net, instrument_type="port_connect"*)
+  input supply_net_type  isolation_ground_net;
+
+  (*isolation_signal, design_expr, instrument_type="port_connect" *)
+  input logic isolation_signal;
+
+  (*power_domain_sim_state, pnm_expr, instrument_type="port_connect"*)
+  input upf_simstate;
+  (*reference_power_domain, upf_simple_name, instrument_type="port_connect"*)
+  input string reference_power_domain ;
+  
+  (*isolation_power_net_name, upf_simple_name, instrument_type="port_connect"*)
+  input string isopnName ;
+  (*isolation_ground_net_name, upf_simple_name, instrument_type="port_connect"*)
+  input string isognName ;
+  (*isolation_enable_net_name, upf_simple_name, instrument_type="port_connect"*)
+  input string enableName ;
+
+  (*isolation_sense, constant_expr, instrument_type="port_connect"*)
+  input bit isolation_sense;
+
+  (*isolation_simple_name, upf_simple_name, instrument_type="port_connect"*)
+  input  string name;
+
+  power_state_simstate     upf_simstate;
+
+  supply_net_type  prev_isolation_power_net;
+  supply_net_type  prev_isolation_ground_net;
+
+	logic	power_state;
+    logic   ground_state;
+    logic   primary_power_state;
+	logic	isolation_enable;
+    logic   reduced_isolation_signal;
+	logic 	prev_isolation_signal;
+    string full_name = "PowerDomainScope/IsolationStrategy";
+    reg initialized;
+
+    initial begin
+      initialized = 1'b0;
+	  full_name = $sformatf("%m");
+       #1 initialized = 1'b1;
+    end
+
+    
+    assign isolation_enable = (|(isolation_signal ~^ isolation_sense));
+
+	assign power_state = (isolation_power_net.state == FULL_ON);
+    assign ground_state = (isolation_ground_net.state == FULL_ON) ? 1'b0 : 1'b1;
+
+	assign primary_power_state = (upf_simstate == NORMAL);
+
+    always @(isolation_enable) begin
+        if (encrypted == 1'b0 && initialized === 1'b1 ) begin
+            if (isolation_enable === 1'b1)  begin
+                if (primary_power_state === 1'b1) begin
+                    lpMsgReportInternal2(LP_ISO_EN, encrypted, name, reference_power_domain);
+                end else begin
+                    lpMsgReportInternal2(LP_ISO_EN_PWRDN, encrypted, name, reference_power_domain);
+                end
+                end else begin
+                if (primary_power_state === 1'b1) begin
+                    lpMsgReportInternal2(LP_ISO_DIS, encrypted, name, reference_power_domain);
+                end else begin
+                    lpMsgReportInternal2(LP_ISO_DIS_PWRDN, encrypted, name, reference_power_domain);
+                end
+            end
+        end
+    end
+
+    always @(isolation_signal) begin
+        if (initialized === 1'b1) begin
+            if ((isolation_signal === 1'bx) || (isolation_signal === 1'bz)) begin
+                if (isSinkBasedAssertions == 1'b0) begin
+                  lpMsgReportInternal4(LP_ISOEN_INVALID, encrypted, enableName, name, reference_power_domain, snps_upf_logic_to_str(isolation_signal));
+                end
+            end else begin
+                if (isMappedLibCell === 1'b1) begin
+                    lpMsgReportInternal5(LP_MAP_ISOEN_CHANGE, encrypted, enableName, name, reference_power_domain, snps_upf_logic_to_str(prev_isolation_signal), snps_upf_logic_to_str(isolation_signal));
+                end else begin
+                    string sense;
+                    if (isolation_sense === 1) sense = "high";
+                    if (isolation_sense === 0) sense = "low";
+                    lpMsgReportInternal6(LP_ISOEN_CHANGE, encrypted, enableName, name, reference_power_domain, snps_upf_logic_to_str(prev_isolation_signal), snps_upf_logic_to_str(isolation_signal), sense);
+                end
+            end
+            prev_isolation_signal = isolation_signal;
+        end
+    end
+
+    always @(isolation_power_net) begin
+        if (initialized === 1'b1) begin
+            if (isolation_power_net.state != FULL_ON) begin
+                if (isSinkBasedAssertions == 1'b0) begin
+                  lpMsgReportInternal4(LP_ISOPN_OFF, encrypted, isopnName, name, reference_power_domain, isolation_power_net.state.name);
+                end
+            end else if (prev_isolation_power_net.state != isolation_power_net.state) begin
+                lpMsgReportInternal5(LP_ISOPN_STATE, encrypted, isopnName, name, reference_power_domain, prev_isolation_power_net.state.name, isolation_power_net.state.name);
+            end
+            prev_isolation_power_net.state = isolation_power_net.state;
+        end
+    end
+
+    always @(isolation_ground_net) begin
+        if (initialized === 1'b1) begin
+            if (isolation_ground_net.state != FULL_ON) begin
+                if (isSinkBasedAssertions == 1'b0) begin
+                  lpMsgReportInternal4(LP_ISOGN_OFF, encrypted, isognName, name, reference_power_domain, isolation_ground_net.state.name);
+                end
+            end else if (prev_isolation_ground_net.state != isolation_ground_net.state) begin
+                lpMsgReportInternal5(LP_ISOGN_STATE, encrypted, isognName, name, reference_power_domain, prev_isolation_ground_net.state.name, isolation_ground_net.state.name);
+            end
+            prev_isolation_ground_net.state = isolation_ground_net.state;
+        end
+    end
+
+    (* snps_read_only_synch *)
+    always @(primary_power_net.state iff (isSinkBasedAssertions == 1'b0) or primary_ground_net.state iff (isSinkBasedAssertions == 1'b0)) begin
+        if ((initialized === 1'b1) && (isAppliesToInput === 1'b0)) begin
+           if (!((primary_power_net.state == FULL_ON) && ( primary_ground_net.state == FULL_ON)) && (isolation_signal !== isolation_sense)) begin
+               lpMsgReportInternal4(LP_ISO_SEQFAIL1, encrypted, enableName, name, reference_power_domain, upf_simstate.name);
+           end
+        end
+    end
+
+    // Fix for time 0 message if isolation is ON from time 0
+    (* snps_read_only_synch *)
+    always @(negedge initialized) begin
+        lpMsgReportInternal4(LP_ISOPN_INIT, encrypted, isopnName, name, reference_power_domain, isolation_power_net.state.name);
+        lpMsgReportInternal4(LP_ISOGN_INIT, encrypted, isognName, name, reference_power_domain, isolation_ground_net.state.name);
+
+        if (primary_power_state === 1'b1) begin
+            lpMsgReportInternal2(LP_ISO_EN, encrypted, name, reference_power_domain);
+        end
+
+        if ((isolation_power_net.state != FULL_ON) || (isolation_ground_net.state != FULL_ON)) begin
+            lpMsgReportInternal2(LP_ISO_INIT_OFF, encrypted, name, reference_power_domain);
+        end
+
+        if ((isolation_signal === 1'bx) || (isolation_signal === 1'bz)) begin
+            if (isSinkBasedAssertions == 1'b0) begin
+              lpMsgReportInternal4(LP_ISOEN_INIT_INVALID, encrypted, enableName, name, reference_power_domain, snps_upf_logic_to_str(isolation_signal));
+            end
+        end
+        else begin
+            if (isMappedLibCell === 1'b1) begin
+                lpMsgReportInternal4(LP_MAP_ISOEN_INIT_VALUE, encrypted, enableName, name, reference_power_domain, snps_upf_logic_to_str(isolation_signal));
+            end else begin
+                string sense;
+                if (isolation_sense === 1) sense = "high";
+                if (isolation_sense === 0) sense = "low";
+                lpMsgReportInternal5(LP_ISOEN_INIT_VALUE, encrypted, enableName, name, reference_power_domain, snps_upf_logic_to_str(isolation_signal), sense);
+            end
+        end
+
+        if (isAppliesToInput === 1'b0 && isSinkBasedAssertions == 1'b0) begin
+            if (!((primary_power_net.state == FULL_ON) && ( primary_ground_net.state == FULL_ON)) && (isolation_signal !== isolation_sense)) begin
+                lpMsgReportInternal4(LP_ISO_SEQFAIL1, encrypted, enableName, name, reference_power_domain, upf_simstate.name);
+            end
+        end
+
+        prev_isolation_signal = isolation_signal;
+        prev_isolation_power_net = isolation_power_net;
+        prev_isolation_ground_net = isolation_ground_net;
+    end
+endmodule

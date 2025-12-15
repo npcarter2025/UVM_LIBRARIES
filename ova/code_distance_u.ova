@@ -1,0 +1,110 @@
+/*
+
+ code_distance
+
+ Ensures that when <exp> changes, the number of bits that are different
+ compared to <exp2> are at least <min> but no more than <max> in
+ number.  The check is not enabled unless <en> evaluates true.  The
+ check is performed on the active <clk> edge specification. <bw> is the
+ number of bits in <exp> and in <exp2>.
+
+ Valid constant parameter values:
+ <min> and <max> must be non-negative integers, <min> <= <max>.
+
+ Defaults:
+ <min> = <max> = 1
+ <bw> = 2
+
+ Failure modes:
+ Upon failure the reported failing expression by the assertion 
+ ova_c_code_distance will be
+    ((min <= count(exp1 ^ exp2)) && (max >= count(exp1 ^ exp2)))
+
+Coverage modes :
+
+Level_1 (bit 0 set in coverage_level) :
+
+ Cover cover_exp_change indicates how many times exp value changed.
+
+ Cover cover_code_distance_match indicates how many time the code distance
+ matched the requirements.
+
+Level_3 (bit 2 set in coverage_level) :
+
+ Cover cover_code_distance_eq_to_min indicates how many times the code
+ distance was exactly min bits.
+
+ Cover cover_code_distance_eq_to_max indicates how many times the code
+ distance was exactly max bits.
+
+ For example:
+   code_distance #(1, 3, 4, , , , ,4) (1 , clk, exp1, exp2);
+ will report
+    ((1 <= count(exp1 ^ exp2)) && (3 >= count(exp1 ^ exp2)))
+ as the failing expression which means that the number of different
+ bits is not within the interval [1..3]. Coverage Level 3 is enabled.
+
+*/
+
+
+`ifdef OVA_COV_GLOBAL_ENABLE
+`else
+`define OVA_COV_GLOBAL_ENABLE 1
+`endif
+`include "code_distance.ova"
+
+unit ova_code_distance  #( parameter integer  min=1, max=1, bw=2, edge_expr=0;
+                     parameter string msg = "assertion triggered";
+		     parameter integer severity = %severity%, 
+                     category = %category%,
+                     coverage_level=`OVA_COV_GLOBAL_ENABLE)
+		 ( logic en, logic clk, logic [bw-1:0] exp, logic [bw-1:0] exp2) ;
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+
+
+   code_distance(en, clk_edge, exp, exp2, min, max,
+                        msg,severity, category);
+
+
+`ifdef OVA_COVER_ON
+   clock clk_edge {
+      for( g=1; g== coverage_level[0]; g=g+1) {
+        event ova_e_cover_exp_change :
+          en && (exp != past(exp));
+        event ova_e_cover_code_distance_match :
+          en &&
+            ( exp != past(exp)) && 
+              ( min <= count(exp^exp2)) && 
+              ( max >= count(exp^exp2));
+      }
+      for( g=1; g== coverage_level[2];g=g+1) {
+        event ova_e_cover_code_distance_eq_to_min :
+          en &&
+            ( exp != past(exp)) &&
+              ( min == count(exp ^ exp2));
+        event ova_e_cover_code_distance_eq_to_max :
+          en &&
+           ( exp != past( exp)) &&
+             ( max == count(exp ^ exp2));
+       }    
+   }
+
+   for( g=1; g== coverage_level[0]; g=g+1) {
+     cover rvmSEQ__1cover_exp_change :
+       ( ova_e_cover_exp_change, , severity, category);
+     cover rvmSEQ__1cover_code_distance_match : 
+       ( ova_e_cover_code_distance_match, , severity, category); 
+   }
+   for( g=1; g== coverage_level[2];g=g+1) {
+     cover rvmLIMIT3cover_code_distance_eq_to_min :
+       ( ova_e_cover_code_distance_eq_to_min, , severity, category);
+     cover rvmLIMIT3cover_code_distance_eq_to_max :
+       ( ova_e_cover_code_distance_eq_to_max, , severity, category);
+   }
+`endif
+
+endunit
+

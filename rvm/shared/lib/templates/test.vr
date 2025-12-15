@@ -1,0 +1,34 @@
+//
+// Template for VMM-compliant testcase
+//
+// <TB_ENV>   Name of verification environment
+// [filename] test_TB_ENV
+//
+
+#include "TB_ENV.vr"
+
+// ToDo: Declare and implement callback extensions, if needed
+
+program test
+{
+   rvm_log log = new("Test", "Main");
+   TB_ENV env = new;
+
+   // ToDo: Set configuration parameters and turn rand mode OFF, if needed
+   
+   env.build();
+
+   // ToDo: Set message service interface verbosity, if needed
+
+   // ToDo: Replace factory instances, if needed
+
+   env.start_t();
+
+   fork
+   {
+         // ToDo: Directed stimulus, if needed
+      }
+   join none
+   
+   env.run_t();
+}

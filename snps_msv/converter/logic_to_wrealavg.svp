@@ -1,0 +1,17 @@
+module logic_to_wrealavg
+import snps_msv_nettype_pkg::*; 
+(input inp, output wrealavg oup);
+  parameter real Hi=5.0;
+  parameter real Lo=0.0;
+  parameter real X=`wrealXState;
+  parameter real Z=`wrealZState;
+`protected
+GN].W3?ZY[-9A)Z<Rg3Z^/X8C=GPaD^7Q=)7J&.9bd7W3<cT/E5]/)f91OdEC@,4
+8B(W195LeAS>V9c\8K<Xf8C247Q/]6f+JgOGGNP9@X,)T]/f53V_V7b]0>XF2&gX
+P7\S5M1[R8G9HLV\eD5Qf?cZF>)2;J?#BZJ>-QH5:F^8A4X=&=?T0c7.+F6d2/^M
+@bX0ZU&OI&3RZ]9];c?J5FLgS..D=Ega01[:>9:@3KK9REP&GLc]0IZZ0:RTPc+-
+=YDTH+dX^_]\T[E2Q:fQX,VMfGGK;HPDdDY&IM);,MdAbN)8DTVd@dZZN$
+`endprotected
+
+endmodule
+

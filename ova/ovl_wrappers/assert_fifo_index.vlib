@@ -1,0 +1,18 @@
+
+module assert_fifo_index (clk, reset_n, push, pop);
+  parameter severity_level = 0;
+  parameter depth=1;
+  parameter push_width = 1;
+  parameter pop_width = 1;
+  parameter options=0;
+  parameter msg="VIOLATION";
+  input clk, reset_n;
+  input [push_width-1:0] push;
+  input [pop_width-1:0] pop;
+
+parameter category = 0;
+
+//ova bind assert_fifo_index #(severity_level, depth, push_width,  pop_width, options, msg, category) (clk, reset_n, push, pop);
+
+endmodule
+

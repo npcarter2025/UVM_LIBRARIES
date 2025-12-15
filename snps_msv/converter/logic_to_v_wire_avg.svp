@@ -1,0 +1,20 @@
+module logic_to_v_wire_avg
+import snps_msv_nettype_pkg::*; 
+(input inp, output v_wire_avg oup);
+  parameter real Hi=5.0;
+  parameter real Lo=0.0;
+  parameter real X=`wrealXState;
+  parameter real Z=`wrealZState;
+`protected
+4]Q>/g3HUPc4V()]1IeF<P:E;-de7#E>&EAcD\fGBZS>[M=@&RV<,)d2Q]E.R;,@
+[HIg7Dd#IF1WT3<=&IJY=A5T27?=CXIY&Ya1Q2We^T0IC6.2QKE;=<_ZBY-f.F3\
+AV.YX?fbD8Y9XV(:G>OYM9>XfZUg&,3>[PYWf3GM<a0c7UTf^@;Yb1FRa60[?gA&
+.9W5d=82,E,B+7e<bCc]@^af:eTd\L>II8.S47&:M48[3<II>,RXN;UBDM&\3O9^
+Lf71BG?J9Fc(7Z?N.A6GI@?H4SC]QYXH_)RFWIS9[<1R^dfg]=C5YIIc[&ZHXg((
+e9=gcCE4U6aHeC77.8Vf.>:D53dc.+YYFKFV@?<>/YE],CWVdTfLV=H#<[ID>M\<
+_W#3^A5^&\g2<=D,9T_@(:^=:eKL4Aa:9Q7M[T@(8^J[g)9PRQ&cU>W&-S2-c89.
+&XT#B-=W/?bKg?EI6B/P8O^=2$
+`endprotected
+
+endmodule
+

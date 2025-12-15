@@ -1,0 +1,76 @@
+/*
+
+ ova_driven
+
+ Ensure that all bits of <exp> are driven (none are floating Z or X). 
+ The check is not enabled unless <en> evaluates true.  The check is
+ performed on the active <clk> edge specification. <bw> is the width
+ of the bitvector <exp>.
+
+ Default:
+   <bw> = 2
+ 
+ Failure modes:
+ The assertion ova_c_driven will report a failure when 
+ at least one bit in the bitvector  <exp>  was X or Z.
+
+Coverage modes :
+
+Level_1 (bit 0 set in coverage_level) :
+
+Cover cover_exp_not_x_or_z indicates the number of times exp was
+neither x nor z. Not usable with Magellan.
+
+ For example:
+
+ driven #(16, `N_EDGE, , , ,1)(1 , clk, sig);
+ will report a failure when at least one bit in the 16-bit bitvector 
+ "exp" was X or Z. Sampling is on negedge of clk. Coverage Level 1 is
+ enabled, for simulation only.
+
+NOTE: When this std unit and template are used with Magellan, the
+assertion is removed because the tool uses only 2-state signal values
+(case equality === with 1'bx is not synthesizable).
+
+*/
+
+
+`ifdef OVA_COV_GLOBAL_ENABLE
+`else
+`define OVA_COV_GLOBAL_ENABLE 1
+`endif
+`include "driven.ova"
+
+unit ova_driven   #( parameter bw=2, edge_expr=0;
+		   parameter string msg = "assertion triggered";
+		   parameter integer severity = %severity%, 
+                   category = %category%,
+                   coverage_level=`OVA_COV_GLOBAL_ENABLE)
+		   ( logic en, logic clk, logic [bw-1:0] exp);
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+
+
+   driven(en, clk_edge, exp, msg,severity, category);
+
+
+`ifdef SNPS_OVA_FORMAL
+`else
+`ifdef OVA_COVER_ON
+   clock clk_edge {
+     for( g=1; g== coverage_level[0]; g=g+1) {
+       event ova_exp_bit_x_or_z : 
+         en && ( ( exp^exp) === 0);
+      }    
+   }
+   for( g=1; g== coverage_level[0]; g=g+1) {
+     cover rvmBITS_1cover_exp_bit_x_or_z :
+       ( ova_exp_bit_x_or_z, , severity, category);
+  }    
+`endif // OVA_COVER_ON
+`endif // SNPS_OVA_FORMAL
+
+endunit
+

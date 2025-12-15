@@ -1,0 +1,10 @@
+template dec(en=1, clk, exp, min=1, max=1,
+             msg = "assertion triggered",
+		severity = %severity%, category = %category% ) : {
+   clock clk {
+      event ova_e_dec :
+		 if (en && (past(exp) !== exp)) then
+			`b_dec(past(exp), exp, min, max);
+   }
+   assert ova_c_dec : check(ova_e_dec, msg,severity, category);
+}

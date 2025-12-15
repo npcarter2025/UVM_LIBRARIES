@@ -1,0 +1,4 @@
+$CheckAndAssign call=CheckAndAssign acc+=frc:*
+$TBContAssign call=TBContAssign acc=rw,cbk,frc:*
+$TBProcAssign call=TBProcAssign acc=rw,cbk,frc:*
+$InitialUndrivenSig call=InitialUndrivenSig acc=rw,cbk,frc:*

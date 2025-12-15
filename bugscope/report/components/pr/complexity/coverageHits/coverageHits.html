@@ -1,0 +1,148 @@
+<div style="margin-left: 4px; float: left;">
+    <span style="display: inline-block; font-size: 32px; margin-left: 6px;"><b>{{page.module}}</b></span>
+</div>
+
+<div style="float: right; margin-top: 2px; margin-right: 2px;">
+    <button id="test-popup_X" class="btn btn-danger" ng-click="cancel()">X</button>
+</div>
+
+<div style="clear: both;"></div>
+<div style="margin-right: 4px; float: right;">
+    <button class="btn btn-primary" ng-click="resetFilters()">Show All</button>
+</div>
+
+<div style="margin-right: 4px; float: right;">
+    <input popover-title="Wildcard Match" popover="'*' matches zero or more characters. '?' matches exactly one character."
+           popover-trigger="mouseenter" type="text" class="form-control" ng-model="page.search_input" placeholder="Search Property"
+           wg-enter="search()"/>
+</div>
+<div style="clear: both;"></div>
+
+<div class="divMultiSel">
+    <table>
+        <tr>
+            <th>
+                <label>Parameter</label>
+            </th>
+            <th>
+                <multi-select
+                input-model="page.filter_param"
+                output-model="page.filter_result_param"
+                button-label="name"
+                item-label="name count param"
+                tick-property="selected"
+                ></multi-select>
+            </th>
+        </tr>
+    </table>
+</div>
+<div class="divMultiSel">
+    <table>
+        <tr>
+            <th>
+                <label>Level</label>
+            </th>
+            <th>
+                <multi-select
+                input-model="page.filter_level"
+                output-model="page.filter_result_level"
+                button-label="name"
+                item-label="name count"
+                tick-property="selected"
+                ></multi-select>
+            </th>
+        </tr>
+    </table>
+</div>
+<div class="divMultiSel">
+    <table>
+        <tr>
+            <th>
+                <label>Domain</label>
+            </th>
+            <th>
+                <multi-select
+                input-model="page.filter_domain"
+                output-model="page.filter_result_domain"
+                button-label="name"
+                item-label="name domain"
+                tick-property="selected"
+                ></multi-select>
+            </th>
+        </tr>
+    </table>
+</div>
+<div class="divMultiSel">
+    <table>
+        <tr>
+            <th>
+                <label>Hits Range</label>
+            </th>
+            <th>
+                <input popover="Min: {{page.hits_min}}" popover-trigger="mouseenter" class="form-control" type="text" ng-model="page.hits_input_min" style="width: 64px;" wg-number-only/>
+            </th>
+            <th>
+                <label>-</label>
+            </th>
+            <th>
+                <input popover="Max: {{page.hits_max}}" popover-trigger="mouseenter" class="form-control" type="text" ng-model="page.hits_input_max" style="width: 64px;" wg-number-only/>
+            </th>
+        </tr>
+    </table>
+</div>
+<div style="clear: both;"></div>
+
+<div style="margin: 10px 4px 10px 4px;">
+    <tabset>
+        <tab>
+            <tab-heading>
+                [ Filtered:<strong>{{page.props_filtered.length}}</strong>, Total:<strong>{{page.props_all.length}}</strong> ]
+                <sup style="font-size: 10px; font-weight: bold;">Tips: 'Hits' means 'Covered tests'</sup>
+            </tab-heading>
+            <div style="margin-top: 10px;" class="hoverTableRow" ui-fixedhead >
+                <table class='data-table'>
+                <thead style="display: block;">
+                    <tr id='head_row'>
+                        <th id='head_col_01'>No.</th>
+                        <th id='head_col_02'>Parameter</th>
+                        <th id='head_col_03'>Domain</th>
+                        <th id='head_col_04'>Hits</th>
+                        <th id='head_col_05'>Property {{page.search_info}}</th>
+                        <th id='head_col_06'>Level</th>
+                    </tr>
+                </thead>
+                <tbody style="display: block; height: 300px; overflow-y: scroll;" ui-infinitescroll="loadMore()" >
+                    <tr ng-repeat="pIdx in page.props_shown">
+                        <td style="text-align: center;">{{$index+1}}</td>
+                        <td style="text-align: center;">
+                            <div popover-title="parameters" popover="{{page.params[page.props_all[pIdx].param]}}" popover-trigger="mouseenter">{{page.props_all[pIdx].param}}</div>
+                        </td>
+                        <td style="text-align: center;">
+                            <div popover-title="clock, reset" popover="{{page.props_all[pIdx].clk}}, {{page.props_all[pIdx].rst}}" popover-trigger="mouseenter">{{page.props_all[pIdx].domain}}</div>
+                        </td>
+                        <td style="text-align: center; background: #00FF00;" title='Hits(Covered NBDs)'>
+                            <a id="test-moduleComplexity_popup_row_{{$index+1}}_hits" style="{{cssA(page.props_all[pIdx].hits)}}" ng-click="page.props_all[pIdx].hits == 0 || showHits(pIdx)">
+                                {{page.props_all[pIdx].hits}}
+                            </a>
+                        </td>
+                        <td style="padding-left: 2px; padding-right: 2px;">
+                            <a id="test-moduleComplexity_popup_row_{{$index+1}}_expr" style="text-decoration: none; cursor: pointer;" ng-click="showDescription(pIdx)">
+                                    {{page.props_all[pIdx].expr_shown}}
+                            </a>
+                        </td>
+                        <td style="text-align: center;">{{page.props_all[pIdx].lv}}</td>
+                    </tr>
+                    <tr class="table-foot" id='foot_row'>
+                        <th id='foot_col_01' style='width:1%;    '>No.</th>
+                        <th id='foot_col_02' style='width:1%     '>Parameter</th>
+                        <th id='foot_col_03' style='width:1%;    '>Domain</th>
+                        <th id='foot_col_04' style='width:1%     '>Hits</th>
+                        <th id='foot_col_05' style='             '>Property {{page.search_info}}</th>
+                        <th id='foot_col_06' style='width:1%     '>Level</th>
+                    </tr>
+                </tbody>
+                </table>
+            </div>
+        </tab>
+    </tabset>
+</div>

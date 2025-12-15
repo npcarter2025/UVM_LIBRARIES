@@ -1,0 +1,32 @@
+///////////////////////////////////////////////////////////////////////
+//
+// ova_forbid_bool
+//
+// Ensure that the mandatory argument 'expr' is never true
+//
+// NOTE: When this std unit and template are used with Magellan, the
+// assertion is removed because the tool uses only 2-state signal values
+// (case equality === with 1'bx is not synthesizable).
+//
+///////////////////////////////////////////////////////////////////////
+
+`include "forbid_bool.ova"
+
+unit ova_forbid_bool   #(
+					parameter integer edge_expr=0;
+					parameter string msg = "assertion triggered";
+					parameter integer severity = %severity%, category =%category%
+					)
+					(
+					logic expr, 
+					logic clk
+					);
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+`ifdef SNPS_OVA_FORMAL
+  clock clk_edge { event cb_ev: (expr != 1'b0)  ; }
+`else
+  clock clk_edge { event cb_ev: (expr !== 1'b0)  ; }
+`endif
+  assert cb: forbid(cb_ev, msg,severity, category);
+endunit

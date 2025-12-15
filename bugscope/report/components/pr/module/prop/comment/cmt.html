@@ -1,0 +1,15 @@
+<div style="margin-left: 4px; float: left;">
+    <span style="display: inline-block; font-size: 32px; margin-left: 6px;"><b>Comment</b></span>
+</div>
+
+<div style="clear: both;"></div>
+<div style="margin:2px 0px 4px 12px;"><strong>{{modal_page.expr}}</strong></div>
+
+<div style="margin: 6px;">
+    <textarea class="form-control" rows="3" ng-model="modal_page.comment" placeholder="Add Comment" wg-focus wg-enter="cmtSave()"></textarea>
+</div>
+
+<div style="text-align: right; margin-bottom: 6px; margin-right: 6px;">
+    <button class="btn btn-primary" ng-click="cmtSave()">Save</button>
+    <button class="btn btn-warning" ng-click="cmtCancel()">Cancel</button>
+</div>

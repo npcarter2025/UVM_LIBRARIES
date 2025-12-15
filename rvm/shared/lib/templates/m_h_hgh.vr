@@ -1,0 +1,206 @@
+//
+// Template for RVM-compliant half-duplex functional-level monitor
+//
+// <XACT>       Name of transactor
+// <TR>         Name of high-level transaction descriptor class
+// <TX>         Name of low-level transaction descriptor class
+//
+
+#ifndef XACT__VR
+#define XACT__VR
+
+#include <rvm_std_lib.vrh>
+#include "TR.vr"
+#include "TX.vr"
+
+typedef class XACT;
+
+class XACT_callbacks extends rvm_xactor_callbacks {
+
+  // ToDo: Add additional relevant callbacks
+  // ToDo: Use "_t" suffix if callbacks can be blocking
+
+   // Called at end of observed lower-level transaction
+   virtual task post_trans_obs(XACT xactor,
+                               var TX tx,
+                               var bit drop)
+   {}
+
+   // Call when a high-level transaction has been identified
+   virtual task post_trans(XACT xactor,
+                           TX tx[$],
+                           var TR tr,
+                           var bit drop)
+   {}
+}
+
+
+class XACT_cfg {
+   // ToDo: Add transactor configuration class properties
+   rand integer mode;
+}
+
+
+class XACT extends rvm_xactor {
+
+  integer OBSERVED;
+  integer SUB_OBSERVED;
+  
+  protected XACT_cfg cfg;
+  local XACT_cfg reset_cfg;
+  protected TR rx_factory;
+  local TR reset_rx_factory;
+
+  TR_channel out_chan;
+  TX_channel obs_chan;
+
+  task new(string     instance,
+           integer    stream_id,
+           XACT_cfg   cfg = null,
+           TR_channel out_chan = null,
+           TX_channel obs_chan = null,
+           TR         rx_factory = null);
+  
+  virtual task reconfigure(XACT_cfg cfg);
+  virtual task reset_xactor(integer rst_type = 0);
+  protected virtual task main_t();
+  protected virtual task rx_monitor_t();
+
+  //
+  // AO callback methods, called before corresponding OO callback method
+  //
+  task post_trans_obs(var TX tx, var bit drop)
+  {}
+  task post_trans(TX tx[$], var TR tr, var bit drop)
+  {}
+}
+
+
+task XACT::new(string     instance,
+               integer    stream_id,
+               XACT_cfg   cfg = null,
+               TR_channel out_chan = null,
+               TX_channel obs_chan = null,
+               TR         rx_factory = null)
+{
+   super.new("XACT Transactor", instance, stream_id);
+
+   this.OBSERVED = this.notify.configure();
+   this.SUB_OBSERVED = this.notify.configure();
+
+   if (cfg == null) cfg = new;
+   this.cfg = cfg;
+   this.reset_cfg = cfg;
+
+   if (out_chan == null) out_chan = new("XACT Output Channel", instance);
+   this.out_chan = out_chan;
+   if (obs_chan == null) obs_chan = new("XACT Observation Channel", instance);
+   this.obs_chan = obs_chan;
+
+   if (rx_factory == null) rx_factory = new;
+   this.rx_factory = rx_factory;
+   this.reset_rx_factory = rx_factory;
+}
+
+
+task XACT::reconfigure(XACT_cfg cfg)
+{
+   if (!this.notify.is_on(this.XACTOR_IDLE)) {
+      rvm_warning(this.log, "Transactor should be reconfigured only when IDLE");
+   }
+
+   this.cfg = cfg;
+   
+   // ToDo: Notify any running threads of the new configuration
+}
+
+
+task XACT::reset_xactor(integer rst_type = 0)
+{
+   super.reset_xactor(rst_type);
+
+   this.out_chan.flush();
+   this.obs_chan.flush();
+
+   // ToDo: Reset other state information
+
+   if (rst_type != XACTOR_SOFT_RST) begin
+      // ToDo: Reset state if FIRM or above
+   end
+
+   if (rst_type == XACTOR_PROTOCOL_RST) begin
+      // ToDo: Reset state if PROTOCOL
+   end
+   
+   if (rst_type == XACTOR_HARD_RST) begin
+      // ToDo: Reset state if HARD or above
+      this.cfg = this.reset_cfg;
+      this.rx_factory = this.reset_rx_factory;
+   end
+}
+
+
+task XACT::main_t()
+{
+   super.main_t();
+
+   fork
+      rx_monitor_t();
+   join
+}
+
+
+task XACT::rx_monitor_t()
+{
+   while (1) {
+      TR tr;
+      TX tx[$];
+      bit drop;
+
+      tr = null;
+      
+      this.wait_if_stopped_or_empty_t(this.obs_chan);
+      tx.push_back(this.obs_chan.get_t());
+
+      drop = 0;
+      this.post_trans_obs(tx[tx.size()-1], drop);
+      rvm_OO_callback(XACT_callbacks,
+                      post_trans_obs(this, tx[tx.size()-1], drop));
+      if (drop) {
+         void = tx.pop_back();
+         continue;
+      }
+   
+      this.notify.indicate(this.SUB_OBSERVED, tx[tx.size()-1]);
+
+      rvm_debug(this.log, "Observed lower-level transaction...");
+      rvm_verbose(this.log, tx[tx.size()-1].psdisplay("   "));
+
+      // ToDo: Check if the lower-level transactions observed so far
+      //       create a higher-level transaction
+
+      cast_assign(tr, this.rx_factory.copy());
+      
+      if (tr != null) {
+         drop = 0;
+         
+         this.post_trans(tx, tr, drop);
+         rvm_OO_callback(XACT_callbacks,
+                         post_trans(this, tx, tr, drop));
+
+         if (!drop) {
+            this.notify.indicate(this.OBSERVED, tr);
+
+            rvm_trace(this.log, "Observed transaction...");
+            rvm_debug(this.log, tr.psdisplay("   "));
+         
+            this.out_chan.sneak(tr);
+         }
+
+         // ToDo: removed the interpreted observed sub transactions
+         tx.delete();
+      }
+   }
+}
+
+#endif

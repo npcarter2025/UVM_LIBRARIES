@@ -1,0 +1,71 @@
+/*
+
+ ova_mutex
+
+ Ensures that <a> and <b> never evaluate true at the same time.  The check
+ is not enabled unless <en> evaluates true.  The checks is 
+ performed on the active <clk> edge specification.
+
+ Failure modes:
+ The assertion ova_c_mutex will report 
+   !(a && b)
+ as the failing expression.
+
+Coverage modes :
+
+Level_1 (bit 0 set in coverage_level) : 
+
+ Cover cover_changes_on_a indicates how many times <a> changed value.
+
+ Cover cover_changes_on_b indicates how many times <b> changed value.
+
+ Example:
+  mutex #(.coverage_level(1)) mutex_inst (1 , clk, gnt[0], gnt[1]);
+ will report
+  !(gnt[0] && gnt[1])
+ as the failing expression, meaning that both gnt[0] and gnt[1] 
+ were 1 at the time of failure. Coverage Level 1 is enabled.
+
+*/
+
+
+`ifdef OVA_COV_GLOBAL_ENABLE
+`else
+`define OVA_COV_GLOBAL_ENABLE 1
+`endif
+`include "mutex.ova"
+
+unit ova_mutex    #( parameter integer edge_expr=0;
+		     parameter string msg = "assertion triggered" ;
+		     parameter integer severity = %severity%, 
+                     category = %category%, coverage_level=`OVA_COV_GLOBAL_ENABLE)
+		   ( logic en, logic clk, 
+                     logic a, logic b);
+
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+
+
+   mutex(en, clk_edge, a, b, msg,severity, category);
+
+
+`ifdef OVA_COVER_ON
+   clock clk_edge {
+      for( g = 1; g==coverage_level[0];g=g+1 ) {
+        event ova_e_changes_on_a :
+           en && (a != past(a));
+        event ova_e_changes_on_b :
+           en && (b != past(b));
+      }
+   }
+   for( g = 1; g== coverage_level[0];g=g+1 ) {
+     cover rvmSEQ__1cover_changes_on_a : 
+       (ova_e_changes_on_a, , severity, category );
+     cover rvmSEQ__1cover_changes_on_b : 
+       (ova_e_changes_on_b, , severity, category );
+   }
+`endif // OVA_COVER_ON
+
+endunit

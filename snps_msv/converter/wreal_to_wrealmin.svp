@@ -1,0 +1,12 @@
+module wreal_to_wrealmin
+import snps_msv_nettype_pkg::*; 
+(input wreal inp, output wrealmin oup);
+`protected
+]O<OO,ZHb2Zb<D94e&EQCUK&0-OLZgcE3:g;gC?Lg0MM7JA@.4UG4)X-9RZIZ:G+
+.5<5:_I.&)Q-6ZO&>I+Y6CY=1TbPEFT_f+:@/(5YR9/e&2F>/]#K30:N3T[=2U3I
+H8>,DWe4f\M-0$
+`endprotected
+
+endmodule
+
+

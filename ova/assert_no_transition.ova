@@ -1,0 +1,84 @@
+/*
+
+assert_no_transition
+
+assert_no_transition checker ensures that, when the state variable
+test_expr reaches a value specified by start_state, it does not
+transit to a state/value specified by next_state. All variables are
+sampled at posedge of the clock, clk.
+
+SYNTAX
+
+assert_no_transition [#(severity_level, width, options, msg, category)] 
+   inst_name (clk, reset_n, test_expr, start_state, next_state);
+
+ARGUMENTS
+
+severity_level: Severity of the failure, default 0.
+
+width: Width of test_expr, start_state, and next_state signals.
+       Default 1.
+
+options: Currently, the only supported option is options=1, which
+         defines the assertion is an assumption for formal tools.
+
+msg: Error message that will be printed when the assertion fires.
+
+category: Checker type, default 0.
+
+clk: Sampling clock of the checker.
+
+reset_n: Signal indicating completed initialization.
+
+test_expr: Expression verified at the positive edge of clk.
+
+start_state: State value at the start. When test_expr equals this value,
+             the evaluation starts.
+
+next_state: Next state value. Once test_expr matches with start_state,
+            test_expr should not transit to this value at the next clock tick.
+
+*/
+
+unit assert_no_transition #(parameter integer severity_level=0,
+                                           width=1,
+                                           options=0;
+                         parameter string msg="VIOLATION";
+                         parameter integer category=0)
+                                       (logic clk, 
+                                        logic reset_n,
+                                        logic [width-1:0] test_expr,
+                                        logic [width-1:0] start_state,
+                                        logic [width-1:0] next_state);
+clock posedge clk {
+
+var in_progress; init in_progress = 0;
+in_progress <= !reset_n ? 0 :
+  ( (test_expr == start_state) && (!in_progress) )? 1'b1 :
+    (test_expr != sampled_start_state)? 1'b0 : in_progress;
+
+var [width-1:0] sampled_start_state;
+init sampled_start_state = 0;
+sampled_start_state <=
+  ( !in_progress )? start_state :  sampled_start_state;
+
+var [width-1:0] sampled_next_state;
+init sampled_next_state = 0;
+sampled_next_state <=
+  ( !in_progress )? next_state : sampled_next_state;
+
+event assert_no_transition_e: if (reset_n &&
+                          (test_expr == start_state) && !in_progress) then
+                         (#1 (test_expr == sampled_start_state)*[1..] #1
+                             (test_expr != sampled_next_state &&
+                              test_expr != sampled_start_state) ) ||
+                          (#1 (test_expr != sampled_next_state &&
+                               test_expr != sampled_start_state) );
+
+}
+
+assert assert_no_transition: 
+         check(assert_no_transition_e, msg, severity_level, category);
+
+endunit
+                                                                    

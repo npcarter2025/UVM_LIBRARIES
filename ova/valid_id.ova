@@ -1,0 +1,109 @@
+template valid_id(en=1, clk, id_bw=2, max_ids=1, 
+					 max_out_ids=1, max_out_per_id=1,
+                     issued_sig, issued_id, 
+                     ret_sig, ret_id, 
+                     reset_sig=0, reset_id,
+                     min_lat=1, max_lat=0,
+                     msg ="assertion triggered",
+			severity = %severity%, category = %category%  ) : { 
+
+   bool ova_b_issued: issued_sig && en;
+   bool ova_b_ret: ret_sig && en;
+
+   clock clk { 
+	  // counters for the number of times an id has been issued and returned
+      var [15:0] ova_v_issued_id[0:max_ids-1] ; 
+      init ova_v_issued_id = {max_ids{16'b0}};
+      var [15:0] ova_v_ret_id[0:max_ids-1];
+      init ova_v_ret_id = {max_ids{16'b0}};
+
+      bool ova_b_no_outstanding(id):
+	    (ova_v_issued_id[id] == ova_v_ret_id[id]);
+
+      bool ova_b_max_outstanding(id):
+	 (ova_v_issued_id[id] >= ova_v_ret_id[id]) ? 
+	    ((ova_v_issued_id[id] - ova_v_ret_id[id]) < 
+		 			 	   max_out_per_id) :
+	     ((({1'b1, {16{1'b0}}} +
+	      {1'b0, ova_v_issued_id[id]}) - {1'b0,ova_v_ret_id[id]} ) < 
+									max_out_per_id);
+
+      bool ova_b_last_outstanding(id):
+	 (ova_v_issued_id[id] >= ova_v_ret_id[id]) ? 
+	    ((ova_v_issued_id[id] - ova_v_ret_id[id]) == 1) :
+	     (({1'b1, {16{1'b0}}} +
+	      {1'b0, (ova_v_issued_id[id] - ova_v_ret_id[id])} ) == 1);
+
+   // bools that determine if a new id has been issued or
+   // if one of the previously active id's is removed
+   // because the last ret_id of that value is to be received
+      bool ova_b_new_id: ova_b_issued  && 
+         ova_b_no_outstanding(issued_id) && 
+            (!ova_b_ret || ova_b_last_outstanding(ret_id)); 
+
+      bool ova_b_last_id: ova_b_ret && 
+         ova_b_last_outstanding(ret_id) &&
+            (!ova_b_issued || !ova_b_no_outstanding(issued_id));
+
+	  // counter for the number of issued id's
+      var [15:0] ova_v_issued_count; init ova_v_issued_count = 16'b0;
+      ova_v_issued_count <= !en ? 16'b0 : ova_b_new_id ?
+                               ova_v_issued_count + 1 :
+                               ova_b_last_id ?
+                                  ova_v_issued_count - 1 :
+                                  ova_v_issued_count ;
+
+      issued_idx : reset_sig ? reset_id :
+			      ova_b_issued ? issued_id : 0;
+      for (i=0; i<max_ids; i=i+1) {
+         ova_v_issued_id[i] <=
+             !en ? 0 :
+                reset_sig && (reset_id == i) ? 
+                  ova_v_issued_id[i] :
+                  ova_b_issued && (issued_idx == i) ?
+                      ova_v_issued_id[i]+1'b1 :
+                      ova_v_issued_id[i];
+      }
+
+      ret_idx: reset_sig ? reset_id :
+			      ova_b_ret ? ret_id : 0;
+      for (i=0; i<max_ids; i=i+1) {
+         ova_v_ret_id[i] <= 
+             !en ? 0 :
+                reset_sig && (reset_id == i) ? 
+                  ova_v_issued_id[i] :
+                  ova_b_ret && (ret_idx == i) && 
+                    !ova_b_no_outstanding(i) ? 
+				       ova_v_ret_id[i] +1'b1 :
+				       ova_v_ret_id[i];
+      }
+
+      for ( i=0; i<max_ids; i=i+1) {
+         event ova_e_valid_id[i]: 
+           if (ova_b_issued && 
+		 		  //(!ova_b_no_outstanding(i)) && 
+		 		  (issued_id == i))
+					 then
+			 #[min_lat..max_lat] (ova_b_ret && (ret_id == i));
+      }
+
+      event ova_e_issued_id_ok: 
+               if ova_b_issued then 
+                         ova_b_max_outstanding(issued_id) && 
+		 			 	   (issued_id < max_ids);
+      event ova_e_ret_id_ok: 
+               if ova_b_ret then 
+                         !ova_b_no_outstanding(ret_id) &&
+		 			 	   (ret_id < max_ids);
+      event ova_e_max_issued_ids_ok: if (ova_b_new_id) then
+				 ova_v_issued_count < max_out_ids;
+   }
+
+   for ( i=0; i<max_ids; i=i+1) {
+      assert ova_c_valid_id[i]: check( ova_e_valid_id[i], msg, severity, category);
+   }
+   assert ova_c_issued_id_ok: check(ova_e_issued_id_ok, msg, severity, category);
+   assert ova_c_ret_id_ok: check(ova_e_ret_id_ok, msg,severity, category);
+   assert ova_c_max_issued_ids_ok: check(ova_e_max_issued_ids_ok, msg,severity, category);
+
+}

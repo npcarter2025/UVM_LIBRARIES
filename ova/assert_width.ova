@@ -1,0 +1,75 @@
+/*
+
+assert_width 
+
+The assert_width checker ensures that, when test_expr becomes TRUE it
+should remain TRUE at least for 'min' number of clock cycles and at
+most 'max' number of clock cycles. It should never remain TRUE beyond
+that limit.
+
+SYNTAX
+
+assert_width [#(severity_level, min_cks, max_cks, options, msg, category)] 
+   instance_name (clk, reset_n, test_expr);
+
+ARGUMENTS
+
+severity_level: Severity of the failure, default 0.
+
+min_cks: test_expr should be held TRUE at least for min_cks number of
+         clocks. Default 1.
+
+max_cks: test_expr should not be held TRUE for more than
+         max_cks number of clocks. Default 1.
+
+options: Currently, the only supported option is options=1, which
+         defines the assertion is an assumption for formal tools.
+
+msg: Error message that will be printed when the assertion fires.
+
+category: Checker type, default 0.
+
+clk: Sampling clock of the checker.
+
+reset_n: Signal indicating completed initialization.
+
+test_expr: Expression verified at every positive edge of clk.
+ 
+*/
+
+unit assert_width #(parameter integer severity_level=0, 
+                                   min_cks=1, 
+                                   max_cks=1, 
+                                   options=0; 
+                 parameter string msg="VIOLATION";
+                 parameter integer category=0)
+                (logic clk, 
+                 logic reset_n, 
+                 logic test_expr);
+
+clock posedge clk {
+
+for (k=min_cks; k==0; k=k+1) {
+event assert_width_min_0_e: if (reset_n && posedge test_expr) then 
+      (#1 (any*[max_cks]) #1 !test_expr);
+} //for (k=min_cks; k==0; k=k+1) {
+
+for (k=min_cks; k>0; k=k-min_cks) {
+event assert_width_min_max_e: if (reset_n && posedge test_expr) then 
+       #1 (test_expr*[min_cks..max_cks]) #1 !test_expr;
+} //for (k=min_cks; k>0; k=k-min_cks) { 
+
+} //clock posedge clk {
+
+for (k=min_cks; k==0; k=k+1) {
+  assert assert_width_min_0: 
+               check(assert_width_min_0_e, msg, severity_level, category);
+}
+
+for (k=min_cks; k>0; k=k-min_cks) { 
+  assert assert_width_min_max: 
+               check(assert_width_min_max_e, msg, severity_level, category);
+}
+
+endunit
+

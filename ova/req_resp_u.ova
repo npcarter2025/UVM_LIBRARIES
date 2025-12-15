@@ -1,0 +1,108 @@
+/*
+ova_req_resp
+
+Ensures that a rising edge on <req> will be followed by a single
+rising edge on <resp> within the <min_lat> and <max_lat> latency
+response window (in cycles of <clk>). It is assumed that no new
+request is issued until after a response is received for the current
+request.
+
+The check is not enabled unless <en> evaluates true.  All checks are
+performed on the active <clk> edge specification.
+
+<req> and <resp> are vectors where the bit position indicates the
+corresponding <req> and <resp>.
+<no_chnl> is the number of <req> and <resp> bits, i.e., the size of
+the <req> and <resp> vectors is [no_chnl-1 : 0] or [0 : no_chnl-1].
+
+<resp_cycles>, if greater than 0, indicates the number of cycles that
+response must be asserted in reply to a request.
+
+<no_req4resp>, if evaluates true, ensures that each response has a
+corresponding request. If a new request is made before or at the same
+time that a response to an earlier request occurs, this may cause this
+check to fail on the last repsonse. 
+
+<req_till_resp>, if evaluates true, ensures that the request remains
+asserted until response is received.
+
+<req_drop_after_resp>, if greater than or equal to 0, indicates the number of
+cycles after response is deasserted that request must be deasserted.
+
+Defaults:
+no_chnl = 1
+min_lat = max_lat=1 
+resp_cycles = 0 no check for duration of resp
+no_req4resp = 0 no check for req prior to resp 
+req_till_resp = 0 no check for req holding till resp
+req_drop_after_resp = 0 req must be dropped at the same time as resp is 
+			deasserted
+
+Failure modes:
+
+assertion ova_c_req_gets_resp[i] will report 
+	   posedge resp[i]
+upon failure, meaning that the response on channel i did not arrive
+within the expected latency interval [<min_lat> .. <max_lat>].
+
+assertion ova_c_req_until_resp[i] will report 
+	  req[i]
+when <req[i]> does not remain asserted until a rising edge on resp[i].
+
+assertion ova_c_resp_cycles[i] will report
+	  resp[i] 
+if <resp[i]> did not stay asserted for <resp_cycles> clock ticks,
+or it will report
+	  !resp[i]
+if it stayed asserted for more than  <resp_cycles> clock ticks.
+
+assertion ova_c_drop_after_resp[i] will report
+	  req[i]
+if <req[i]> did not stay asserted for <req_drop_after_resp> clock
+cycles starting at the falling edge on <resp[i]>, or
+	  !req[i]
+if <req[i]> stayed asserted for more than <req_drop_after_resp> clock
+cycles
+
+assertion ova_f_no_req4resp[i] will report failure if <resp[i]> is
+asserted while there was no new <req[i]> asserted before.
+
+Example:
+
+ova_req_resp #( 2, 1, 3, 0, 1, 1, 0, `N_EDGE)
+			(1, clk, request, response);
+
+In a system with 2 requestors / respondents, the response comes from 1
+to 3 cycles after a rising edge on request. The response is only one
+cycle long (resp_cycles=0). The check that there is no response
+without a request is enabled (no_req4resp=1), the request must remain
+asserted until response is received (req_till_resp=1), and the request
+must be dropped as soon as response is asserted
+(req_drop_after_resp=0, i.e., both request and response are deasserted
+at the same time). The checker is always enabled (<en> = 1).
+*/
+
+`include "req_resp.ova"
+
+unit ova_req_resp #(
+			   parameter integer no_chnl=1, min_lat=1, max_lat=1, 
+                      resp_cycles=0, no_req4resp=0, req_till_resp=0, 
+                      req_drop_after_resp=0, edge_expr=0;
+			   parameter string msg="assertion triggered";
+			   parameter integer severity = %severity%, category = %category% 
+			   )
+			   (
+			   logic en, 
+			   logic clk, 
+			   logic [no_chnl-1:0] req, 
+			   logic [no_chnl-1:0] resp
+			   );
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+   req_resp(en, clk_edge, req, resp, no_chnl, min_lat, max_lat, 
+                      resp_cycles, no_req4resp, req_till_resp, 
+                      req_drop_after_resp, msg,severity, category);
+
+endunit 

@@ -1,0 +1,47 @@
+/*
+ ova_timeout
+
+ Ensure that the value of the bitvector <exp> of width <bw> changes
+ within the number of cycles specified in <period>. That is, the value
+ of <exp> cannot remain constant longer than <period> cycles.  
+ The check is not enabled unless <en> evaluates true. 
+ <en> is checked at the beginning of the sequence.
+ A new check begins every time <exp> changes.  
+ The check is performed on the active <clk> edge specification.
+ The default is <period> = 1, meaning that must change every 
+ clock cycle.
+ <period> <= 0 is menaingless and makes the assertion trivially true.
+ 
+ Defaults:
+ <period> = 1 meaning that <exp> must change at every clock tick
+
+ Failure modes:
+ When the assertion ova_c_timeout fails, it means that the the
+ expression <exp> did remain stable for more than <period> cycles
+ after the preceding change. 
+ 
+ Example:
+   ova_timeout #(3, 4)(1, clk, data);
+ will report failure if after a value change in the 4-bit vector data,
+ it remained at that value for more than 3 cycles without changing.
+*/
+
+`include "timeout.ova"
+
+unit ova_timeout  #(
+			   parameter integer period=1, bw=1, edge_expr=0;
+               parameter string msg = "assertion triggered";
+	       parameter integer severity = %severity%, category = %category% 
+			   )
+			   (
+			   logic en, 
+			   logic clk, 
+			   logic [bw-1:0] exp
+			   );
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+   timeout(en, clk_edge, exp, period, msg,severity, category );
+
+endunit

@@ -1,0 +1,75 @@
+template window (en=1, clk, start_sig, delay=0, stop_sig=0, win_time=1,
+                 assert_vector, bw=1, check_type=0,
+                 msg = "assertion triggered",
+         severity = %severity%, category = %category% ) : {
+   clock clk {
+
+   for(k=0; k==check_type; k=k+1) {
+      var [bw-1 : 0] var_asserted_in;    init var_asserted_in = 0;
+   }
+   for(k=1; k==check_type; k=k+1) {
+      var [bw-1 : 0] var_asserted_out;   init var_asserted_out = 0;
+   }
+      var span_in;                       init span_in = 0;
+
+      span_in <= 
+            ( !en || (ended ova_e_window_win_span)) ? 1'b0 : 
+                (ended ova_e_window_win_opened) ?
+                     1'b1 : span_in;
+
+   for(k=0; k==check_type; k=k+1) {
+      var_asserted_in <= ((ended ova_e_window_win_opened) ) ? 0 :
+            (span_in && en ? (var_asserted_in | assert_vector) : 0);
+   }
+   for(k=1; k==check_type; k=k+1) {
+      var_asserted_out <= 
+        (!span_in && en ? (var_asserted_out | assert_vector) : 0);
+   }
+      event ova_e_window_win_opened :
+            istrue( en) in( (posedge start_sig && !stop_sig) #delay any); 
+      for( j= win_time; j== 0; j= j-1) {
+         event ova_e_window_win_end : istrue( en) in( 
+                                        (!stop_sig*[0..] #1 stop_sig));
+      }
+      for( j= win_time; j>0; j= j-win_time) {
+        event ova_e_window_win_end : istrue( en) in( 
+                                        (!stop_sig*[win_time+1]) ||
+                                           (!stop_sig*[0..win_time] #1 stop_sig));
+      }
+// define window span
+      event ova_e_window_win_span : 
+                        (ova_e_window_win_opened) #0
+                                       ova_e_window_win_end;
+
+   for(k=0; k==check_type; k=k+1) {
+      event ova_e_asserted_in : if ( past( en) && en) then if (negedge span_in) then
+                                       (&var_asserted_in) == 1'b1;
+   }
+   for(k=1; k==check_type; k=k+1) {
+      event ova_e_asserted_out : if en then if (posedge span_in) then
+                                       past(&var_asserted_out) == 1'b1;
+   }
+   for(k=2; k==check_type; k=k+1) {
+      event ova_e_deasserted_in : if (en && span_in) then
+                                        assert_vector == 0;
+   }
+   for(k=3; k==check_type; k=k+1) {
+      event ova_e_deasserted_out : if (en && !span_in) then
+                                        assert_vector == 0;
+   }
+
+   }
+
+for(k=0; k==check_type; k=k+1) {
+   assert ova_c_asserted_in : check(ova_e_asserted_in, msg, severity, category);
+}
+for(k=1; k==check_type; k=k+1) {
+   assert ova_c_asserted_out : check(ova_e_asserted_out, msg, severity, category);
+}
+for(k=2; k==check_type; k=k+1) {
+   assert ova_c_deasserted_in : check(ova_e_deasserted_in, msg, severity, category);
+}
+for(k=3; k==check_type; k=k+1) {
+   assert ova_c_deasserted_out : check(ova_e_deasserted_out, msg, severity, category);
+}
+}

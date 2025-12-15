@@ -1,0 +1,42 @@
+/*
+ ova_odd_parity
+
+ Ensures that the value of <exp> always has odd parity.  The check is 
+ not enabled unless <en> evaluates true. That is, the total number of 1's 
+ in the bitvector must odd.  The check is performed on the active <clk> 
+ edge specification.
+ <bw> is the number of bits in <exp>.
+
+ Failure modes:
+ The assertion ova_c_odd_parity will report
+   ((count(exp) % 2) == 1)
+ as the failing expression. This means that the number of 1's in
+ <exp> is not divisible by 2, i.e., odd.
+
+ Example:
+   odd_parity #(9,`N_EDGE)(1 , clk, {p,data}); // data is 8 bit + parity
+ will report 
+   ((count({p,data}) % 2) == 1)
+ which means that the vector consisting of the parity bit p concatenated 
+ with the 8-bit data vector has an odd number of 1's.
+*/
+
+`include "odd_parity.ova"
+
+unit ova_odd_parity  #(
+				  parameter integer bw=2, edge_expr=0;
+				  parameter string msg = "assertion triggered";
+				  parameter integer severity = %severity%, category = %category% 
+				  )
+				  (
+				  logic en, 
+				  logic clk, 
+				  logic [bw-1:0] exp
+				  );
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+   odd_parity(en, clk_edge, exp, msg,severity, category);
+
+endunit

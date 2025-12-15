@@ -1,0 +1,26 @@
+<html lang="en">
+    <head>
+        {% include 'ztrack/includes.html' %}
+    </head>
+    <body>
+        <div id="wrapper">
+            {% include 'ztrack/main_navbar.html' %}
+            <div style="min-height: 336px;" id="page-wrapper">
+                <div class="panel panel-primary">
+                    <div class="panel-heading">zExtract 3.0</div>
+                    <div class="panel-body">
+                        <ul class="nav nav-tabs">
+                            {% for tableName in tableNames %}
+                            <li>
+                                <a href="/ztrack/showTable_{{ tableName }}">{{ tableName }}</a>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    <div class="panel-body panel-primary">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </body>
+</html>

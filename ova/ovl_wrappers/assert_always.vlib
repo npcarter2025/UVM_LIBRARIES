@@ -1,0 +1,12 @@
+
+module assert_always (clk, reset_n, test_expr);
+  parameter severity_level = 0;
+  parameter options = 0;
+  parameter msg="VIOLATION";
+  input clk, reset_n, test_expr;
+
+parameter category = 0;
+
+//ova bind assert_always #(severity_level, options, msg, category) (clk, reset_n, test_expr);
+
+endmodule

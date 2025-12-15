@@ -1,0 +1,50 @@
+/*
+
+assert_never 
+
+assert_never checker continuously monitors test_expr at every 
+positive edge of clock, clk. It verifies that test_expr will 
+never evaluate TRUE. The test_expr can be any valid Verilog 
+expression. When test_expr evaluates TRUE, this checker will fail.
+  
+SYNTAX
+
+assert_never [#(severity_level, options, msg, category)] 
+   instance_name (clk, reset_n, test_expr);
+
+ARGUMENTS
+
+severity_level: Severity of the failure, default 0.
+
+options: Currently, the only supported option is options=1, which
+         defines the assertion is an assumption for formal tools.
+
+msg: Error message that will be printed when the assertion fires.
+
+category: Checker type, default 0.
+
+clk: Sampling clock of the checker.
+
+reset_n: Signal indicating completed initialization.
+
+test_expr: Expression being verified at the positive edge of clk.
+
+*/
+
+unit assert_never #(parameter integer severity_level=0,
+                                   options=0;
+                 parameter string msg="VIOLATION";
+                 parameter integer category=0)
+                (logic clk,
+                 logic reset_n,
+                 logic test_expr);
+
+clock posedge clk {
+
+event assert_never_e: if ((test_expr ^ test_expr) == 0) then (reset_n && test_expr != 0); 
+
+}
+
+assert assert_never: forbid(assert_never_e, msg, severity_level, category);
+
+endunit              

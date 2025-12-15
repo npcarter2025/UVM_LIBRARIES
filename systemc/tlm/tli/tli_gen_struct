@@ -1,0 +1,872 @@
+#!/usr/local/bin/perl5
+
+#use strict;
+use strict 'vars';
+
+$0 =~ m/([^\/\\]*)$/;
+our $script_name = $1;
+our $input_file_name  = "";
+our $output_file_name = "";
+our $class_name = "";
+our $found_class_to_convert = 0;
+
+our $verbose = 0;
+
+our $struct_string = "";
+our  $margin               = "    ";
+
+our %type_sv_to_sc;
+$type_sv_to_sc{"byte"}      = "char";
+$type_sv_to_sc{"shortint"}  = "short int";
+$type_sv_to_sc{"int"}       = "int";
+$type_sv_to_sc{"integer"}   = "sc_dt::sc_lv<32>";
+$type_sv_to_sc{"longint"}   = "long long";
+$type_sv_to_sc{"real"}      = "double";
+$type_sv_to_sc{"shortreal"} = "float";
+$type_sv_to_sc{"chandle"}   = "void*";
+$type_sv_to_sc{"string"}    = "std::string"; 
+$type_sv_to_sc{"bit"}       = "bool";
+$type_sv_to_sc{"logic"}     = "sc_dt::sc_logic";
+
+our $VCS_HOME = $::ENV{"VCS_HOME"};
+
+our $usage =
+"NAME
+    syscan -$script_name 
+SYNOPSIS
+    syscan -$script_name [-v] <SystemVerilog_input_file> -class <class_name> [-o <outputfile>]
+    
+DESCRIPTION
+    This script generates the Verilog and SystemC interface modules required
+    for calling blocking SystemC interface methods from Verilog.
+
+    Options:
+
+    -V                          Print verbose messages.
+";
+
+sub vcs_msg_report
+{
+    system "$VCS_HOME/bin/vcsMsgReport", @_;
+}
+
+
+sub trim
+{
+    my $str = shift;
+    $str =~ s/^\s+//;
+    $str =~ s/\s+$//;
+    return $str;
+}
+
+sub get_task_func_name
+{
+   my ($line, 
+       $function_task) = @_;
+
+   my @tmp = split("\\(", $line);
+   my @tmp_name = split(" ", $tmp[0]);
+
+   my $counter = 0;
+   while ($tmp_name[$counter] ne "") {
+       $counter++;
+   }
+   $counter--;
+   my $task_func_name = $tmp_name[$counter];
+
+   return ($line, $task_func_name);
+
+}
+
+sub removeTaskFunctions
+{
+    my ($line,
+        $endmarker,
+        $task_func_name) = @_;
+
+    my $array_pos = 0;
+    my $name_pos  = 0;
+    my $name_length = 0;
+
+    my $virtual_task = ($line =~ m/^\s*virtual/);
+    if ($virtual_task) {
+       $array_pos=index($line,"virtual");
+       $line = substr($line,$array_pos+7);
+       $line = trim($line);
+    }
+    # no nested task/function defintions are supported
+    my $function_task = ($line =~ m/^\s*function/);
+    if ($function_task) {
+        ($line, $task_func_name) = get_task_func_name($line, $function_task);
+        $endmarker  = "endfunction";
+        $array_pos = index ($line, $endmarker);
+        if ($array_pos == -1) {
+           $line = "";
+        } else {
+           $name_pos = index ($line, $task_func_name);
+           if ($name_pos != -1) {
+               $name_length =  length($task_func_name);
+               $line =  substr($line,$name_pos+$name_length);
+           } else {
+               $line = substr($line, $array_pos+11);
+           }
+           $endmarker = "";
+           $task_func_name = "";
+        }
+    }
+    $function_task = ($line =~ m/^\s*task/);
+    if ($function_task) {
+        ($line, $task_func_name) = get_task_func_name($line, $function_task);
+        $endmarker  = "endtask";
+        $array_pos = index ($line, $endmarker);
+        if ($array_pos == -1) {
+           $line = "";
+        } else {
+           $name_pos = index ($line, $task_func_name);
+           if ($name_pos != -1) {
+               $name_length =  length($task_func_name);
+               $line =  substr($line,$name_pos+$name_length);
+           } else {
+               $line = substr($line, $array_pos+7);
+           }
+           $endmarker = "";
+           $task_func_name = "";
+        }
+    }
+    if ($endmarker ne "" and $line ne "") {
+       $array_pos = index($line, $endmarker);
+       if ($array_pos == -1) {
+           $line = "";
+       } else {
+           $name_pos = index ($line, $task_func_name);
+           if ($name_pos != -1) {
+               $name_length =  length($task_func_name);
+               $line =  substr($line,$name_pos+$name_length);
+           } else {
+               my $ll = length($endmarker);
+               $line = substr($line, $array_pos+$ll);
+           }
+           $endmarker = "";
+           $task_func_name = "";
+       }
+    }
+    return ($line, $endmarker, $task_func_name);
+}
+
+sub removeRandStaticConst
+{
+    my ($line) =  @_;
+
+    my $array_pos = index($line, "rand");
+    if ($array_pos != -1) {
+         $line = substr($line, $array_pos+4);
+    }
+    $array_pos = index($line, "static");
+    if ($array_pos != -1) {
+        $line = substr($line, $array_pos+6);
+    }
+    $array_pos = index($line, "const");
+    if ($array_pos != -1) {
+        $line = substr($line, $array_pos+6);
+    }
+    return $line;
+}
+
+sub removeRHSOfAssignments
+{
+    my ($line, 
+        $skip_till_semicolon) = @_;
+
+    if ($skip_till_semicolon) {
+        return ($line, $skip_till_semicolon);
+    }
+    my $array_pos = index($line, "=");
+    if ($array_pos != -1) {
+         my $tmp = "$line";
+         my $semi_pos = index($line, ";");
+         if ($semi_pos != -1) {
+             $line = substr($tmp, 0, $array_pos);
+             $line .= substr($tmp,$semi_pos);
+         } else {
+            $skip_till_semicolon  = 1;
+            $line = substr($tmp, 0, $array_pos);
+            $line .= ";";
+        }
+    }
+    return ($line, $skip_till_semicolon);
+}
+
+sub removeConstraints
+{
+    my ($line, 
+        $skip_till_end_cb) = @_;
+
+    my $constraint_found = ($line =~ m/^\s*constraint/);
+    if ($constraint_found) {
+        my $array_open_pos = index($line, "{");
+        my $array_close_pos = index($line, "}");
+        if ($array_close_pos == -1) {
+           $line = "";
+           $skip_till_end_cb = 1;
+        } else {
+           $line = substr($line, $array_close_pos +1);
+       }
+    }
+    if ($skip_till_end_cb) {
+       my $a_pos = index ($line, "}");
+       if ($a_pos != -1) {
+           $line = substr($line, $a_pos+1);
+           $skip_till_end_cb = 0;
+       } else {
+           $line = "";
+       }
+    }
+    return ($line, $skip_till_end_cb);
+}
+
+sub removeTillSemicolon
+{
+    my ($line,
+        $skip_till_semicolon) = @_;
+
+    my $array_pos ;
+
+    if ($skip_till_semicolon) {
+         $array_pos = index($line, ";");
+         if ($array_pos == -1) {
+             $line = "";
+         } else {
+            $skip_till_semicolon = 0;
+            $line = substr($line, $array_pos+1);
+         }
+    }
+    return ($line, $skip_till_semicolon);
+}
+
+sub removePreprocessDirectives
+{
+    my ($line) = @_;
+
+    my $define_found = ($line =~ m/^\s*`define/);
+    my $undefine_found = ($line =~ m/^\s*`undefine/);
+    my $include_found = ($line =~ m/^\s*`include/);
+    my $vmm_data = ($line =~ m/^\s*`vmm_data_member/);
+    my $vmm_common = ($line =~ m/^\s*`vmm/);
+    my $VMM_common = ($line =~ m/^\s*`VMM/);
+    my $uvm_common = ($line =~ m/^\s*`uvm/);
+    my $UVM_common = ($line =~ m/^\s*`UVM/);
+    my $ovm_common = ($line =~ m/^\s*`ovm/);
+    my $OVM_common = ($line =~ m/^\s*`OVM/);
+    if ($define_found) {
+       $line = "";
+    }
+    if ($undefine_found) {
+       $line = "";
+    }
+    if ( $include_found) {
+       $line = "";
+    }
+    if ($vmm_data) {
+      $line = "";
+    }
+    if ($vmm_common) {
+      $line = "";
+    }
+    if ($VMM_common) {
+      $line = "";
+    }
+    if ($uvm_common) {
+      $line = "";
+    }
+    if ($UVM_common) {
+      $line = "";
+    }
+    if ($ovm_common) {
+      $line = "";
+    }
+    if ($UVM_common) {
+      $line = "";
+    }
+# not handles yet: `ifdef, `ifndef, `endif, `else
+    my $prep_cond =  ($line =~ m/^\s*`if/);
+    if ($prep_cond) {
+      $line = "";
+    }
+    my $prep_cond =  ($line =~ m/^\s*`e/);
+    if ($prep_cond) {
+      $line = "";
+    }
+    return $line;
+}
+
+sub  removeExternTypedefs
+{
+    my ($line,
+        $skip_till_semicolon) = @_;
+
+    my $skip_semi = ($line =~ m/^\s*extern/);
+    if ($skip_semi) {
+        $skip_till_semicolon = 1;
+    }
+    # DPI functions
+    $skip_semi = ($line =~ m/^\s*export/);
+    if ($skip_semi) {
+        $skip_till_semicolon = 1;
+    }
+    # DPI functions
+    $skip_semi = ($line =~ m/^\s*import/);
+    if ($skip_semi) {
+        $skip_till_semicolon = 1;
+    }
+    $skip_semi = ($line =~ m/^\s*typedef/);
+    if ($skip_semi) {
+       $skip_till_semicolon = 1;
+    }
+    return ($line,  $skip_till_semicolon);
+}
+
+sub  removeCStyleComment
+{
+    my ($line,
+        $end_of_comment) = @_;
+
+    my $tmp_line = "${line}";
+    my $array_pos_bc = index($line, "/\*");
+    my $array_pos_ec = index($line, "\*/");
+
+    if ($array_pos_bc != -1) {
+        if ($end_of_comment == 0) {
+          $tmp_line = substr($line, 0, $array_pos_bc);
+        }
+        $end_of_comment = 1;
+        if ($array_pos_ec != -1) {
+          $end_of_comment = 0;
+          $tmp_line .= substr($line, $array_pos_ec+2);
+        }
+        if ($end_of_comment == 1) {
+              $tmp_line .= "\n";
+        }
+        $line = $tmp_line;
+    } elsif ($array_pos_ec != -1) {
+    $end_of_comment = 0;
+        $tmp_line = substr($line, $array_pos_ec+2);
+        $line = $tmp_line;
+    } elsif ($end_of_comment == 1) {
+       $line = ""; 
+    }
+    return ($line, $end_of_comment);
+}
+
+sub searchClass
+{
+    my ($line,
+        $class_name,
+        $read_class_definition,
+        $found_searched_class) = @_;
+
+    my $array_pos;
+    $read_class_definition = 1;
+    if ($line ne "" and $line ne "\n") {
+       my $class_token = ($line =~ m/^\s*class/);
+       my $endclass_token = ($line =~ m/^\s*endclass/);
+       if ($endclass_token) {
+          $class_token = 0;
+          if ($found_searched_class == 1){
+              return;
+          }
+       }
+       if ($class_token) {
+           $array_pos = index($line, "class");
+           $line = substr($line, $array_pos+5);
+           $line = trim($line);
+           $array_pos = index($line, $class_name);
+           if ($array_pos == 0) {
+               my $is_class = 0;
+               $line = substr($line, length($class_name));
+               my $blank_pos = index($line," ");
+               if ($blank_pos != 0) {
+                 $blank_pos = index($line,"#");
+               }
+               $line = trim($line);
+               $array_pos = index($line,";");
+               if ($array_pos == 0 or $blank_pos == 0) {
+                   $found_searched_class = 1;
+                   $found_class_to_convert = 1;
+                   $read_class_definition = 0;
+               }
+           }
+       }
+    }
+    return ($read_class_definition, $found_searched_class);
+}
+
+# prepare line for easier scanning
+sub prepareLine
+{
+    my ($line) = @_;
+
+    my $array_pos;
+
+    $line =~  s/\[/ \[/;
+    $line =~  s/\]/\] /;
+      # for an open array we want to see here "[]", and not "[  ]";
+    $array_pos = index ($line, " ]");
+    while ($array_pos != -1) {
+        $line =~  s/ \]/\]/;
+        $array_pos = index ($line, " ]");
+    }
+    $array_pos = index ($line, "[ ");
+    while ($array_pos != -1) {
+        $line =~  s/\[ /\[/;
+        $array_pos = index ($line, "[ ");
+    }
+    $line =~  s/: /:/;
+    $line =~  s/ :/:/;
+    $line =~  s/;/ ;/;
+
+    return $line;
+}
+
+sub splitForVectors
+{
+    my ($line, 
+        $left_vec,
+        $right_vec,
+        $vec_var_name,
+        $remainder,
+        $sctype_base) = @_;
+
+    my @tmp;
+    my $array_pos;
+
+    if ($sctype_base =~ m/([^\[]*)\[(.*):(.*)\]/) {
+        $left_vec  = $2;
+        $right_vec = $3;
+        $array_pos = index($line,']');
+        $sctype_base  = substr($line, $array_pos+1);
+
+         $sctype_base =~  s/\[/ \[/;
+         $sctype_base  =~  s/;//;
+         $sctype_base = trim($sctype_base);
+         @tmp = split(" ", $sctype_base);
+         $vec_var_name = $tmp[0];
+         $array_pos = index($sctype_base,"]");
+         if ($array_pos != -1) {
+             $remainder = substr($sctype_base, $array_pos+1);
+             $sctype_base = substr($sctype_base, 0, $array_pos+1);
+         }
+    }
+    return ($left_vec, $right_vec, $vec_var_name, $remainder, $sctype_base);
+}
+
+sub checkForSecondVector
+{
+    my ($remainder,
+        $line) = @_;
+
+    my $array_pos;
+
+    if ($remainder =~ m/([^\[]*)\[(.*):(.*)\]/) {
+        vcs_msg_report("TLI-GEN-MDA", $line);
+        $struct_string .= "${margin}// Error: not supported, $line\n${margin}//";
+        $array_pos = index($remainder,']');
+        $remainder = substr($remainder, $array_pos+1);
+    }
+    return $remainder;
+}
+
+#  get info of max. 2 dim arrays.
+sub get2DimInfo
+{
+    my ($remainder,
+        $sctype_base,
+        $pointer_symbol,
+        $array_size,
+        $look_for_array) = @_;
+
+     if ($remainder =~ m/([^\[]*)\[(.*)\]/) {
+          my $tmp_cont = $2;
+          if ($tmp_cont eq "") {
+              $pointer_symbol = "*";
+          } else {
+              $array_size = "[${tmp_cont}]";
+          }
+     }
+     if ($look_for_array and $sctype_base  =~ m/([^\[]*)\[(.*)\]/) {
+          my $tmp_cont = $2;
+          if ($tmp_cont eq "") {
+              $pointer_symbol .= "*";
+          } else {
+              $array_size = "[${tmp_cont}]${array_size}";
+          }
+          $look_for_array = 0;
+     }
+    return ($pointer_symbol, $array_size, $look_for_array);
+}
+
+sub checkForCommaBehindName
+{
+    my ($line, 
+        $name) = @_;
+
+    my $found_comma = 0;  
+    my $array_pos;
+
+    $array_pos = index($line, $name);
+    if ($array_pos != -1) {
+        my $tmp = substr($line, $array_pos);
+        $array_pos = index($tmp,",");
+        if ($array_pos != -1) {
+            $found_comma = 1;
+        }
+    }
+    return $found_comma;
+}
+
+sub handle2dimArraysInCommaList
+{
+    my ($remainder,
+        $name) = @_;
+
+    my $array_pos = index($remainder, $name);
+    my $rest_line = substr($remainder, $array_pos);
+    $rest_line =~  s/, /,/;
+    $rest_line =~  s/ ,/,/;
+    # scan the rest:
+    my $comma_tmp_str = "";
+    my $comma_str = "";
+    my $comma_pos = index($rest_line,",");
+    my $semi_pos  = index($rest_line,";");
+    while ($semi_pos != -1) {
+        if ($comma_pos != -1) {
+            $comma_str = substr($rest_line, 0, $comma_pos+1);
+            $rest_line = substr($rest_line, $comma_pos+1);
+        } elsif ($semi_pos != -1) {
+            $comma_str = substr($rest_line, 0, $semi_pos+1);
+            $rest_line = substr($rest_line, $semi_pos+1);
+        }
+        $comma_str = trim($comma_str);
+        $rest_line = trim($rest_line);
+        $rest_line =~  s/, /,/;
+        $rest_line =~  s/ ,/,/;
+        $comma_pos = index($rest_line,",");
+        $semi_pos  = index($rest_line,";");
+        $array_pos = index($comma_str,"[]");
+        if ($array_pos != -1) {
+            my $comma_tmp_str = "*";
+            $comma_tmp_str .= substr($comma_str,0,$array_pos);
+            $comma_tmp_str .= substr($comma_str,$array_pos+2);
+            $comma_str = $comma_tmp_str;
+        }
+        $array_pos = index($comma_str,"[]");
+        if ($array_pos != -1) {
+            my $comma_tmp_str = "*";
+            $comma_tmp_str .= substr($comma_str,0,$array_pos);
+            $comma_tmp_str .= substr($comma_str,$array_pos+2);
+            $comma_str = $comma_tmp_str;
+        }
+        $struct_string .= "${comma_str}";
+        $comma_str = "";
+    }
+    $struct_string .= "\n";
+}
+
+sub read_class() 
+{
+    my $line                 = "";
+    my $line_no              = 0;
+    my $end_of_comment       = 0;
+    my $found_searched_class = 0;
+    my $read_class_definition =0;
+    my $skip_till_semicolon  = 0;
+    my $array_pos            = 0;
+    my $skip_till_end_cb = 0;
+    my $endmarker            = "";
+    my $task_func_name       = "";
+    my $original_line        = "";
+    my $orig_line_not_printed = 1;
+    my $vec_var_name          = "";
+    my @tmp;
+
+    if (!open IDF, $input_file_name) {
+        vcs_msg_report("SC-SYSCAN-SV-NF", $input_file_name);
+        exit(1);
+    }
+
+    while (defined($line=<IDF>))
+    {
+        $line_no++;
+        $line =~ s/\/\/.*//;
+        next if ($line !~ /\S/);
+
+        $original_line = trim($line);
+
+        # handling of C style comments, even multi lines
+        my $tmp_file = $line;
+        ($line, $end_of_comment) = removeCStyleComment($line, $end_of_comment);
+        # while loop for several C style comments in one line
+        while (($line ne $tmp_file) and $end_of_comment == 0) {
+            $tmp_file = $line;
+            ($line, $end_of_comment) = removeCStyleComment($line, $end_of_comment);
+        }
+
+        $line =~ s/\/\*.*//; 
+        next if ($line !~ /\S/);
+
+        # skip preprocessor directives
+        $line = removePreprocessDirectives($line);
+
+        # skip till semicolon found
+        ($line, $skip_till_semicolon) = removeTillSemicolon($line,  $skip_till_semicolon);
+
+        # skip extern and typedefs
+        ($line, $skip_till_semicolon) = removeExternTypedefs($line, $skip_till_semicolon); 
+
+        next if ($line !~ /\S/);
+
+        $original_line =~ s/\n//; 
+        $orig_line_not_printed = 1;
+
+        # skip constraints
+        ($line, $skip_till_end_cb) = removeConstraints($line, $skip_till_end_cb);
+
+        #   skip function and tasks
+        ($line, $endmarker, $task_func_name) = removeTaskFunctions($line, $endmarker, $task_func_name);
+
+        # skip some keywords (rand, static, const)
+        $line = removeRandStaticConst($line);
+
+        # skip RHS of assignements 
+        ($line , $skip_till_semicolon) = 
+                      removeRHSOfAssignments($line, $skip_till_semicolon);
+
+        # skip till semicolon found
+        ($line, $skip_till_semicolon) = removeTillSemicolon($line,  $skip_till_semicolon);
+
+        next if ($line !~ /\S/);
+
+        ($read_class_definition, $found_searched_class) = 
+                searchClass($line, $class_name, $read_class_definition, $found_searched_class);
+
+# here we go!
+        if ($found_searched_class == 1 and $read_class_definition == 1) {
+          my  $post_semic_line = "";
+          while ($line ne "") {
+             my $array_size = "";
+             # split to support multiple different decl. in one file
+             my $post_semic_line = $line;
+             $array_pos  = index($line,";");
+             if ($array_pos != -1) {
+                 $post_semic_line = substr($line, $array_pos+1);
+                 # semicolon as end marker is important, do: don't loose it
+                 $line = substr($line, 0, $array_pos+1);
+             }  else { 
+                 vcs_msg_report("SC-SYSCAN-MISSING-SEMICOLON", $input_file_name, $line_no, $line);
+                 exit(1);
+             }
+             # prepare line for easier scanning
+             $line = prepareLine($line);
+
+             my $pointer_symbol = "";
+             my $sctype_base = $line;
+             $array_pos = index($line,']');
+             my $look_for_array = 0;
+             if ($array_pos != -1) {
+               $sctype_base = substr($line, 0, $array_pos+1);
+               $look_for_array = 1;
+             }
+             my $remainder = substr($line, $array_pos+1);
+             my $left_vec = "";
+             my $right_vec = "";
+
+             # required for comma separated variables.
+             my $remainder_orig = $remainder;
+
+             # chack and get Info for "[x:y]"
+             ($left_vec, $right_vec, $vec_var_name, $remainder, $sctype_base) = 
+                  splitForVectors($line, $left_vec, $right_vec, $vec_var_name, 
+                                  $remainder, $sctype_base);
+
+             # Only one "[x:y] supported
+             $remainder = checkForSecondVector($remainder, $line);
+
+             #  get info of max. 2 dim arrays.
+             ($pointer_symbol, $array_size, $look_for_array) = 
+                   get2DimInfo($remainder, $sctype_base, $pointer_symbol, $array_size, $look_for_array);
+
+             $line = trim($line);
+             @tmp = split(" ", $line);
+             if ($tmp[0] ne "") {
+               if ($orig_line_not_printed) {
+                 $struct_string .= "${margin}  // SV declaration (${input_file_name}, ${line_no}): ${original_line}\n";
+                 $orig_line_not_printed = 0;
+               }
+               $struct_string .= "${margin}";
+               my $counter = 1;
+                if ($left_vec eq  "") {
+
+                  if ($tmp[1] eq "signed") {
+                     $struct_string .= "signed ";
+                     $counter = 2;
+                  } elsif  ($tmp[1] eq "unsigned") {
+                     $struct_string .= "unsigned ";
+                     $counter = 2;
+                  }
+                  my $sctype = $type_sv_to_sc{"$tmp[0]"};
+                  if ($sctype eq "") {
+                      $sctype = "// TODO: void";
+                  }
+
+                  my $found_comma = checkForCommaBehindName($line, $tmp[$counter]);
+
+                  if ($found_comma) {
+                     $struct_string .= "${sctype} ";
+                  } else {
+                     $struct_string .= "${sctype} ${pointer_symbol}";
+                  }
+
+                  if ($pointer_symbol eq "" or $found_comma) {
+                      $array_pos = index($line,",");
+                     if ($array_pos == -1) {
+                         $struct_string .= "$tmp[$counter]${array_size};\n";
+                     } else {
+		         handle2dimArraysInCommaList($line, $tmp[$counter]);
+                     }
+                  } else {
+                     $struct_string .= "$tmp[$counter]${array_size};\n";
+                  }
+               } else {
+                  if ($tmp[0] eq "logic" or $tmp[0] eq "reg") {
+                      $struct_string .= "sc_dt::sc_lv";
+                  } elsif ($tmp[0] = "bit") {
+                       $struct_string .= "sc_dt::sc_bv" 
+                  } else {
+                       $struct_string .= "// $tmp[0]";
+                  }
+                  my $found_comma = checkForCommaBehindName($line, $tmp[$counter]);
+
+                  if ($found_comma) {
+                      $pointer_symbol = "";
+                  }
+
+                  my $tmp_right = abs(int($right_vec));
+                  if (${right_vec} eq "$tmp_right") {
+                     my $tmp_left = abs(int($left_vec));
+                     if ($left_vec eq "$tmp_left") {
+                        my $value = $tmp_left-$tmp_right+1;
+                        $struct_string .= "<$value> ${pointer_symbol}";
+                     } else {
+                       $struct_string .= "<(${left_vec})+1> ${pointer_symbol}";
+                     }
+                  } else {
+                     $struct_string .= "<(${left_vec})-(${right_vec})+1> ${pointer_symbol}";
+                  }
+                  $remainder = $remainder_orig;
+                  $remainder =~  s/\[/ \[/; 
+                  $remainder =~  s/\]/\] /; 
+                  $remainder = trim($remainder);
+                  @tmp = split(" ", $remainder);
+                  $counter = 0;
+
+                  if ($pointer_symbol eq "" or $found_comma) {
+                      $array_pos = index($remainder,",");
+                     if ($array_pos == -1) {
+                         $struct_string .= "${vec_var_name}${array_size};\n";
+                     } else {
+		        handle2dimArraysInCommaList($remainder, $tmp[$counter]);
+                     }
+                  } else {
+                     $struct_string .= "${vec_var_name}${array_size};\n"
+                  }
+               }
+             }
+             $array_pos = index($line,";");
+             $line = substr($line, $array_pos+1);
+             $array_pos = index($line,";");
+             if ($array_pos == -1) {
+                $line = "";
+             } else {
+                $line = trim($line);
+             }
+             $line = trim($post_semic_line);
+          }
+        }
+    }
+}
+
+sub main()
+{
+    if ($output_file_name eq "") {
+        $output_file_name = "tli_struct_${class_name}.h";
+    }
+    print "$script_name: $input_file_name -class $class_name -o $output_file_name\n" if $verbose;
+
+    my $cpp_class_name =  "tli_struct_${class_name}";
+
+     $struct_string .=  
+"#ifndef ${cpp_class_name}_H
+#define ${cpp_class_name}_H
+
+#include <string>
+#include <systemc.h>
+
+struct ${cpp_class_name} {\n";
+
+    read_class();
+
+     $struct_string .=  "
+};
+#endif\n";
+
+    print "${struct_string}" if $verbose;
+    if (!open FO, ">$output_file_name") {
+        vcs_msg_report("SC-SYSCAN-TLI-CANNOT-WRITE-FILE", $output_file_name);
+        exit(1);
+    }
+    print FO "${struct_string}";
+    close (FO);
+    # specified class not found in given  SV input file
+    if ($found_class_to_convert == 0) {
+         vcs_msg_report("SC-SYSCAN-CLASS-NF", $class_name, $input_file_name);
+    }
+}
+
+# command line parser, very simple
+while ($#ARGV>=0)
+{
+    $a = $ARGV[0];
+    if ($a eq "-h" || $a eq "-help" || $a eq "--help") {
+        die $usage;
+    }
+    elsif ($a eq '-v' || $a eq '-V') {
+        $verbose++;
+        shift @ARGV;
+    }
+    elsif ($a eq "-class" ) {
+        shift @ARGV;
+        $class_name = shift @ARGV;
+    }
+    elsif ($a eq "-out" || $a eq "-o") {
+        shift @ARGV;
+        $output_file_name = shift @ARGV;
+    }
+    elsif ($a eq "-no_v") {
+        shift @ARGV;
+    }
+    elsif ($a eq "-l") {
+        shift @ARGV;
+        shift @ARGV;
+    }
+    else {
+        if ($input_file_name ne "" ) {
+            $input_file_name = shift @ARGV;
+            die "ERROR while parsing option \"$input_file_name\"\n\n$usage";
+        }
+        $input_file_name = shift @ARGV;
+    }
+}
+
+
+# call main
+main();
+

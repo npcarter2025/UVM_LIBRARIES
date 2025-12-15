@@ -1,0 +1,10 @@
+template follows(en=1, clk, leader, follower, min_lat=0, max_lat=0,
+                 msg = "assertion triggered",
+			severity = %severity%, category = %category% ) : {
+   clock clk {
+
+      event ova_e_follows : if (en) then if (posedge leader) then
+                              #[min_lat .. max_lat] posedge follower;
+   }
+   assert ova_c_follows : check(ova_e_follows, msg,severity, category);
+}

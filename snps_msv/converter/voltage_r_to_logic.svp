@@ -1,0 +1,18 @@
+module voltage_r_to_logic
+import snps_msv_nettype_pkg::*; 
+(input voltage_r inp, output  oup);
+  parameter real Hi=5.0;
+  parameter real Lo=0.0;
+  parameter real X=`wrealXState;
+  parameter real Z=`wrealZState;
+`protected
+S2K5Jc40WNP?QZ3d_2^G/g(,dKJDH.215CaA]KZ5)JLZ]e6U8(ZG1)MA?3W6PQV7
+0V.G55G\E&[6>^Vb4XOV&#[L?L(5YJfcO<+gTZDGGWcAM2@/AXI6;R011\P_4Oc9
+:6bB6S8L.f#Ef><b0EG_3a;]](SMW+P<PVaUI3]]O,QU4P#M_OA3d+T&eLKHP49:
+K#3:]QKMA7f]>UIT)-ZDE[@XS6HD7W=P&(WPVDTJ75OfWD_48/36=ARcdgRA;RJD
+HBCYb3J]S#g&4:0\;Q)&B5DOW#H^6A?KVR;C[Ke,dCXK;</#FBL>XME/YD#L.]U^
+e:2\S+P]EZ5LXc4<g,?#B-DO6$
+`endprotected
+
+endmodule
+

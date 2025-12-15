@@ -1,0 +1,83 @@
+/*
+
+assert_even_parity 
+
+assert_even_parity checker continuously monitors the test_expr at 
+every positive edge of the clock signal, clk. It verifies that 
+test_expr will always have an even number of bits asserted.  
+
+SYNTAX 
+
+assert_even_parity [#(severity_level, width, options, msg, 
+                      category, coverage_level)] 
+   instance_name (clk, reset_n, test_expr);
+
+ARGUMENTS
+
+severity_level: Severity of the failure, default 0.
+
+width: Width of test_expr, default 1.
+
+options: Currently, the only supported option is options=1, which
+         defines the assertion is an assumption for formal tools.
+
+msg: Error message that will be printed when the assertion fires.
+
+category: Checker Type, default 0.
+
+clk: Sampling clock of the checker.
+
+reset_n: Signal indicating completed initialization.
+
+test_expr: Expression being verified at the positive edge of clk.
+
+Coverage modes :
+
+Level_1 (bit 0 set in coverage_level) :
+
+Cover property cover_test_expr_change indicates how many times
+test_expr changed value.
+
+*/
+`ifdef OVA_COV_GLOBAL_ENABLE
+`else
+`define OVA_COV_GLOBAL_ENABLE 1
+`endif
+
+unit assert_even_parity #(parameter integer severity_level=0, 
+                          width=1, options=0; parameter string msg="VIOLATION";
+                          parameter integer category=0, 
+                          coverage_level=`OVA_COV_GLOBAL_ENABLE)
+                      (logic clk, logic reset_n, logic [width-1:0] test_expr); 
+
+clock posedge clk {
+
+`ifdef OVA_ASSERT_OFF
+`else
+event assert_even_parity_e: if (reset_n) then 
+                         ( (^test_expr) == 0); 
+`endif
+
+`ifdef OVA_COVER_ON
+      for( g=1; g== coverage_level[0]; g=g+1) {
+        event cover_test_expr_change_e : 
+          reset_n && ( test_expr != past( test_expr));
+      }
+`endif
+}
+
+`ifdef OVA_ASSERT_OFF
+`else
+assert assert_even_parity: 
+         check(assert_even_parity_e, msg, severity_level, category);
+`endif
+
+`ifdef OVA_COVER_ON
+   for( g=1; g== coverage_level[0]; g=g+1) {
+     cover rvmSEQ__1cover_test_expr_change : 
+       ( cover_test_expr_change_e, , severity_level, category);  
+   }
+`endif
+
+endunit
+

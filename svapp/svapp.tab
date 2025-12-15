@@ -1,0 +1,7 @@
+acc=rw,wn:*
+$SVAPPcreateReplay call=SVAPPcreateReplay
+$SVAPPreplay call=SVAPPreplay
+$SVAPPsyncOrFinish call=SVAPPsyncOrFinishCall misc=SVAPPsyncOrFinishMisc
+
+
+

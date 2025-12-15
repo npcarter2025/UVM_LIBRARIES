@@ -1,0 +1,120 @@
+//
+// Template for testing the implementation of a VMM-compliant
+// transaction descriptor
+//
+// % vcs -R -ntb -ntb_opts rvm TR_test.vr
+//
+// % vera -cmp TR_test.vr
+// % vera_cs TR_test.vro
+//
+// <TR>         Name of transaction descriptor class
+// [filename]   TR_test
+//
+
+#include <rvm_std_lib.vrh>
+
+#include "TR.vr"
+
+program test {
+   integer seed = random(1);
+
+   rvm_log log = new("TR", "Descriptor Test");
+   TR obj = new;
+   TR cpy;
+   TR sb[$];
+   bit [7:0] bytes[*];
+   string diff;
+   integer n, m;
+   integer fp;
+
+   fp = fopen("TR.sav", "w");
+   if (fp == 0) {
+      rvm_fatal(log, "Cannot open file \"TR.sav\"");
+   }
+
+   repeat (100) {
+      if (!obj.randomize()) {
+         rvm_error(log, "Failed to randomize object");
+         obj.display("Contradiction: ");
+      } else {
+         obj.display("");
+      }
+
+      if (!obj.is_valid()) {
+         rvm_error(log, "TR::is_valid() did not validate random value");
+         obj.display("Invalid: ");
+      }
+
+      if (!cast_assign(cpy, obj.allocate(), CHECK)) {
+         rvm_error(log, "TR::allocate() did not allocate a TR instance");
+         cpy.display("Allocated: ");
+      }
+
+      if (cpy.log != obj.log) {
+         rvm_error(log, "TR::log is not a static data member");
+         rvm_note(obj.log, "Original message interface");
+         rvm_note(cpy.log, "Copy message interface");
+      }
+
+      if (!cast_assign(cpy, obj.copy(), CHECK)) {
+         rvm_error(log, "TR::copy() did not allocate a TR instance");
+         cpy.display("Allocated: ");
+      }
+      if (!cpy.compare(obj, diff)) {
+         rvm_error(log, ({"TR::copy() did not new-copy/compare: ", diff}));
+         cpy.display("Copy: ");
+      }
+
+      cpy = new;
+      void = obj.copy(cpy);
+      if (!cpy.compare(obj, diff)) {
+         rvm_error(log, ({"TR::copy() did not copy/compare: ", diff}));
+         cpy.display("Copy: ");
+      }
+
+#ifndef NO_PACKING
+      cpy = new;
+      n = obj.byte_pack(bytes);
+      m = obj.byte_size();
+      if (n != m) {
+         rvm_error(log, psprintf("TR::byte_pack() did not pack TR::byte_size() number of bytes: %d vs. %d", n, m));
+      }
+
+      m = cpy.byte_unpack(bytes);
+      if (n != m) {
+         rvm_error(log, psprintf("TR::byte_pack()/byte_unpack() did not pack then unpack same number of bytes: %d then %d", n, m));
+      }
+      if (!cpy.compare(obj, diff)) {
+         rvm_error(log, ({"TR::byte_pack()/byte_unpack() did not pack/unpack/compare: ", diff}));
+         cpy.display("Copy: ");
+      }
+
+      cpy.save(fp);
+      sb.push_back(cpy);
+      printf("------------------------------------\n");
+   }
+
+   fclose(fp);
+
+   fp = fopen("TR.sav", "r");
+   if (fp == 0) {
+      rvm_fatal(log, "Cannot re-open file \"TR.sav\"");
+   }
+   repeat (100) {
+      if (!obj.load(fp)) {
+         rvm_error(log, "Error occured while loading object");
+      }
+      obj.display("Loaded: ");
+      cpy = sb.pop_front();
+      if (!cpy.compare(obj, diff)) {
+         rvm_error(log, ({"TR::save()/load() did not save/load/compare: ", diff}));
+         cpy.display("Saved: ");
+      }
+      printf("------------------------------------\n");
+   }
+#endif
+   
+   log.report();
+}
+
+

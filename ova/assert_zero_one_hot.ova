@@ -1,0 +1,119 @@
+/*
+
+assert_zero_one_hot
+
+The assert_zero_one_hot checker ensures that the variable, test_expr, has only 
+one bit 1 or all bits 0 at any positive edge of the clock, clk.
+
+SYNTAX
+
+assert_zero_one_hot [#(severity_level, width, options, msg, category)]
+instance_name (clk, reset_n, test_expr);
+
+ARGUMENTS
+
+severity_level: Severity of the failure, default 0.
+
+width: Width of test_expr, default 32.
+
+options: Currently, the only supported option is options=1, which
+         defines the assertion is an assumption for formal tools.
+
+msg: Error message that will be printed when the assertion fires.
+
+category: Checker type, default 0.
+
+clk: Sampling clock of the checker.
+
+reset_n: Signal indicating completed initialization.
+
+test_expr: Expression to be verified for "one hot or all bits 0" 
+           at the positive edge of clk.
+
+Coverage modes :
+
+Level_1 (bit 0 set in coverage_level) :
+
+ Cover property cover_test_expr_change indicates how many times
+ test_expr changed value.
+
+Level_2 (bit 1 set in coverage_level) :
+
+ Cover property cover_test_expr_with_all_0 indicates how many times
+ the all 0 value occurred when test_expr changed value.
+
+Level_3 (bit 2 set in coverage_level) :
+
+ Cover property cover_test_expr_bit_is_1[i] indicates how many times
+ bit test_expr[i] was 1 after a change of value.
+
+*/
+`ifdef OVA_COV_GLOBAL_ENABLE
+`else
+`define OVA_COV_GLOBAL_ENABLE 1
+`endif
+
+unit assert_zero_one_hot #(parameter integer severity_level=0,
+                           width=32, options=0;
+                    parameter string msg="VIOLATION"; parameter integer category=0,
+                    coverage_level= `OVA_COV_GLOBAL_ENABLE )
+                   (logic clk, logic reset_n, logic [width-1:0] test_expr);
+clock posedge clk {
+
+`ifdef OVA_ASSERT_OFF
+`else
+  event assert_zero_one_hot_e: if (reset_n) then ( (test_expr & 
+      (test_expr - {{width-1{1'b0}}, 1'b1}) ) == {width{1'b0}});
+
+  event assert_zero_one_hot_x_z_e: 
+    if (reset_n) then ( (test_expr ^ test_expr) == 0);
+`endif
+
+`ifdef OVA_COVER_ON
+  for( g=1; g== coverage_level[0];g=g+1) {
+    event cover_test_expr_change_e: 
+      reset_n && ( test_expr != past( test_expr));
+  }
+  for( g=1; g== coverage_level[1]; g=g+1) {
+    event cover_test_expr_with_all_0_e: 
+      ( reset_n && ( test_expr != past( test_expr)) &&
+	       |test_expr == 1'b0); 
+  }
+  for( g=1; g== coverage_level[2]; g=g+1) {
+    for( i=0; i<width; i=i+1) { 
+      event cover_test_expr_bit_is_1_e[i]: 
+        ( reset_n && edge( test_expr[i]) &&
+          test_expr[i] == 1'b1); 
+    }
+  }
+`endif
+}
+
+`ifdef OVA_ASSERT_OFF
+`else
+assert assert_zero_one_hot: 
+         check(assert_zero_one_hot_e, msg, severity_level, category);
+
+assert assert_zero_one_hot_x_z:
+         check(assert_zero_one_hot_x_z_e, msg, severity_level, category);
+`endif
+
+`ifdef OVA_COVER_ON
+  for( g=1; g== coverage_level[0];g=g+1) {
+    cover rvmSEQ__1cover_test_expr_change: 
+      ( cover_test_expr_change_e, , severity_level, category);
+  }
+  for( g=1; g== coverage_level[1]; g=g+1) {
+    cover rvmSEQ__2cover_test_expr_with_all_0: 
+      ( cover_test_expr_with_all_0_e, , severity_level, category);
+  }
+
+  for( g=1; g== coverage_level[2]; g=g+1) {
+    for( i=0; i<width; i=i+1) { 
+      cover rvmMGBIT3cover_test_expr_bit_is_1[i]: 
+      ( cover_test_expr_bit_is_1_e[i], , severity_level, category);
+    }
+  }
+`endif
+endunit
+

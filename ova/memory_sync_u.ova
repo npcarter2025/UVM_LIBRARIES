@@ -1,0 +1,338 @@
+/*
+ova_memory
+
+Ensures the integrity of the synchronous memory contents and accesses.
+
+When <addr_chk> evaluates true, ensures that <start_addr> <= <raddr>
+<= <end_addr> when <ren> is true, and that <start_addr> <= <waddr> <=
+<end_addr> when <wen> is true. All other checks apply only if the
+address is valid. Therefore, it is recommended that <addr_chk> be
+enabled.
+
+When <init_chk> evaluates true, ensures that addresses read have been
+previously written. 
+
+When <value_chk> evaluates true, ensures that the value read from an
+address is the value that was written to that address.
+
+A read/write conflict occurs when a read operation occurs simultaneous
+with a write operation on the same address. When a conflict occurs, a
+read is assumed to happen before a write in the same cycle. 
+
+When <conflict_chk> evaluates true, ensures that simultaneous reading
+and writing of the same address does not occur.  NOTE: This check
+should only be enabled when <rclk> == <wclk>. When the two clocks are
+different the conflict check does not make much sense.
+
+<pass_thru> defines the behavior of the memory when a read and write
+occur simultaneously on the same address. When <pass_thru> = 0 then the
+read operation obtains the old data (before the write takes place),
+while if <pass_thru> = 1 then the read operation gets the new value
+written in memory. Note that this option has effect only when
+<value_chk> and / or <init_chk> are enabled. Furthermore, <pass_thru>
+should ONLY be enabled when <rclk> = <wclk> and <conflict_chk> = 0.
+
+When <read1_chk> evaluates true, ensures that an address has at most
+one read in between writes.
+
+When <write1_chk> evaluates true, ensures that an address is read at
+least once before it is over-written by different data. 
+
+Separate read and write port RAMs are naturally supported.  For single
+port R/W RAMs, simply associated the same actuals with the appropriate
+parameters. For single clock synchronous RAMs, provide the same clock
+edge parameter for both <rclk> and <wclk>.
+
+The parameters <data_bits> = number of bits in the data, <addr_bits> =
+number of bits in the addresses, <start_addr> = first address,
+<end_addr> = last address, and <mem_sz> = number of words, are
+compile-time constant values which describe the layout of the
+memory. Note that <end_addr> - <start_addr> + 1 must be less or equal
+to <mem_sz>.
+
+Default values:
+
+<data_bits> = 1
+<addr_bits> = 1
+<mem_sz> = 2, 
+<value_chk> = 0 value check disabled
+<addr_chk> = 1 valid address check enabled on read and write
+<init_chk> = 1 first read after a write check enabled
+<conflict_chk> = 0 no simultaneous read and write operation check
+<pass_thru> = 0 read before write on simultaneous read and write
+			   to same address
+<read1_chk> = 0 no more than one read between writes check disabled
+<write1_chk> = 0 data read at an address before overwritten by 
+			different data check disabled
+
+Failure modes:
+
+Upon failure
+
+assertion ova_c_mem_init will report
+   (ova_v_addr_init[temp_raddr] || 
+					 wen && pass_thru &&
+						   (raddr == waddr)) 
+as the failing expression, meaning that it was not initialized before
+reading (the first disjunct) and it there was no simultaneous read and
+write with pass through allowed (the second disjunct).
+
+assertion ova_c_mem_waddr_chk will report
+    ((start_addr <= waddr) && (waddr <= end_addr))
+as the failing expression, meaning that the write address was not
+within the limits when <wen> was asserted.
+
+assertion ova_c_mem_raddr_chk will report
+    ((start_addr <= raddr) && (raddr <= end_addr))
+as the failing expression, meaning that the write address was not
+within the limits when <ren> was asserted.
+
+assertion ova_c_mem_conflict_chk will report
+    !(raddr == waddr)
+as the failing expression, meaning that when <wen> and <ren> were
+asserted simultaneously the write and read addresses were the same as
+sampled by the write clock <wclk>.
+
+assertion ova_c_mem_read1_chk will report
+    (ova_v_mem_read1_flags[temp_raddr] != 
+                             ova_v_mem_write1_flags[temp_raddr])
+as the failing expression, meaning that at the time of failure the ova
+variables recording reads and writes indicated the same state, hence
+there was more than one read between writes. Temp_addr is either
+<raddr> if the value is valid or it is <start_addr> if the address is
+invalid. In the latter case, there will also be an invalid read
+address assertion failure (ova_c_mem_raddr_chk).
+
+assertion ova_c_mem_write1_chk will report
+    (ova_v_mem_addr_init[temp_waddr] == 0) || 
+	(ova_v_mem_read1_flags[temp_waddr] == 
+                    ova_v_mem_write1_flags[temp_waddr]) || 
+	(!pass_thru && (raddr == waddr) && ren)
+as the failing expression, meaning that after the memory location was
+initialized, neither the location was read before the next write nor
+there was a simultaneous read and write (as sampled by the write clock
+<wclk>) with pass through disabled.
+
+assertion ova_c_mem_val_chk will report
+    (rdata == wdata)
+
+when pass through is allowed and read and write happen at the same
+time (as sampled by the read clock <rclk>) to the same address and the
+data are not equal, otherwise
+	(ova_v_mem_mirror[temp_raddr] == rdata)
+
+where temp_raddr is either <raddr> if a valid address or <start_addr>
+if <raddr> is not valid (at that time ova_c_mem_raddr_chk would fail
+too), and ova_v_mem_mirror is an ova variable holding a mirror of what
+has been written into the memory. In that case the failure indicates a
+disagreement between the value in the design <rdata> and that stored
+in the memory mirror.
+
+Coverage modes :
+
+Level_1 (bit 0 set in coverage_level) : 
+
+ Cover cover_number_of_reads indicates the number of read
+ operations to any address.
+
+ Cover cover_number_of_writes indicates the number of write
+ operations to any address.
+
+ Cover write_followed_by_read indicates how many times a
+ write was followed by a read to the same address.
+  
+Level_3 (bit 2 set in coverage_level) :
+
+ Cover cover_two_or_more_writes_without_intervening_read
+ indicates how many times two writes occurred to the same (any)
+ address without an intervening read operation to that address.
+
+ Cover cover_two_or_more_reads_without_intervening_write
+ indicates how many times two reads occurred to the same (any) address
+ without an intervening write operation to that address.
+
+ Cover simultaneous_read_and_write_to_same_addr indicates how
+ many times (quasi)simultaneous read and write operations occurred to
+ the same (any) address as seen by the read clock rclk.
+                   
+ Cover simultaneous_read_and_write_to_different_addr how
+ many times (quasi)simultaneous read and write operations occurred to
+ the different addresses as seen by the read clock rclk.
+
+ Cover read_to_start_addr indicates how many read operations
+ occurred to the address start_addr.
+                   
+ Cover write_to_start_addr indicates how many write operations
+ occurred to the address start_addr.
+
+ Cover read_to_end_addr indicates how many read operations
+ occurred to the address end_addr.
+
+ Cover write_to_end_addr indicates how many write operations
+ occurred to the address end_addr.
+
+ Cover write_followed_by_read_to_start_addr indicates how
+ many write operations were followed by a read to the address start_addr.
+                     
+ Cover write_followed_by_read_to_end_addr indicates how
+ many write operations were followed by a read to the address end_addr.
+
+Example:
+
+ova_memory  #(16, 16, 16'h1000, , , 1, 1, , , 1, , , , , , 5)
+		 (16'h0000, 16'h0fff,
+		  ren, addr, clk, rdata, 
+		  wen, addr, clk, wdata );
+
+means that memory accesses are to be checked with data and address
+width of 16 bits, the low address bound is 0, the high address bound
+is 16'h0fff, the memory size is 2**12 = 16'h1000, the same clock is
+used for read and write, sampling by posedge in both cases (by
+default), addr_chk and init_chk are enabled by default, conflict_chk
+and pass_thru are enabled, read1_chk and write1_chk are disabled by
+default, and value_chk is enabled. The default message is output upon
+failure. Coverage Levels 1 and 3 are enabled (coverage_level = 5).
+
+*/
+
+
+`ifdef OVA_COV_GLOBAL_ENABLE
+`else
+`define OVA_COV_GLOBAL_ENABLE 1
+`endif
+`include "memory_sync.ova"
+
+unit ova_memory   #( parameter integer data_bits=1, addr_bits=1, mem_sz=2, 
+		     addr_chk=1, init_chk=1, 
+                     conflict_chk=0, pass_thru = 0,
+	             read1_chk=0, write1_chk=0, value_chk=0,
+		     w_edge_expr=0, r_edge_expr=0;
+                     parameter string msg="assertion triggered";
+		     parameter integer severity = %severity%, 
+                     category = %category%,
+                     coverage_level=`OVA_COV_GLOBAL_ENABLE)
+		   ( logic [addr_bits-1:0] start_addr, 
+                     logic [addr_bits-1:0] end_addr,  
+                     logic ren, logic [addr_bits-1:0] raddr, 
+                     logic rclk, logic [data_bits-1:0] rdata, 
+                     logic wen, logic [addr_bits-1:0] waddr, 
+                     logic wclk, logic [data_bits-1:0] wdata);
+
+
+
+// determine which sampling clk_edge to use
+   edge_select w(w_edge_expr, wclk);
+// determine which sampling clk_edge to use
+   edge_select r(r_edge_expr, rclk);
+
+
+
+   memory( data_bits, addr_bits, start_addr, end_addr, mem_sz, 
+					 ren, raddr, r_clk_edge, rdata, 
+					 wen, waddr, w_clk_edge, wdata, 
+					 addr_chk, init_chk, 
+					 conflict_chk, pass_thru,
+					 read1_chk, write1_chk, value_chk,
+					 msg,severity, category) ;
+
+
+`ifdef OVA_COVER_ON
+
+   logic [addr_bits-1:0] tmp_raddr;
+   logic [addr_bits-1:0] tmp_waddr;  
+   assign tmp_waddr = ova_b_addr_chk(waddr, start_addr, end_addr) ?
+						waddr : start_addr;
+   assign tmp_raddr = ova_b_addr_chk(raddr, start_addr, end_addr) ?
+						raddr : start_addr;
+
+   clock w_clk_edge { 
+      for( g=1; g== coverage_level[0]; g=g+1) {
+        event ova_e_cover_number_of_writes : wen;
+      }
+      for( g=1; g== coverage_level[2]; g=g+1) {
+        event ova_e_cover_two_or_more_writes_without_intervening_read :
+          ( wen_ok && ( ova_v_mem_read1_flags[tmp_waddr] !=
+            ova_v_mem_write1_flags[tmp_waddr]));
+        event ova_e_write_to_start_addr :
+          (wen_ok && ( waddr==start_addr));
+        event ova_e_write_to_end_addr :
+          (wen_ok && ( waddr==end_addr));
+      }
+   } 
+
+   clock r_clk_edge { 
+      for( g=1; g== coverage_level[0]; g=g+1) {
+
+        event ova_e_cover_number_of_reads : ren;
+
+        event ova_e_write_followed_by_read :
+          ren_ok && ( ova_v_mem_addr_init[tmp_raddr] ||
+            ( wen_ok && pass_thru && ( raddr==waddr)));
+      }
+      for( g=1; g== coverage_level[2]; g=g+1) {
+
+        var [(mem_sz-1):0] ova_v_mem_read_once;
+        ova_v_mem_read_once[tmp_raddr] <=
+          ren_ok || ova_v_mem_read_once[tmp_raddr];
+
+        event ova_e_cover_two_or_more_reads_without_intervening_write :
+          ren_ok && ova_v_mem_read_once[tmp_raddr] &&
+           ( ova_v_mem_read1_flags[tmp_raddr] ==
+             ova_v_mem_write1_flags[tmp_raddr]);
+
+        event ova_e_simultaneous_read_and_write_to_same_addr :
+          ren_ok && wen_ok && pass_thru && ( raddr==waddr);
+                   
+        event ova_e_simultaneous_read_and_write_to_different_addr :
+          ren_ok && wen_ok && pass_thru && ( raddr!=waddr);
+
+        event ova_e_read_to_start_addr :
+          ren_ok && ( raddr==start_addr);
+                   
+        event ova_e_read_to_end_addr :
+          ren_ok && ( raddr==end_addr);
+
+        event ova_e_write_followed_by_read_to_start_addr :
+          ren_ok && ( ova_v_mem_read1_flags[start_addr] !=
+            ova_v_mem_write1_flags[start_addr]);
+                     
+        event ova_e_write_followed_by_read_to_end_addr :
+          ren_ok && ( ova_v_mem_read1_flags[end_addr] !=
+            ova_v_mem_write1_flags[end_addr]);
+                   
+      }
+   } 
+
+// Coverage
+   for( g=1; g== coverage_level[0]; g=g+1) {
+     cover rvmSEQ__1cover_number_of_writes : 
+       ( ova_e_cover_number_of_writes, ,category, severity);
+     cover rvmSEQ__1cover_number_of_reads : 
+       ( ova_e_cover_number_of_reads, ,category, severity);
+     cover rvmSEQ__1write_followed_by_read :
+       ( ova_e_write_followed_by_read, ,category, severity);
+   }
+   for( g=1; g== coverage_level[2]; g=g+1) {
+     cover rvmLIMIT3cover_two_or_more_reads_without_intervening_write :
+       ( ova_e_cover_two_or_more_reads_without_intervening_write, , category, severity);  
+     cover rvmLIMIT3cover_two_or_more_writes_without_intervening_read :
+       ( ova_e_cover_two_or_more_writes_without_intervening_read, , category, severity);  
+     cover rvmLIMIT3write_to_end_addr :
+       ( ova_e_write_to_end_addr , , category, severity); 
+     cover rvmLIMIT3write_followed_by_read_to_end_addr :
+       ( ova_e_write_followed_by_read_to_end_addr , , category, severity); 
+     cover rvmLIMIT3write_followed_by_read_to_start_addr :
+       ( ova_e_write_followed_by_read_to_start_addr , , category, severity); 
+     cover rvmLIMIT3read_to_end_addr :
+       ( ova_e_read_to_end_addr , , category, severity); 
+     cover rvmLIMIT3read_to_start_addr :
+       ( ova_e_read_to_start_addr , , category, severity); 
+     cover rvmLIMIT3simultaneous_read_and_write_to_different_addr :
+       ( ova_e_simultaneous_read_and_write_to_different_addr , , category, severity); 
+     cover rvmLIMIT3simultaneous_read_and_write_to_same_addr :
+       ( ova_e_simultaneous_read_and_write_to_same_addr , , category, severity); 
+   }
+
+`endif
+
+endunit

@@ -1,0 +1,664 @@
+<cciHelp>
+ <cciCmd name="assertion count" info="Assertion(SVA/PSL) related commands" group="UCLI" alias="synopsys::assertion count">
+ <cciOption name="-fails" value_help="" help=""/>
+ <cciOption name="-failattempts" value_help="" help=""/>
+ <cciOption name="-r" value_help="" help="Full hierarchy path (absolute/relative) to assertion"/>
+ </cciCmd>
+ <cciCmd name="assertion report" info="Assertion(SVA/PSL) related commands" group="UCLI" alias="synopsys::assertion report">
+ <cciOption name="-v" value_help="" help="enable verbose output"/>
+ <cciOption name="-file" option_type="File" value_help="" help="File to write statistics report; Must be followed by a filename"/>
+ <cciOption name="-r" value_help="" help="Full hierarchy path (absolute/relative) to assertion"/>
+ </cciCmd>
+ <cciCmd name="assertion" info="Assertion(SVA/PSL) related commands" group="UCLI" alias="synopsys::assertion">
+ <cciOption name="-limit" value_help="" help="count"/>
+ <cciOption name="-log" value_help="" help="[on|off] To enable/disable dumping of assertions into stdout"/>
+ <cciOption name="-r" value_help="" help="Full hierarchy path (absolute/relative) to assertion"/>
+ </cciCmd>
+ <cciCmd name="assertion fail" info="Assertion(SVA/PSL) related commands" group="UCLI" alias="synopsys::assertion fail">
+ <cciOption name="-action" value_help="" help="continue or break"/>
+  <cciOption name="-r" value_help="" help="Full hierarchy path (absolute/relative) to assertion"/>
+ </cciCmd>
+ <cciCmd name="assertion name" info="Assertion(SVA/PSL) related commands" group="UCLI" alias="synopsys::assertion name">
+ <cciOption name="-r" value_help="" help="ScopeName"/>
+ </cciCmd>
+ <cciCmd name="assertion on" info="Assertion(SVA/PSL) related commands" group="UCLI" alias="synopsys::assertion on">
+ <cciOption name="-force" value_help="" help="sets the precedence level from 3 to 2"/>
+ <cciOption name="-r" value_help="" help="an optional argument applies the command hierarchically to a scope or a module."/>
+ <cciOption name="-module" value_help="" help="mandatory arguments applies pattern to module"/>
+ <cciOption name="-scope" value_help="" help="mandatory arguments applies pattern to instance"/>
+ <cciOption name="-assert" value_help="" help="mandatory arguments applies pattern to assertion"/>
+ </cciCmd>
+ <cciCmd name="assertion off" info="Assertion(SVA/PSL) related commands" group="UCLI" alias="synopsys::assertion off">
+ <cciOption name="-force" value_help="" help="sets the precedence level from 3 to 2"/>
+ <cciOption name="-r" value_help="" help="an optional argument applies the command hierarchically to a scope or a module."/>
+ <cciOption name="-module" value_help="" help="mandatory arguments applies pattern to module"/>
+ <cciOption name="-scope" value_help="" help="mandatory arguments applies pattern to instance"/>
+ <cciOption name="-assert" value_help="" help="mandatory arguments applies pattern to assertion"/>
+ </cciCmd>
+ <cciCmd name="resume" info="Resume execution of a macro file" group="UCLI" alias="synopsys::resume">
+ </cciCmd> 
+ <cciCmd name="show" info="Display static/dynamic design information for a scope or object" group="UCLI" alias="synopsys::show">
+ <cciOption name="-instances" value_help="" help="id"/>
+ <cciOption name="-scopes" value_help="" help="id"/>
+ <cciOption name="-signals" value_help="" help="id"/>
+ <cciOption name="-variables" value_help="" help="id"/>
+ <cciOption name="-ports" value_help="" help="id"/>
+ <cciOption name="-virtual" value_help="" help="id"/>
+ <cciOption name="-downnet" value_help="" help="id"/>
+ <cciOption name="-upnet" value_help="" help="id"/>
+ <cciOption name="-domain" value_help="" help="attribute"/>
+ <cciOption name="-fullname" value_help="" help="attribute"/>
+ <cciOption name="-parent" value_help="" help="attribute"/>
+ <cciOption name="-type" value_help="" help="attribute"/>
+ <cciOption name="-value" value_help="" help="attribute"/>
+ <cciOption name="-where" value_help="" help="attribute"/>
+ <cciOption name="-strength" value_help="" help="attribute"/>
+ <cciOption name="-radix" value_help="" help="one of  [ binary | decimal | octal | hexadecimal | symbolic ]"/>
+ <cciOption name="-object_id" value_help="" help="shows the object ID for each class variable"/>
+ <cciOption name="-limit" value_help="" help="the number of objects displayed. Overrides 'config resultlimit'"/>
+ <cciOption name="-mailbox" value_help="" help="a mailbox ID"/>
+ <cciOption name="-semaphore" value_help="" help="a semaphore ID"/>
+ <cciOption name="-randomize" value_help="" help="Return the current serial number of randomize call"/>
+ </cciCmd>
+ <cciCmd name="saif" info="Switching Activity Interchange Format related commands" group="UCLI" alias="synopsys::saif">
+ <cciOption name="-region" value_help="" help="specify the region name"/>
+ <cciOption name="-depth" value_help="" help="specify the depth of the depth of the instances for monitoring and list of instances to be monitored"/>
+ <cciOption name="-exclude" value_help="" help="specify the list of instances not considered in the specified region"/>
+ <cciOption name="-start" value_help="" help="start saif monitoring on specified region"/>
+ <cciOption name="-stop" value_help="" help="stop saif monitoring on specified region"/>
+ <cciOption name="-reset" value_help="" help="reset saif moinoring counters on specified region"/>
+ <cciOption name="-report" option_type="File" value_help="" help="specify the report file name"/>
+ <cciOption name="-region" value_help="" help="specify the region name"/>
+ <cciOption name="-tres" value_help="" help="specify the time unit"/>
+ <cciOption name="-lib_saif" value_help="" help="read the library forward SAIF file"/>
+ <cciOption name="-diag" value_help="" help="report various diagnostics to a text file"/>
+ </cciCmd>
+ <cciCmd name="senv" info="Display one or all synopsys::env array elements" group="UCLI" alias="synopsys::env">
+ <cciOption name="activeDomain" value_help="" help=""/>
+ <cciOption name="activeFile" value_help="" help=""/>
+ <cciOption name="activeFrame" value_help="" help=""/>
+ <cciOption name="activeLine" value_help="" help=""/>
+ <cciOption name="activeScope" value_help="" help=""/>
+ <cciOption name="activeThread" value_help="" help=""/>
+ <cciOption name="endCol" value_help="" help=""/>
+ <cciOption name="file" value_help="" help=""/>
+ <cciOption name="frame" value_help="" help=""/>
+ <cciOption name="fsdbFilename" value_help="" help=""/>
+ <cciOption name="fsdbNewFlow" value_help="" help=""/>
+ <cciOption name="hasTB" value_help="" help=""/>
+ <cciOption name="inputFilename" value_help="" help=""/>
+ <cciOption name="keyFilename" value_help="" help=""/>
+ <cciOption name="line" value_help="" help=""/>
+ <cciOption name="logFilename" value_help="" help=""/>
+ <cciOption name="macroIndex" value_help="" help=""/>
+ <cciOption name="macroOffset" value_help="" help=""/>
+ <cciOption name="pid" value_help="" help=""/>
+ <cciOption name="scope" value_help="" help=""/>
+ <cciOption name="startCol" value_help="" help=""/>
+ <cciOption name="state" value_help="" help=""/>
+ <cciOption name="thread" value_help="" help=""/>
+ <cciOption name="time" value_help="" help=""/>
+ <cciOption name="timePrecision" value_help="" help=""/>
+ <cciOption name="vcdFilename" value_help="" help=""/>
+ <cciOption name="vpdFilename" value_help="" help=""/>
+ </cciCmd>
+ <cciCmd name="stop" info="Add, delete or display simulation breakpoints" group="UCLI" alias="synopsys::stop">
+ <cciOption name="-line" value_help="" help="a line number"/>
+ <cciOption name="-file" opiton_type="File" value_help="" help="a file name"/>
+ <cciOption name="-instance" value_help="" help="a nested identifier (hierarchical path name)"/>
+ <cciOption name="-thread" value_help="" help="a thread id"/>
+ <cciOption name="-allthreads" value_help="" help="apply the stop point to all threads (default)"/>
+ <cciOption name="-object" value_help="" help="a class variable referencing a class object."/>
+ <cciOption name="-object_id" value_help="" help="is a class object ID and overrides the -object var option."/>
+ <cciOption name="-checkpoint" value_help="" help="creates one checkpoint when hit"/>
+ <cciOption name="-relative" value_help="" help="time"/>
+ <cciOption name="-absolute" value_help="" help="time"/>
+ <cciOption name="-posedge" value_help="" help=" posedge means 0-->1"/>
+ <cciOption name="-rising" value_help="" help="same as posedge"/>
+ <cciOption name="-one_event" value_help="" help="Simulation will stop for only one event per simulation time."/>
+ <cciOption name="-negedge" value_help="" help="negedge means 1-->0"/>
+ <cciOption name="-falling" value_help="" help="same as negedge"/>
+ <cciOption name="-change" value_help="" help="event"/>
+ <cciOption name="-event" value_help="" help="event"/>
+ <cciOption name="-in" value_help="" help="a task or function routine"/>
+ <cciOption name="-enter" value_help="" help="means thread creating and resuming"/>
+ <cciOption name="-end" value_help="" help="means thread terminating"/>
+ <cciOption name="-mailbox" value_help="" help="a valid tool mailbox identifier"/>
+ <cciOption name="-semaphore" value_help="" help="a valid tool semaphore identifier"/>
+ <cciOption name="-assert" value_help="" help="a valid OVA/SVA identifier only one identifier is allowed and required"/>
+ <cciOption name="-solver" value_help="" help=""/>
+ <cciOption name="-serial" value_help="" help=" the valid serial number of a randomize call "/>
+ <cciOption name="-skip" value_help="" help="skip times before stopping"/>
+ <cciOption name="-condition" value_help="" help=" the expression to evaluate to determine if the stop point triggers."/>
+ <cciOption name="-class" value_help="" help="the class name that the built-in randomize method belongs to."/>
+ <cciOption name="-random_objects" value_help="" help="switch to check active object set."/>
+ <cciOption name="-solver_cond" value_help="" help="the expression to evaluate to determine if the stop point triggers."/>
+ <cciOption name="-cov_defn" value_help="" help=" the name of one covergroup definition. When its instances finish sampling, the stop point triggers. "/>
+ <cciOption name="-cov_inst" value_help="" help="the name of one covergroup instance. When this instance finishes sampling,the stop point triggers. "/>
+ <cciOption name="-dumpDB" value_help="" help="dumps coverage database when hit"/>
+ <cciOption name="-show" value_help="" help="display the specified stop points"/>
+ <cciOption name="-delete" value_help="" help="remove an existing stop point"/>
+ <cciOption name="-enable" value_help="" help="enable or disable an existing stop point"/>
+ <cciOption name="-disable" value_help="" help="enable or disable an existing stop point"/>
+ <cciOption name="-once" value_help="" help="controls the number of times the stop point triggers"/>
+ <cciOption name="-repeat" value_help="" help="controls the number of times the stop point triggers"/>
+ <cciOption name="-halt" value_help="" help="determines action when stop point triggers"/>
+ <cciOption name="-continue" value_help="" help="determines action when stop point triggers"/>
+ <cciOption name="-quiet" value_help="" help="disable or enable message printed when stop point triggers"/>
+ <cciOption name="-verbose" value_help="" help="disable or enable message printed when stop point triggers"/>
+ <cciOption name="-hidden" value_help="" help="don't show stop point in stop point listing."/>
+ <cciOption name="-command" value_help="" help="tcl_script contains Tcl commands to execute when the stop point triggers"/>
+ <cciOption name="-name" value_help="" help="specify a name for this stop point"/>
+ </cciCmd>
+ <cciCmd name="config" info="Display/set current settings for configuration variables" group="UCLI" alias="synopsys::config">
+ <cciOption name="autocheckpoint" value_help="" help=""/>
+ <cciOption name="autodumphierarchy" value_help="" help=""/>
+ <cciOption name="automxforce" value_help="" help=""/>
+ <cciOption name="checkpointdepth" value_help="" help=""/>
+ <cciOption name="checkpointgenerate" value_help="" help=""/>
+ <cciOption name="checkpointinterval" value_help="" help=""/>
+ <cciOption name="ckptfsdbcheck" value_help="" help=""/>
+ <cciOption name="cmdecho" value_help="" help=""/>
+ <cciOption name="doverbose" value_help="" help=""/>
+ <cciOption name="endofsim" value_help="" help=""/>
+ <cciOption name="expandvectors" value_help="" help=""/>
+ <cciOption name="followactivescope" value_help="" help=""/>
+ <cciOption name="ignore_run_in_proc" value_help="" help=""/>
+ <cciOption name="keepfuture" value_help="" help=""/>
+ <cciOption name="onerror" value_help="" help=""/>
+ <cciOption name="onfail" value_help="" help=""/>
+ <cciOption name="postcheckpoint" value_help="" help=""/>
+ <cciOption name="precheckpoint" value_help="" help=""/>
+ <cciOption name="prompt" value_help="" help=""/>
+ <cciOption name="radix" value_help="" help=""/>
+ <cciOption name="reset" value_help="" help=""/>
+ <cciOption name="restorecheckpoints" value_help="" help=""/>
+ <cciOption name="resultlimit" value_help="" help=""/>
+ <cciOption name="reverse_cbreakpoints" value_help="" help=""/>
+ <cciOption name="reversedebug" value_help="" help=""/>
+ <cciOption name="sourcedirs" value_help="" help=""/>
+ <cciOption name="stepintotblib" value_help="" help=""/>
+ <cciOption name="stopcheckpoints" value_help="" help=""/>
+ <cciOption name="syscaddplainmembers" value_help="" help=""/>
+ <cciOption name="syscaddsourcenames" value_help="" help=""/>
+ <cciOption name="syscaddstructtypes" value_help="" help=""/>
+ <cciOption name="timebase" value_help="" help=""/>
+ <cciOption name="uvmcheckpoints" value_help="" help=""/>
+ <cciOption name="uvmdebugpoints" value_help="" help=""/>
+ <cciOption name="vhdlassertexit" value_help="" help=""/>
+ <cciOption name="vhdlassertignore" value_help="" help=""/>
+ </cciCmd> 
+ <cciCmd name="virtual bus" info=" Create, delete or display a virtual object" group="UCLI" alias="vbus" alias2="synopsys::virtual bus">
+ <cciOption name="-install" value_help="" help="install scope of the virtual bus,default is current scope"/>
+ <cciOption name="-env" value_help="" help="scope of the actual signal in the expression, default is current scope"/>
+ <cciOption name="-delete" value_help="" help="the name of virtual signal."/>
+ <cciOption name="-expand" value_help="" help="the name of virtual signal."/>
+ </cciCmd>
+ <cciCmd name="checkpoint" info="Checkpoints/Joins the simulating design at the current/given time" group="UCLI" alias="synopsys::checkpoint">
+ <cciOption name="-list" value_help="" help=""/>
+ <cciOption name="-add" value_help="" help="a description string user can specify with current checkpoint"/>
+ <cciOption name="-join" value_help="" help="checkpoint id"/>
+ <cciOption name="-kill" value_help="" help="checkpoint id"/>
+ <cciOption name="-save" value_help="" help=""/>
+ <cciOption name="-save_add" value_help="" help="checkpoint id"/>
+ <cciOption name="-session" value_help="" help="session name"/>
+ <cciOption name="-restore" value_help="" help=""/>
+ </cciCmd>
+ <cciCmd name="finish" info="Allow the tool to finish then return control back to UCLI" group="UCLI" alias="synopsys::finish">
+ </cciCmd>
+ <cciCmd name="sexpr" info="Evaluate an expression in the tool" group="UCLI" alias="synopsys::sexpr">
+ <cciOption name="-radix" value_help="" help="one of [ binary | decimal | octal | hexadecimal | symbolic ]"/>
+ </cciCmd>
+ <cciCmd name="coverage" info="Evaluate coverage command(s)" group="UCLI" alias="synopsys::coverage">
+ <cciOption name="-tgl" value_help="" help="turn on/off toggle coverage"/>
+ <cciOption name="-line" value_help="" help="turn on/off line coverage"/>
+ </cciCmd>
+ <cciCmd name="restart" info="Restart tool execution; UCLI will return to time zero with previous settings" group="UCLI" alias="synopsys::restart">
+ </cciCmd>
+ <cciCmd name="dump" info="Create/manipulate/close dump value change file information" group="UCLI" alias="synopsys::dump">
+ <cciOption name="-file" option_type="File" value_help="" help="a filename (e.g. dump.vpd)"/>
+ <cciOption name="-type" value_help="" help="currently only VPD, EVCD and FSDB are supported."/>
+ <cciOption name="-nolocking" value_help="" help=""/>
+ <cciOption name="-msv" value_help="" help=""/>
+ <cciOption name="-add" value_help="" help="a list of scope or signals"/>
+ <cciOption name="-fid" value_help="" help="a file ID returned when the file was opened 'dump -file'"/>
+ <cciOption name="-depth" value_help="" help="the number of scope levels to dump (only applies to VPD) 0 dumps all levels of the hierarchy from the current level"/>
+ <cciOption name="-aggregates" value_help="" help="if specified, all complex data types will be dumped too"/>
+ <cciOption name="-ports" value_help="" help="if specified, only ports will be dumped"/>
+ <cciOption name="-in" value_help="" help="if specified, only in ports will be dumped"/>
+ <cciOption name="-out" value_help="" help="if specified, only out ports will be dumped"/>
+ <cciOption name="-inout" value_help="" help="if specified, only inout ports will be dumped"/>
+ <cciOption name="-power" value_help="" help="if specified, low power scopes/signals specified with 'dump -add' will be dumped into VPD file irrespective of whether 'dump -power on' is called or not"/>
+ <cciOption name="-fsdb_opt" value_help="" help="if specified, the signals belongs to the options are dumped into FSDB file by fsdbDumpvars"/>
+ <cciOption name="-iall" value_help="" help="if specified, the voltage or current to specific MOS terminal will be dumped by fsdbDumpvars"/>
+ <cciOption name="-isub" value_help="" help="if specified, the voltage or current to specific MOS terminal will be dumped by fsdbDumpvars"/>
+ <cciOption name="-vall" value_help="" help="if specified, the voltage or current to specific MOS terminal will be dumped by fsdbDumpvars"/>
+ <cciOption name="-close" value_help="" help="close the VPD file that is currently open."/>
+ <cciOption name="-flush" value_help="" help=" the file ID returned from 'dump -file'"/>
+ <cciOption name="-fid" value_help="" help=" the file ID returned from 'dump -file'"/>
+ <cciOption name="-autoflush" value_help="" help="force a flush of specified dump file each time control is passed from tool to UCLI"/>
+ <cciOption name="-interval" value_help="" help="specifies how often to flush the file (wallclock time); use zero to disable flushing"/>
+ <cciOption name="-interval_simTime" value_help="" help="specifies how often to flush the file (simulation time); use zero to disable flushing"/>
+ <cciOption name="-deltaCycle" value_help="" help="turn on/off delta cycle dumping"/>
+ <cciOption name="-switch" value_help="" help="newName is the name to use for the new VPD file."/>
+ <cciOption name="-forceEvent" value_help="" help="turn on/off force event dumping (VPD only)"/>
+ <cciOption name="-filter" value_help="" help="a comma seperated list without spaces of the following: Variable, Generic, Constant, Pack_vh, Parameter, Define_cell, Y_cell_lib, Real, Specify, CellInternal, and Child_Cell"/>
+ <cciOption name="-showfilter" value_help="" help="dispays the current default filter in same format as 'dump -filter'."/>
+ <cciOption name="-power" value_help="" help="globally turn on/off dump low power scopes/signals into VPD file  in 'dump -add' command."/>
+ <cciOption name="-powerstate" value_help="" help="turn on/off dump low power Power Domain state signals, PST signals, and PST supply signals into VPD file."/>
+ <cciOption name="-suppress_file" option_type="File" value_help="" help="specify the scopes in file that will not be dumped into FSDB file."/>
+ <cciOption name="-suppress_instance" value_help="" help=" specify the nids that will not be dumped into FSDB file."/>
+ <cciOption name="-enable" value_help="" help="enable the specified dump file by fid."/>
+ <cciOption name="-disable" value_help="" help="disable the specified dump file by fid."/>
+ <cciOption name="-glitch" value_help="" help="turn on/off the delta cycle dumping."/>
+ <cciOption name="-opened" value_help="" help="list current opened dump files, fids and dump msv enable or not."/>
+ </cciCmd>
+ <cciCmd name="start" info="Start tool execution" group="UCLI" alias="synopsys::start">
+ </cciCmd>
+ <cciCmd name="constraints show" info="Display design information , disable/enable/add/delete/change constraints, or extract testcase(s) for constraints debug" group="UCLI" alias="cshow" alias2="synopsys::constraints show">
+ <cciOption name="-where" value_help="" help=""/>
+ <cciOption name="-verbosity" value_help="" help="any of high medium low ,the verbosity level is set as medium by default"/>
+ <cciOption name="-on" value_help="" help="for constraint mode"/>
+ <cciOption name="-off" value_help="" help="for constraint mode"/>
+ <cciOption name="-block" value_help="" help="for constraint type"/>
+ <cciOption name="-view" value_help="" help="for constraint type"/>
+ <cciOption name="-order" value_help="" help="for constraint type"/>
+ <cciOption name="-soft" value_help="" help="any of honored dropped for soft constraint"/>
+ <cciOption name="-overwritten" value_help="" help=""/>
+ <cciOption name="-dropped" value_help="" help=""/>
+ <cciOption name="-partition" value_help="" help="the No. of a certain partition."/>
+ <cciOption name="-solved_var" value_help="" help="the rand variable name"/>
+ <cciOption name="-original" value_help="" help=""/>
+ <cciOption name="-inconsistent" value_help="" help=""/>
+ <cciOption name="-file" option_type="File" value_help="" help="the specified file that output data will be dumped into."/>
+ <cciOption name="-vars" value_help="" help="the rand variable name list"/>
+ <cciOption name="-object" value_help="" help="the hierarchical object of a class"/>
+ <cciOption name="-variables" value_help="" help=""/>
+ <cciOption name="-rand" value_help="" help="mode"/>
+ <cciOption name="-state" value_help="" help="mode"/>
+ <cciOption name="-var_stats" value_help="" help=""/>
+ <cciOption name="-related" value_help="" help=""/>
+ <cciOption name="-solved_together" value_help="" help=""/>
+ <cciOption name="-stats" value_help="" help=""/>
+ </cciCmd>
+ <cciCmd name="constraints extract" info="Display design information , disable/enable/add/delete/change constraints, or extract testcase(s) for constraints debug" group="UCLI" alias="cextract" alias2="synopsys::constraints extract">
+ <cciOption name="-all" value_help="" help=""/>
+ <cciOption name="-partition" value_help="" help="the No. of a certain partition."/>
+ <cciOption name="-dir" option_type="File" value_help="" help="the specified directory where file(s) will be generated."/>
+ <cciOption name="-file" option_type="File" value_help="" help="the specified file that output data will be dumped into."/>
+ </cciCmd>
+ <cciCmd name="constraints dumpdist" info="Display design information , disable/enable/add/delete/change constraints, or extract testcase(s) for constraints debug" group="UCLI" alias="cdump" alias2="synopsys::constraints dumpdist">
+ <cciOption name="-file" option_type="File" value_help="" help="the specified file that output data will be dumped into."/>
+ </cciCmd>
+ <cciCmd name="constraints add" info="Display design information , disable/enable/add/delete/change constraints, or extract testcase(s) for constraints debug" group="UCLI" alias="cadd" alias2="synopsys::constraints add">
+ <cciOption name="-object" value_help="" help="the hierarchical class object name in which constraints will be added."/>
+ <cciOption name="-block" value_help="" help="the constraint block name."/>
+ <cciOption name="-expr" value_help="" help="one or multiple constraint expressions."/>
+ </cciCmd>
+ <cciCmd name="constraints disable" info="Display design information , disable/enable/add/delete/change constraints, or extract testcase(s) for constraints debug" group="UCLI" alias="cdisable" alias2="synopsys::constraints disable">
+ <cciOption name="-object" value_help="" help="the hierarchical class object name in which constraints will be disabled."/>
+ <cciOption name="-block" value_help="" help="the constraint block name."/>
+ <cciOption name="-id" value_help="" help="the ID number of given constraint expression."/>
+ </cciCmd>
+ <cciCmd name="constraints enable" info="Display design information , disable/enable/add/delete/change constraints, or extract testcase(s) for constraints debug" group="UCLI" alias="cenable" alias2="synopsys::constraints enable">
+ <cciOption name="-object" value_help="" help="the hierarchical class object name in which constraints will be disabled."/>
+ <cciOption name="-block" value_help="" help="the constraint block name."/>
+ <cciOption name="-id" value_help="" help="the ID number of given constraint expression."/>
+ </cciCmd>
+ <cciCmd name="constraints delete" info="Display design information , disable/enable/add/delete/change constraints, or extract testcase(s) for constraints debug" group="UCLI" alias="cdelete" alias2="synopsys::constraints delete">
+ <cciOption name="-object" value_help="" help="the hierarchical class object name in which constraints will be disabled."/>
+ <cciOption name="-block" value_help="" help="the constraint block name."/>
+ <cciOption name="-id" value_help="" help="the ID number of given constraint expression."/>
+ </cciCmd>
+ <cciCmd name="constraints change" info="Display design information , disable/enable/add/delete/change constraints, or extract testcase(s) for constraints debug" group="UCLI" alias="cchange" alias2="synopsys::constraints change">
+ <cciOption name="-object" value_help="" help="the hierarchical class object name in which constraints will be disabled."/>
+ <cciOption name="-block" value_help="" help="the constraint block name."/>
+ <cciOption name="-id" value_help="" help="the ID number of given constraint expression."/>
+ <cciOption name="-expr" value_help="" help="one or multiple constraint expressions."/>
+ </cciCmd>
+ <cciCmd name="constraints savechange" info="Display design information , disable/enable/add/delete/change constraints, or extract testcase(s) for constraints debug" group="UCLI" alias="csave" alias2="synopsys::constraints savechange">
+ <cciOption name="-file" option_type="File" value_help="" help="the specified file that output data will be dumped into."/>
+ </cciCmd>
+ <cciCmd name="constraints settimeout" info="Display design information , disable/enable/add/delete/change constraints, or extract testcase(s) for constraints debug" group="UCLI" alias="ctimeout" alias2="synopsys::constraints settimeout">
+ <cciOption name="-time" value_help="" help="the specified number that analysis will stop if it takes longer than this number of seconds."/>
+ </cciCmd>
+ <cciCmd name="constraints gettimeout" info="Display design information , disable/enable/add/delete/change constraints, or extract testcase(s) for constraints debug" group="UCLI" alias="cgettimeout" alias2="synopsys::constraints gettimeout">
+ </cciCmd>
+ <cciCmd name="ace" info="Evaluate analog simulator command" group="UCLI" alias="synopsys::ace">
+ <cciOption name="-help" value_help="" help="help"/>
+ </cciCmd>
+ <cciCmd name="msglog" info="Design and testbench static and dynamic data recording" group="UCLI" alias="synopsys::msglog">
+ <cciOption name="-l" value_help="" help=""/>
+ <cciOption name="-level" value_help="" help=""/>
+ <cciOption name="-st" value_help="" help=""/>
+ <cciOption name="-stream" value_help="" help=""/>
+ <cciOption name="-sc" value_help="" help=""/>
+ <cciOption name="-scope" value_help="" help=""/>
+ <cciOption name="-type" value_help="" help=""/>
+ <cciOption name="-n" value_help="" help=""/>
+ <cciOption name="-name" value_help="" help=""/>
+ <cciOption name="-sev" value_help="" help=""/>
+ <cciOption name="-severity" value_help="" help=""/>
+ <cciOption name="-h" value_help="" help=""/>
+ <cciOption name="-header" value_help="" help=""/>
+ <cciOption name="-b" value_help="" help=""/>
+ <cciOption name="-body" value_help="" help=""/>
+ <cciOption name="-r" value_help="" help=""/>
+ <cciOption name="-relation" value_help="" help=""/>
+ <cciOption name="-relname" value_help="" help=""/>
+ <cciOption name="-target" value_help="" help=""/>
+ </cciCmd>
+ <cciCmd name="call" info="Execute a Verilog system task/function, a Verilog PLI task/function, or a VHDL foreign procedure" group="UCLI" alias="synopsys::call">
+ </cciCmd>
+ <cciCmd name="get" info="Obtain the value of a signal/variable" group="UCLI" alias="synopsys::get">
+ <cciOption name="-radix" value_help="" help="one of  [ binary | decimal | octal | hexadecimal | symbolic ]"/>
+ <cciOption name="-tool_first" value_help="" help=""/>
+ <cciOption name="-tool" value_help="" help=""/>
+ <cciOption name="-cbug_first" value_help="" help=""/>
+ <cciOption name="-cbug" value_help="" help=""/>
+ </cciCmd>
+ <cciCmd name="detach_sim" info="Detach simv from Verdi and go back to UCLI" group="UCLI" alias="synopsys::detach_sim">
+ <cciOption name="-run" value_help="" help="executes 'run' command after detaching simv from Verdi and back to UCLI prompt"/>
+ <cciOption name="-abort_script" value_help="" help="aborts the rest commands in the script file which is running when Verdi attaches simv"/>
+ </cciCmd>
+ <cciCmd name="tcheck" info="Enable/disable timing checks for a specified instance/port" group="UCLI" alias="synopsys::tcheck">
+ <cciOption name="-msg" value_help="" help="disable/enable timing violation warning on the specified instance or port"/>
+ <cciOption name="-xgen" value_help="" help="disable/enable notifier toggling on the specified instance or port"/>
+ <cciOption name="-disable" value_help="" help="turn off/on timing check according to the above constraints(by default, all timing checks are enabled)"/>
+ <cciOption name="-enable" value_help="" help="turn off/on timing check according to the above constraints(by default, all timing checks are enabled)"/>
+ <cciOption name="-r" value_help="" help="change all timing checks for specified instance and all sub-instance recursively"/>
+ <cciOption name="-query" value_help="" help="get the timing check control status"/>
+ </cciCmd>
+ <cciCmd name="report_timing" info="Report timing information of instance(s) to a specified file or console" group="UCLI">
+ <cciOption name="-recursive" value_help="" help="means reporting timing information for a specified instance and all sub-instances recursively" alias="synopsys::report_timing"/>
+ <cciOption name="-file" option_type="File" value_help="" help="the name of file where output is to be written"/>
+ <cciOption name="-stdout" value_help="" help="prints timing information on screen (with number of lines limited to 1000 and then truncated)"/>
+ </cciCmd>
+ <cciCmd name="lp_show" info="Native Low Power (NLP) related commands" group="UCLI" alias="synopsys::lp_show">
+ <cciOption name="-power_top" value_help="" help="Lists the power top for the given lowpower design."/>
+ <cciOption name="-all_power_domains" value_help="" help="Lists all power domains"/>
+ <cciOption name="-scope" value_help="" help="if a power scope is specified lists all the power domains in the given power scope."/>
+ <cciOption name="-all_power_scopes" value_help="" help="Lists all power scopes present in the given lowpower design."/>
+ <cciOption name="-all_isolations" value_help="" help="Lists all isolation strategies present in the given lowpower design."/>
+ <cciOption name="-all_retentions" value_help="" help="Lists all retentions present in the given lowpower design."/>
+ <cciOption name="-all_level_shifters" value_help="" help="Lists all level shifters present in the given lowpower design."/>
+ <cciOption name="-all_power_switches" value_help="" help="Lists all power switches present in the given lowpower design."/>
+ <cciOption name="-power_domain" value_help="" help="Lists the power domain for the objectName which could be an instance name or node name."/>
+ <cciOption name="-element" value_help="" help="follow other options"/>
+ <cciOption name="-power_ground" value_help="" help="Lists the power and ground for the objectName which could be an instance name or node name."/>
+ <cciOption name="-isolation" value_help="" help="Lists all the isolation strategies for the given Power Domain. "/>
+ <cciOption name="-retention" value_help="" help="Lists all the retention strategies for the given Power Domain. "/>
+ <cciOption name="-level_shifter" value_help="" help="Lists all the level shifter strategies for the given Power Domain. "/>
+ <cciOption name="-power_switch" value_help="" help="Lists all the power switches for the given Power Domain."/>
+ <cciOption name="-all_psts" value_help="" help="Lists all the power state tables."/>
+ <cciOption name="-all_supply_sets" value_help="" help="Lists all the supply sets for the given Power Scope. "/>
+ <cciOption name="-implicit" value_help="" help=""/>
+ <cciOption name="-explicit" value_help="" help=""/>
+ <cciOption name="-power_state" value_help="" help="Lists the power state for the given Supply Set. "/>
+ <cciOption name="-domain" value_help="" help="follow other options"/>
+ <cciOption name="-supply_set" value_help="" help="follow other options"/>
+ <cciOption name="-pst" value_help="" help="follow other options"/>
+ <cciOption name="-port" value_help="" help="follow other options"/>
+ <cciOption name="-pst_state" value_help="" help="follow other options"/>
+ <cciOption name="-port_state" value_help="" help="follow other options"/>
+ <cciOption name="-simstate" value_help="" help="Lists the simstate"/>
+ <cciOption name="-cur_pst_state" value_help="" help="Lists the current state"/>
+ <cciOption name="-all_port_states" value_help="" help="Lists all the port states defined for the supply using add_port_state."/>
+ <cciOption name="-info" value_help="" help="Lists the info"/>
+ <cciOption name="-iso_strategy" value_help="" help="Lists the info for the isolation strategy."/>
+ <cciOption name="-ret_strategy" value_help="" help="Lists the info for the retention strategy."/>
+ <cciOption name="-psw" value_help="" help="follow other options"/>
+ <cciOption name="-cell" value_help="" help="Lists the info for the Cell."/>
+ <cciOption name="-supply_on" value_help="" help="Sets the given supply pad to the mentioned voltage"/>
+ <cciOption name="-supply_off" value_help="" help="Resets the supply for the given supply pad"/>
+ <cciOption name="-mode" value_help="" help="Sets the mode to TCL_LIST or DEFAULT"/>
+ </cciCmd>
+ </cciCmd>
+ <cciCmd name="sdc_check" info="Enable/disable sdc checks" group="UCLI" alias="synopsys::sdc">
+ <cciOption name="-on" value_help="" help="enable sdc checks"/>
+ <cciOption name="-off" value_help="" help="disable sdc checks"/>
+ </cciCmd>
+ <cciCmd name="status" info="Display the macro file stack" group="UCLI" alias="synopsys::status">
+ </cciCmd>
+ <cciCmd name="run" info="Advance the tool and stop" group="UCLI" alias="synopsys::run">
+ <cciOption name="-reverse" value_help="" help="If -reverse is specified, go back in time"/>
+ <cciOption name="-absolute" value_help="" help="absolute time"/>
+ <cciOption name="-relative" value_help="" help="relative time"/>
+ <cciOption name="-line" value_help="" help="a line number"/>
+ <cciOption name="-file" opiton_type="File" value_help="" help="a file name"/>
+ <cciOption name="-instance" value_help="" help="a nested identifier (hierarchical path name)"/>
+ <cciOption name="-thread" value_help="" help="a thread id"/>
+ <cciOption name="-posedge" value_help="" help=""/>
+ <cciOption name="-rising" value_help="" help="same as posedge"/>
+ <cciOption name="-negedge" value_help="" help=""/>
+ <cciOption name="-falling" value_help="" help="same as negedge"/>
+ <cciOption name="-change" value_help="" help=""/>
+ <cciOption name="-event" value_help="" help="same as change"/>
+ <cciOption name="-breakpoint" value_help="" help="run until the breakpoint is hit."/>
+ <cciOption name="-delta" value_help="" help="in pure Verilog design, only supported for v2k/nba event delta cycle"/>
+ <cciOption name="-nba" value_help="" help="only supported in pure Verilog or MX design"/>
+ </cciCmd>
+  <cciCmd name="pause" info="Pause execution of a macro file" group="UCLI" alias="synopsys::pause">
+ </cciCmd>
+ <cciCmd name="search" info="Search for design objects whose names match pattern specified" group="UCLI" alias="synopsys::search">
+ <cciOption name="-in" value_help="" help="filter"/>
+ <cciOption name="-inout" value_help="" help="filter"/>
+ <cciOption name="-out" value_help="" help="filter"/>
+ <cciOption name="-ports" value_help="" help="filter"/>
+ <cciOption name="-signals" value_help="" help="filter"/>
+ <cciOption name="-variables" value_help="" help="filter"/>
+ <cciOption name="-instances" value_help="" help="filter"/>
+ <cciOption name="-scope" value_help="" help="the starting scope to search, default is current scope"/>
+ <cciOption name="-depth" value_help="" help="the number of scope levels to search, default is 0 (search all hierarchies)"/>
+ <cciOption name="-module" value_help="" help="the module name to search, which can have '*' or '?' for pattern matching"/>
+ <cciOption name="-limit" value_help="" help="the limits for maximum matched items"/>
+ </cciCmd>
+ <cciCmd name="drivers" info="Obtain driver information for a signal/variable" group="UCLI" alias="synopsys::drivers">
+ <cciOption name="-verbose" value_help="" help="Obtain complete filename for drivers"/>
+ <cciOption name="-local" value_help="" help="Obtain local drivers"/>
+ <cciOption name="-stopatcell" value_help="" help="stop at cell define module"/>
+ <cciOption name="-stopatlib" value_help="" help="stop at library modules"/>
+ <cciOption name="-nowarn" value_help="" help="Suppress warning messages"/>
+ </cciCmd>
+ <cciCmd name="helpdoc names" info="Return a list of all page names" group="UCLI" alias="synopsys::helpdoc names">
+ </cciCmd>
+ <cciCmd name="helpdoc set" info="Set multiple page sections at once OR Set or replace a single section" group="UCLI" alias="synopsys::helpdoc set">
+ </cciCmd>
+ <cciCmd name="helpdoc get" info="Get all sections from a page OR Get one section" group="UCLI" alias="synopsys::helpdoc get">
+ </cciCmd>
+ <cciCmd name="helpdoc append" info="Append to an existing section" group="UCLI" alias="synopsys::helpdoc append">
+ </cciCmd>
+ <cciCmd name="helpdoc delete" info="Delete page and all pages under it OR Delete one section of a page" group="UCLI" alias="synopsys::helpdoc delete">
+ </cciCmd>
+ <cciCmd name="next" info="Advance the tool stepping over tasks and functions" group="UCLI" alias="synopsys::next">
+ <cciOption name="-reverse" value_help="" help="If -reverse is specified, go back to the previous statement"/>
+ <cciOption name="-end" value_help="" help="finish execution of the current task or function"/>
+ <cciOption name="-thread" value_help="" help="advance the tool in the current or specific thread"/>
+ <cciOption name="-language" value_help="" help="the type of language statement to execute, valid is: VERILOG"/>
+ </cciCmd>
+ <cciCmd name="thread" info="Display thread information or move the current thread" group="UCLI" alias="synopsys::thread">
+ <cciOption name="-attach" value_help="move the current point to be that of tid" help=""/>
+ <cciOption name="-active" value_help="" help="reset the current point to be that of active point thread"/>
+ <cciOption name="-all" value_help="" help="instructs all levels to be displayed"/>
+ <cciOption name="-blocked" value_help="" help="returns only threads matching the specified states."/>
+ <cciOption name="-running" value_help="" help="returns only threads matching the specified states."/>
+ <cciOption name="-current" value_help="" help="returns only threads matching the specified states."/>
+ <cciOption name="-waiting" value_help="" help="returns only threads matching the specified states."/>
+ </cciCmd>
+ <cciCmd name="alias" info="Create an alias for a command" group="UCLI" alias="synopsys::alias">
+ </cciCmd>
+ <cciCmd name="unalias" info="remove an alias for a command" group="UCLI" alias="synopsys::unalias">
+ </cciCmd>
+ <cciCmd name="listing" info="Display source text" group="UCLI" alias="synopsys::listing">
+ <cciOption name="-nodisplay" value_help="" help=""/>
+ <cciOption name="-active" value_help="" help=""/>
+ <cciOption name="-current" value_help="" help=""/>
+ <cciOption name="-up" value_help="" help=""/>
+ <cciOption name="-down" value_help="" help=""/>
+ <cciOption name="-file" value_help="" help=""/>
+ <cciOption name="-line" value_help="" help=""/>
+ </cciCmd>
+ <cciCmd name="abort" info="Abort evaluation of a macro file" group="UCLI" alias="synopsys::abort">
+ </cciCmd>
+ <cciCmd name="loaddl" info="Loads/unloads user's dynamic object in simulator space" group="UCLI" alias="synopsys::loaddl">
+ <cciOption name="-debug" value_help="" help=""/>
+ <cciOption name="-unload" value_help="" help=""/>
+ </cciCmd>
+ <cciCmd name="release" info="Release a variable from the value assigned using 'force'" group="UCLI" alias="synopsys::release">
+ </cciCmd>
+ <cciCmd name="onbreak" info="Specify script to run when a macro hits a stop-point" group="UCLI" alias="synopsys::onbreak">
+ </cciCmd>
+ <cciCmd name="loads" info="Obtain load information for a signal/variable" group="UCLI" alias="synopsys::loads">
+ <cciOption name="-verbose" value_help="Obtain complete filename for loads" help=""/>
+ <cciOption name="-local" value_help="Obtain local loads" help=""/>
+ <cciOption name="-stopatcell" value_help="" help="stop at cell define module"/>
+ <cciOption name="-stopatlib" value_help="" help="stop at library define module"/>
+ <cciOption name="-nowarn" value_help="" help="Suppress warning messages"/>
+ </cciCmd>
+ <cciCmd name="step" info="Advance the tool one statement" group="UCLI" alias="synopsys::step">
+ <cciOption name="-reverse" value_help="" help="If -reverse is specified, go back to the previous statement."/>
+ <cciOption name="-thread" value_help="" help="advance the tool in the current/specific thread"/>
+ <cciOption name="-prog" value_help="" help="In order for the step command to succeed, the instance must be a program instance or any module instance containing testbench constructs. If the step command fails, the command will return and simulation will not advance."/>
+ <cciOption name="-tb" value_help="" help="In order for the step command to succeed, the instance must be a program instance or any module instance containing testbench constructs. If the step command fails, the command will return and simulation will not advance."/>
+ <cciOption name="-solver" value_help="" help="specifies it will step into the constraint debug mode"/>
+ <cciOption name="-re_randomize" value_help="" help="do re-randomize"/>
+ <cciOption name="-dist_num" value_help="" help="do distribution re-randomize, where N specifies the number of re-randomize calls."/>
+ <cciOption name="-dist_cont" value_help="" help="use this together with -dist_num to continue from last distribution re-randomize."/>
+ </cciCmd>
+ <cciCmd name="restore" info=" Restore simulation state saved in a file" group="UCLI" alias="synopsys::restore">
+ </cciCmd>
+ <cciCmd name="power" info="Power statistics related commands (SAIF)" group="UCLI" alias="synopsys::power">
+ <cciOption name="-enable" value_help="" help="enable power measure"/>
+ <cciOption name="-disable" value_help="" help="disable power measure"/>
+ <cciOption name="-reset" value_help="" help="reset power measure"/>
+ <cciOption name="-report" value_help="" help="generate the report"/>
+ <cciOption name="-gate_level" value_help="" help="set gate_level monitor policy"/>
+ <cciOption name="-lib_saif" value_help="" help="read the library forward SAIF file"/>
+ </cciCmd>
+ <cciCmd name="force" info="Force or deposit a value on a signal/variable" group="UCLI" alias="synopsys::force">
+ <cciOption name="-repeat" value_help="" help="repeat the waveform every relative time interval"/>
+ <cciOption name="-cancel" value_help="" help="release the forced value after the specified time"/>
+ <cciOption name="-freeze" value_help="" help="default. Freeze the value to the forced value"/>
+ <cciOption name="-deposit" value_help="" help="value can be overwritten by a subsequent driver transaction"/>
+ <cciOption name="-drive" value_help="" help="attach a new driver to the signal (VHDL only)"/>
+ </cciCmd>
+ <cciCmd name="find_forces" info="Find currently active forces on signal/variable" group="UCLI" alias="synopsys::find_force">
+ <cciOption name="-scope" value_help="" help="Only print forces in specified scope"/>
+ <cciOption name="-level" value_help="" help="The hierarchical level number to be printed "/>
+ <cciOption name="-file" value_help="" help="Writing the result to specified file"/>
+ </cciCmd>
+ <cciCmd name="onerror" info="Specify script to run when a macro encounters an error" group="UCLI" alias="synopsys::onerror">
+ </cciCmd>
+ <cciCmd name="cbug" info="Debugging support for C, C++ and SystemC source files" group="UCLI" alias="synopsys::cbug">
+ <cciOption name="-auto" value_help="" help="attach CBug now = enable C debugging support"/>
+ <cciOption name="-detach" value_help="" help="detach CBug = disable C debugging support"/>
+ </cciCmd>
+ <cciCmd name="scope" info="Get or change the current scope" group="UCLI" alias="synopsys::scope">
+ <cciOption name="-active" value_help="" help="change the current scope to the 'active' scope"/>
+ <cciOption name="-up" value_help="" help="move up one or N levels"/>
+ </cciCmd>
+ <cciCmd name="do" info="Evaluate a TCL (macro) script; Superset of 'source' TCL command" group="UCLI" alias="synopsys::do">
+ <cciOption name="-trace" value_help="" help="on or off"/>
+ <cciOption name="-echo" value_help="" help="on or off"/>
+ </cciCmd>
+ <cciCmd name="save" info="Save simulation state into a file" group="UCLI" cmd_type="File" alias="synopsys::save">
+ </cciCmd>
+ <cciCmd name="initreg" info="Initialize Register/Memory from a config file" group="UCLI" cmd_type="File" alias="synopsys::initreg">
+ </cciCmd>
+ <cciCmd name="start_verdi" info="Start Verdi from UCLI prompt" group="UCLI" alias="synopsys::start_verdi">
+ <cciOption name="-verdi_opts" value_help="" help="contains the Verdi used options"/>
+ </cciCmd>
+ <cciCmd name="memory" info="Load/write memory values from/to files, or initialize memory with given value" group="UCLI" alias="synopsys::memory">
+ <cciOption name="-read" value_help="" help="nid"/>
+ <cciOption name="-write" value_help="" help="nid"/>
+ <cciOption name="-file" opiton_type="File" value_help="" help="fname"/>
+ <cciOption name="-radix" value_help="" help="radix"/>
+ <cciOption name="-start" value_help="" help="start_address"/>
+ <cciOption name="-end" value_help="" help="end_address"/>
+ <cciOption name="-type" value_help="" help="verilog or VHDL,verilog must be used when reading a Verilog format file into VHDL memory"/>
+ <cciOption name="-fill" value_help="" help="follow -read"/>
+ </cciCmd>
+ <cciCmd name="onfail" info="Specify script to run when a macro encounters a failure" group="UCLI" alias="synopsys::onfail">
+ </cciCmd>
+ <cciCmd name="stack" info="Display thread information or move the call stack" group="UCLI" alias="synopsys::stack">
+ <cciOption name="-active" value_help="" help="move the current point to the active point"/>
+ <cciOption name="-up" value_help="" help="move the current point up the stack frame"/>
+ <cciOption name="-down" value_help="" help="move the current point down the stack frame"/>
+ </cciCmd>
+ <cciCmd name="synopsys::find_identifier" info="The search expression consists of the search pattern and a list of keywords and scope rules which restrict the search." group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbAddRuntimeSignal" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbAutoSwitchDumpfile" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbDisplay" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbDumpClassObject" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbDumpFinish" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbDumpIO" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbDumpMDA" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbDumpMDAByFile" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbDumpMDAInScope" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbDumpMDANow" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbDumpMDAOnChange" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbDumpMem" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbDumpMemInFile" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbDumpMemInScope" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbDumpMemNow" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbDumpPSL" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbDumpPSLoff" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbDumpPSLon" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbDumpPattern" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbDumpSC" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbDumpSVA" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbDumpSVAoff" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbDumpSVAon" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbDumpSingle" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbDumpStrength" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbDumpfile" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbDumpflush" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbDumplimit" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbDumpoff" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbDumpon" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbDumpvars" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbDumpvarsByFile" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbDumpvarsES" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbDumpvarsToFile" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbSubstituteHier" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbSuppress" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+ <cciCmd name="fsdbSwitchDumpfile" info="Debussy FSDB Command Set for VCS(-MX)" group="UCLI">
+ </cciCmd>
+</cciHelp>

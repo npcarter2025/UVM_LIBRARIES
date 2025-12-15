@@ -1,0 +1,56 @@
+/*
+
+ova_cover_bool
+
+The unit can be used to collect information about when the mandatory
+argument 'expr' is high, low, posedge or negedge as selected by the
+parameter cover_kind and sampled by the clock.
+
+The values of cover_kind select the kind of expression covered as
+follows:
+
+cover_kind      expression covered
+   0                  expr == 1'b0
+   1                  expr == 1'b1  (default)
+   2                  posedge expr
+   3                  negedge expr
+
+*/
+
+`include "cover_bool.ova"
+
+unit ova_cover_bool
+   #(
+     parameter integer edge_expr=0;
+     parameter string msg = "expression covered";
+     parameter cover_kind = 1;
+     parameter integer severity = %severity%, category = %category%
+				  )
+				  (
+				  logic expr, 
+				  logic clk
+				  );
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+  for (k=cover_kind; k == 0; k = k+1) {
+     bool b : expr == 1'b0; 
+  }
+
+  for (k=cover_kind; k == 1; k = k+1) {
+     bool b : expr == 1'b1; 
+  }
+  for (k=cover_kind; k == 2; k = k+1) {
+     bool b : posedge expr;
+  }
+
+  for (k=cover_kind; k == 3; k = k+1) {
+     bool b : negedge expr;
+  }
+
+  clock clk_edge { event cb_ev: b; }
+
+  cover cb: (cb_ev, msg, severity, category);
+
+endunit

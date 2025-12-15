@@ -1,0 +1,37 @@
+(* snps_upf_component *)
+package MVSIM_MSG_INTF;
+
+`include "lp_msg_intf.svh"
+`include "lp_msg_intf.sv"
+
+    lp_msg_intf intf = lp_msg_intf::get_lp_msg_intf();
+
+    export "DPI-C" context function void mvsim_set_lp_msg_severity(input string msgIds, input string sev);
+        intf.set_lp_msg_severity(msgIds, sev);
+    endfunction
+
+    export "DPI-C" context function void mvsim_set_lp_msg_onoff(input string msgIds, input string value);
+        intf.set_lp_msg_onoff(msgIds, value);
+    endfunction
+
+    export "DPI-C" context function void mvsim_set_lp_msg_log_severity(input string sev);
+        intf.set_lp_msg_log_severity(sev);
+    endfunction
+
+    export "DPI-C" context function void mvsim_lp_msg_register(input string msgId, input string severity, input string onOff, input string msgText);
+        intf.lp_msg_register(msgId, severity, onOff, msgText);
+    endfunction
+
+    export "DPI-C" context function void mvsim_lp_msg_print(input string msgId, input string text);
+        intf.lp_msg_print(msgId, text);
+    endfunction
+
+    export "DPI-C" context function string mvsim_lp_msg_get_format(input string msgId);
+        lp_msg_get_format = intf.lp_msg_get_format(msgId);
+    endfunction
+
+    export "DPI-C" context function bit mvsim_lp_msg_is_enabled(input string msgId);
+        lp_msg_is_enabled = intf.lp_msg_is_enabled(msgId);
+    endfunction
+
+endpackage : MVSIM_MSG_INTF

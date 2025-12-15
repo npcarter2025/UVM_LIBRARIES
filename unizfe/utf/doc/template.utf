@@ -1,0 +1,120 @@
+##***********************************
+##*        ZeBu UTF Template        *
+##***********************************
+#######################
+## Basic Setup       ##
+#######################
+## Specify VCS Command line (DUT + XTORs RTL inputs):
+vcs_exec_command vcs_compile_cmds.csh
+## Specify hardware top module name:
+set_hwtop -module hw_top
+## Specify target architecture file for compilation:
+architecture_file -filename $env(ZEBU_ROOT)/etc/configurations/sample_ZS3_2S_8C_8C_2000T.tcl
+
+#######################
+## Grid Settings     ##
+#######################
+## Specify associations of ZeBu tasks and GRID/LSF queues:
+#grid_task_association -task {zTopBuild} -queue {ZebuSuperHeavy}
+## Set selected queue to run on local machine:
+#grid_cmd -queue {DEFAULT_QUEUE} -local
+## Specify GRID/LSF commands for selected queue:
+#grid_cmd -queue ZebuSuperHeavy -submit {<remote_command>} -delete {<kill command>} -njobs <# of jobs limit>
+## Specify options for NFS file handling (10 retries,50ms delay interval,parent dir exploration):
+#nfs_settings -max_retries 10 -delay 50 -access_level 1
+
+#######################
+## Testbench         ##
+#######################
+## Testbench environment options:
+#environment -generate_wrapper C
+## set value "yes" to defparam dualedge of a given C_COSIM instance:
+#set_dualedge -instance set_dualedge -instance hw_top.dut_ccosim
+## Mark XTOR modules:
+#xtors -add {my_xtor} -type zemi3
+## Set ZEMI-3 transactor options for selected module/instance:
+#zemi3 -module {my_xtor} -allow_streaming t -max_loop_iterations 10000
+## Specify a signal as software-accessible (same as DVE register):
+#set_sw_control_signal -name my_reg -hdl_path {hw_top.ctrl_reg}
+## Dynamic force command (zTopBuild zforce command):
+#zforce -mode dynamic -rtlname hw_top.instance.wirename
+
+#######################
+## Synthesis         ##
+#######################
+## Specify zFast synthesis advanced commands file:
+#synthesis -advanced_command_file zfast.hcsrc
+## Specify units to be forced as blackboxes:
+#synthesis -blackbox {module_name}
+## Specify synthesis bundle mode:
+#synthesis_preferences -bundle_mode SIZE=16
+## Enable built-in support for system task ($display):
+#system_tasks -task {$display} -enable
+## Synthesize all DPI calls:
+#dpi_synthesis -enable ALL
+## Specify memory to be implemented as flops:
+#memories -flops -algorithm TWO_PASS -instance {module_name.variable_name}
+## Specify memories to be implemented as zMems (in that case LUT):
+#memories -zmem -instance {ram_1.mem} -type LUT
+## No optimization (global directive):
+#optimization -noopt
+## zMem set_max_sys_freq:
+#memory_preferences -zmem_clock_frequency 50
+
+#######################
+## Debug             ##
+#######################
+## Add dyn probes on dut IOs:
+#debug -set_dyn_probes_on_dut_ios t
+## Insert sniffer infrastructure for Post-Run Debug:
+#debug -use_offline_debug t
+## Add dynamic probe on specified signal:
+#probe_signals -type dynamic -rtlname {hw_top.inst.sig[3:0]}
+## Specify a signal as a static trigger:
+#set_trigger -name my_trig -hdl_path {hw_top.trig_sig}
+## Generate csa header:
+#csa -generate_header t
+## Enables VCS/Verdi UFE flow:
+#use_vcs_verdi_flow -enabled t
+
+#######################
+## Clocks            ##
+#######################
+##Force the use of synchronizer on the RTB (to force clocks generated from none zceiClockport to be aligned with zceiClockPort one):
+#clock_config -fk_synchronizer true
+## Specify driverfrequency clock frequency:
+#clock_config -clock_name driverfrequency -frequency= "5Mhz"
+## Specify masterfrequency clock frequency:
+#clock_config -clock_name masterfrequency -frequency= "50Mhz"
+## Enable global skew offset:
+#clocks -skew_offset ALL
+## Localize clock tree (FPGA level):
+#clocks -localize_clock_tree FPGA
+## Filter glitches:
+#clocks -glitches FILTER
+
+#######################
+## Partitioning      ##
+#######################
+## Specify design size limit (number of modules):
+#design_size -number_of_modules 2
+## Enable automatic zcore generation:
+#clustering -system_auto_core_generation true
+## Specify resource utilization targets:
+#clustering -resource_usage MEDIUM
+## Specify manual resource utilization targets:
+#clustering -resource_usage_details dsp=90,bram=90,lut=50,reg=25,lutram=50
+
+#######################
+## Timing            ##
+#######################
+## Set Full timing analysis:
+#timing_analysis -type FULL -post_fpga FULL
+
+#######################
+## FPGAs             ##
+#######################
+## Enable multi-stage parff:
+#fpga -enable_parff MULTI_STAGE
+## Specify FPGAs file policy:
+#fpga -file_policy COMPRESS

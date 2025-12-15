@@ -1,0 +1,66 @@
+/*
+ ova_hold_value
+
+ Ensure that <exp> remains at <value> for <min> to <max> number of cycles. 
+ That is, it must stay at <value> for <min> cycles, then it may change and
+ after <max> cycles it must change to some other value.
+ <bw> is th ebit width on <exp>.
+ The check is not enabled unless <en> evaluates true.  
+ <en> is checked only once at the beginning of each sequence. 
+ The check is performed on the active <clk> edge specification and is 
+ triggered by a value change of <exp> to <value>.
+ <min> = <max> = 0 means that <exp> will change  
+ every cycle (i.e., keeps the value for one cycle). 
+ <min> = <max> = 1 means that <exp> will keep <value> for two cycles.
+ A value <min> > 0 and max = 0 is interpreted as  the open-ended 
+ interval [min..]. 
+
+ Defaults:
+ <min> = <max> = 0
+ <bw> = 2
+
+ Failure modes:
+ The assertion ova_c_hold_value will report the following:
+
+ exp == value 
+ if <exp> does not hold the value for at least <min>+1 clock ticks.
+
+ or
+
+ (past(exp)!== exp) 
+  if it does not change from <value> at <max>+1 clock ticks at
+  the latest.
+
+ Example:
+	  hold_value #(3, 0, 4, `N_EDGE) (1 , clk, sig, 4'h5);
+ Upon failure the failing expression reported will be
+	  sig == 4'h5 
+ if sig did not stay at 5 for at least 4 clock ticks
+ Since <max> = 0 there cannot be a failure on sig not changing from
+ the value of 5 because the interval [3..0] is translated into the
+ open-ended interval [3..].
+*/
+
+`include "hold_value.ova"
+
+unit ova_hold_value  
+				 #(
+				  parameter integer min=0, max=0, bw=2;
+				  parameter integer edge_expr=0;
+                  parameter string  msg = "assertion triggered" ;
+		  parameter integer severity = %severity%, category = %category% 
+				  )
+				  (
+				  logic en, 
+				  logic clk, 
+				  logic [bw-1:0] exp,
+				  logic [bw-1:0] value
+				  );
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+   hold_value(en, clk_edge, exp, value, min, max, msg, severity, category);
+
+endunit
+

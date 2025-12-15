@@ -1,0 +1,590 @@
+/*
+
+ ova_window
+
+ This unit ensures that the bits of the specified (bitvector) signal
+ <assert_vector> are asserted or deasserted either within or outside
+ the window defined at the beginning by <start_sig> evaluating true
+ plus <delay> cycles and ending with either <stop_sig> evaluating true
+ or <win_time> number of cycles after posedge <start_sig> plus <delay>
+ cycles evaluates true.
+
+ The clock tick when start_sig is true plus delay is considered
+ outside the window, that is, the next clock tick is the first one
+ inside the window.  The tick where the window closes due to a time
+ constraint or because <stop_sig> is true is considered inside the
+ window. The subsequent tick is thus outside the window.
+
+ The parameter <check_type> selects the type of verification to be
+ carried out on <assert_vector>:
+
+ check_type = 0: Each of its bits must be asserted at some time during
+ the window, but not necessarily at the same time.
+
+ check_type = 1: Each bit must be asserted at least once outside the
+ window.
+
+ check_type = 2: Each bit must be deasserted during the entire length
+ of the window.
+
+ check_type = 3: Each bit must be deasserted on every <clk> outside
+ the window.
+
+ <bw> is the bit width of the above four bitvectors. Minimum and default 
+ value of <bw> is 1.
+
+ The check is not enabled unless <en> evaluates true. It must be 
+ asserted to start a window and must remain asserted during the window.
+ Also, a signal value is checked in or out 
+ the window only if <en> is asserted at that clock tick. 
+ Whenever there is no window active, it is considered as outside 
+ the window and <en> can be used to control when checking of 
+ (de)asserted_out is performed.
+
+ If there is no <stop_sig> (only a specific number of cycles is to be 
+ considered), then the actual associated with <stop_sig> should be 0.
+ If there is no window timeout (<win_time>), then the value of
+ <win_time> should be 0.
+ 
+ Defaults:
+ <check_type> = 0, meaning asserted inside the window
+ <win_time> = 1, meaning that the window is 1 clock tick wide 
+ <delay> = 0, meaning that the window opens on the next tick 
+              following posedge <start_sig>.
+ <bw> = 1, meaning that there is only one bit in the bitvectors 
+           <asserted_in>, <asserted_out>, <deasserted_in>, 
+           <deasserted_out>
+
+ Failure modes:
+
+ There are many possible failure modes depending on which of the four
+ types of checking and how the window is defined (using a
+ <delay> and <stop_sig> or <win_time>).
+ <check_type> = 0: The assertion ova_c_asserted_in will report 
+   (&var_asserted_in) == 1'b1
+ as the failing expression. This means that not all bits in
+ <assert_vector> have been set during the window. <var_asserted_in> is
+ an OVA variable that accummulates (OR) the bits during the window
+ duration.
+
+ <check_type> = 1:The assertion ova_c_asserted_out will report 
+   (&var_asserted_out) == 1'b1
+ as the failing expression. This means that not all bits in
+ <assert_vector> have been set outside the window. <var_asserted_out> is
+ an OVA variable that accummulates (OR) the bits when the window
+ is not active.
+
+ <check_type> = 2: The assertion ova_c_deasserted_in will report 
+   (assert_vector) == 0
+ as the failing expression. This means that not all bits in
+ <assert_vector> remained 0 during the window. 
+
+ <check_type> = 3: The assertion ova_c_deasserted_out will report 
+   (assert_vector) == 0
+ as the failing expression. This means that not all bits in
+ <assert_vector> remained 0 when outside the window. 
+
+Coverage modes :
+
+Check_type = 0 (asserted inside):
+---------------------------------
+
+Level_1 (bit 0 set in coverage_level) : 
+
+ Cover cover_asserted_in indicates how many times all bit were
+ asserted at least once within the window.
+
+
+Level_3 (bit 2 set in coverage_level) :
+
+ Cover cover_bit_asserted_just_after_start_sig_plus_delay[i]
+ indicates how many times bit assert_vector[i] was set to 1 exactly
+ next cycle after start_sig was asserted plus delay.
+
+ Cover cover_bit_asserted_just_at_stop_sig[i] indicates
+ how many times bit assert_vector[i] was set to 1 exactly when
+ stop_sig occurred.
+
+ Cover cover_bit_asserted_just_at_win_time_expires[i]
+ indicates how many times bit assert_vector[i] was set to 1 exactly
+ when win_time expired.
+
+ Cover cover_all_bits_asserted_just_after_start_sig_plus_delay
+ indicates how many times all bits were asserted at the same time
+ next cycle after start_sig was asserted plus delay.
+
+ Cover cover_all_bits_asserted_just_at_stop_sig indicates
+ how many times all bits were asserted at the same time when 
+ stop_sig was asserted.
+
+ Cover cover_all_bits_asserted_just_at_win_time_expires
+ indicates how many times all bits were asserted at the same 
+ time when win_time expired.
+
+Check_type = 1 (asserted outside):
+---------------------------------
+
+Level_1 (bit 0 set in coverage_level) : 
+
+ Cover cover_asserted_out indicates how many times all bits were
+ asserted at least once outside the window. The check is not performed
+ after the last window closes because the checker cannot detect the
+ end of simulation to verify that all bits have been set at one time
+ or another.
+
+Level_3 (bit 2 set in coverage_level) :
+
+ Cover cover_bit_asserted_just_at_start_sig_plus_delay[i]
+ indicates how many times bit assert_vector[i] was set to 1 exactly
+ delay cycles after start_sig was asserted (last clock tick outside
+ the window.)
+
+ Cover cover_bit_asserted_just_after_stop_sig[i] indicates
+ how many times bit assert_vector[i] was set to 1 just after stop_sig
+ occurred.
+
+ Cover cover_bit_asserted_just_after_win_time_expires[i]
+ indicates how many times bit assert_vector[i] was set to 1 just after
+ win_time expired.
+
+ Cover cover_all_bits_asserted_just_at_start_sig_plus_delay
+ indicates how many times all bits were asserted at the same time
+ at delay cycles after start_sig was asserted.
+
+ Cover cover_all_bits_asserted_just_after_stop_sig indicates
+ how many times all bits were asserted at the same time just after
+ stop_sig was asserted.
+
+ Cover cover_all_bits_asserted_just_after_win_time_expires
+ indicates how many times all bits were asserted at the same time just
+ after win_time expired.
+
+Check_type = 2 (deasserted inside):
+---------------------------------
+
+Level_1 (bit 0 set in coverage_level) : 
+
+ Cover cover_deasserted_in indicates how many times
+ all bits were deasserted within the window.
+
+Level_3 (bit 2 set in coverage_level) :
+
+ Cover cover_bit_deasserted_just_after_start_sig_plus_delay[i]
+ indicates how many times bit assert_vector[i] transited to 0 on the
+ next cycle after start_sig was asserted plus delay, i.e., at the 
+ opening of the widnow.
+
+ Cover cover_bit_reasserted_just_after_stop_sig[i] indicates how many
+ times bit assert_vector[i] rose right after stop_sig occurred.
+
+ Cover cover_bit_reasserted_just_after_win_time_expires[i] indicates
+ how many times bit assert_vector[i] rose right after win_time
+ expired.
+
+ Cover cover_all_bits_deasserted_just_after_start_sig_plus_delay
+ indicates how many times all bits were deasserted simultaneously 
+ on the next cycle following delay cycles after start_sig was asserted, 
+ i.e., at the opening of the window.
+
+ Cover cover_all_bits_reasserted_just_after_stop_sig indicates how
+ many times all bits were reasserted at the same time just after
+ stop_sig was asserted.
+
+ Cover cover_all_bits_reasserted_just_after_win_time_expires indicates
+ how many times all bits were reasserted at the same time just after
+ win_time expired.
+
+Check_type = 3 (deasserted outside):
+---------------------------------
+
+Level_1 (bit 0 set in coverage_level) : 
+
+ Cover cover_deasserted_out indicates how many times all bits were
+ deasserted outside the window. The cover will not detect this
+ condition after the last window closes. This is because the checker
+ cannot detect the end of simulation to update the count.
+
+Level_3 (bit 2 set in coverage_level) :
+
+ Cover cover_bit_reasserted_just_after_start_sig_plus_delay[i]
+ indicates how many times bit assert_vector[i] rose just after delay
+ cycles after start_sig was asserted.
+
+ Cover cover_bit_deasserted_just_after_stop_sig[i] indicates how many
+ times bit assert_vector[i] fell just after stop_sig occurred.
+
+ Cover cover_bit_deasserted_just_after_win_time_expires[i] indicates
+ how many times bit assert_vector[i] fell just after win_time expired.
+
+ Cover cover_all_bits_reasserted_just_after_start_sig_plus_delay
+ indicates how many times all bits were reasserted at the same time
+ just after delay cycles after start_sig was asserted.
+
+ Cover cover_all_bits_deasserted_just_after_stop_sig indicates how
+ many times all bits were deasserted at the same time just after
+ stop_sig was asserted.
+
+ Cover cover_all_bits_deasserted_just_after_win_time_expires indicates
+ how many times all bits were deasserted at the same time just after
+ win_time expired.
+
+ Example:
+   ova_window #(0, 0, 2, 2, , , , , 5)
+          win_inst(1, clk, start, 0, flags );
+ The window starts 1 clock tick after start becomes 1 and lasts for
+ 2 clock cycles. There are two bits in flags that should become
+ asserted during the window. If it fails, the failing expression will
+ be as indicated in "Failure modes" above: (&var_asserted_in) == 1'b1
+ posedge clk is the sampling clock by default. Coverage Levels 1 and 3
+ are selected (coverage_level = 5).
+
+*/
+
+
+
+`ifdef OVA_COV_GLOBAL_ENABLE
+`else
+`define OVA_COV_GLOBAL_ENABLE 1
+`endif
+`include "window.ova"
+
+unit ova_window   #( parameter integer check_type=0,
+                     delay=0, win_time=1, bw=1, 
+		     edge_expr=0;
+                     parameter string msg = "assertion triggered";
+                     parameter integer severity = %severity%, 
+                     category = %category%,
+                     coverage_level=`OVA_COV_GLOBAL_ENABLE)
+		   ( logic en, logic clk, logic start_sig, 
+                     logic stop_sig, logic [bw-1:0] assert_vector );
+
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+   window (en, clk_edge, start_sig, delay, stop_sig, win_time,
+                 assert_vector, bw, check_type,
+                 msg,severity, category);
+
+`ifdef OVA_COVER_ON
+
+   clock clk_edge {
+
+     for( g=1; g== coverage_level[0]; g=g+1) {
+       event ova_e_cover_num_of_start_sig_events : en && start_sig;
+     }
+  
+     for( g=1; g== coverage_level[2]; g=g+1) {
+       for( j= win_time; j>0; j= j-win_time) {
+         event ova_e_win_time_expired :istrue( en ) in(
+           ended ova_e_window_win_opened #0 
+                        (!stop_sig)*[(win_time+1)] );
+       }
+       event ova_e_stop_sig_arrived : istrue( en) in (
+         ended ova_e_window_win_opened #0 
+                    !stop_sig*[0..] #1 stop_sig );
+     }     
+
+     for(k=0; k==check_type; k=k+1) {
+
+       for( g=1; g== coverage_level[0]; g=g+1) {
+          event ova_e_cover_asserted_in : en && past(en) &&  
+                                          (negedge span_in) &&
+                                          ((&var_asserted_in) == 1'b1);
+       }
+
+       for( g=1; g== coverage_level[2]; g=g+1) {
+
+         for( i = 0; i<bw; i= i+1) {
+           event ova_e_bit_asserted_just_after_start_sig_plus_delay[i] :
+             istrue( en) in ( ended ova_e_window_win_opened #1 assert_vector[i]);
+             
+           event ova_e_bit_asserted_just_at_stop_sig[i] :
+             ( ended ova_e_stop_sig_arrived) && assert_vector[i];
+               
+         }
+
+         for( j= win_time; j >0; j= j- win_time) {
+           for( l = 0; l<bw; l= l+1) {
+             event ova_e_bit_asserted_just_at_win_time_expires[l] :
+               ( ended ova_e_win_time_expired) && assert_vector[l];
+           }
+         }
+
+         event ova_e_all_bits_asserted_just_after_start_sig_plus_delay :
+           istrue( en) in ( ended ova_e_window_win_opened #1 (&assert_vector));
+            
+         event ova_e_all_bits_asserted_just_at_stop_sig :
+           ( ended ova_e_stop_sig_arrived) && (&assert_vector);
+
+         for( j= win_time; j >0; j= j- win_time) {
+           event ova_e_all_bits_asserted_just_at_win_time_expires :
+             ( ended ova_e_win_time_expired) && ( &assert_vector);
+         }
+
+       }
+     } // check_type=0
+     for(k=1; k==check_type; k=k+1) {
+       for( g=1; g== coverage_level[0]; g=g+1) {
+          event ova_e_cover_asserted_out : en &&  (!span_in) &&
+                                           posedge(&var_asserted_out) ;
+       }
+       for( g=1; g== coverage_level[2]; g=g+1) {
+
+         for( i = 0; i<bw; i= i+1) {
+           event ova_e_bit_asserted_just_at_start_sig_plus_delay[i] :
+             en && ( ended ova_e_window_win_opened) && assert_vector[i];
+             
+           event ova_e_bit_asserted_just_after_stop_sig[i] :
+             istrue( en) in ( (ended ova_e_stop_sig_arrived) #1 assert_vector[i]);
+               
+         }
+         for( j= win_time; j >0; j= j- win_time) {
+           for( l = 0; l<bw; l= l+1) {
+             event ova_e_bit_asserted_just_after_win_time_expires[l] :
+               istrue( en) in( (ended ova_e_win_time_expired) #1 assert_vector[l]);
+           }
+         }
+         event ova_e_all_bits_asserted_just_at_start_sig_plus_delay :
+           ( en && (ended ova_e_window_win_opened) && (&assert_vector));
+            
+         event ova_e_all_bits_asserted_just_after_stop_sig :
+           istrue( en) in( (ended ova_e_stop_sig_arrived) #1 (&assert_vector));
+
+         for( j= win_time; j >0; j= j- win_time) {
+           event ova_e_all_bits_asserted_just_after_win_time_expires :
+             istrue( en) in( (ended ova_e_win_time_expired) #1 (&assert_vector));
+         }
+       }
+     } // check_type = 1
+     
+     for(k=2; k==check_type; k=k+1) {
+       for( g=1; g== coverage_level[0]; g=g+1) {
+          event ova_e_cover_deasserted_in :
+            en && span_in && ( assert_vector == 0);
+       }
+       for( g=1; g== coverage_level[2]; g=g+1) {
+
+         for( i = 0; i<bw; i= i+1) {
+           event ova_e_bit_deasserted_just_after_start_sig_plus_delay[i] :
+             istrue( en) in ( ended ova_e_window_win_opened #1 
+                                      (negedge assert_vector[i]) ); 
+             
+           event ova_e_bit_reasserted_just_after_stop_sig[i] :
+             istrue(en) in ((ended ova_e_stop_sig_arrived) #1 
+                                      (posedge assert_vector[i])); 
+               
+         }
+
+         for( j= win_time; j >0; j= j- win_time) {
+           for( l = 0; l<bw; l= l+1) {
+             event ova_e_bit_reasserted_just_after_win_time_expires[l] :
+               istrue(en) in (( ended ova_e_win_time_expired) #1 
+                                      (posedge assert_vector[l])) ; 
+           }
+         }
+
+         event ova_e_all_bits_deasserted_just_after_start_sig_plus_delay :
+           istrue( en) in ( ended ova_e_window_win_opened && (&assert_vector) #1
+                                                       !(|assert_vector)); 
+            
+         event ova_e_all_bits_reasserted_just_after_stop_sig :
+           istrue(en) in (( ended ova_e_stop_sig_arrived) && 
+                                           !(|assert_vector) #1
+                                               (&assert_vector)); 
+
+         for( j= win_time; j >0; j= j- win_time) {
+           event ova_e_all_bits_reasserted_just_after_win_time_expires :
+             istrue(en) in (( ended ova_e_win_time_expired) && 
+                                           !(|assert_vector) #1
+                                                 (&assert_vector)); 
+         }
+
+       }
+     } // check_type=2
+     
+     for(k=3; k==check_type; k=k+1) {
+       for( g=1; g== coverage_level[0]; g=g+1) {
+         event ova_e_cover_deasserted_out :  
+           en && !span_in && ( assert_vector == 0);
+       }
+       for( g=1; g== coverage_level[2]; g=g+1) {
+
+         for( i = 0; i<bw; i= i+1) {
+           event ova_e_bit_reasserted_just_after_start_sig_plus_delay[i] :
+             istrue(en) in (( ended ova_e_window_win_opened) #1 
+                       (posedge assert_vector[i])); 
+             
+           event ova_e_bit_deasserted_just_after_stop_sig[i] :
+             istrue( en) in ( ( ended ova_e_stop_sig_arrived) #1 
+                                (negedge assert_vector[i])  ); 
+               
+         }
+         for( j= win_time; j >0; j= j- win_time) {
+           for( l = 0; l<bw; l= l+1) {
+             event ova_e_bit_deasserted_just_after_win_time_expires[l] :
+               istrue( en) in( ( ended ova_e_win_time_expired) #1 
+                                (negedge assert_vector[l])  ); 
+           }
+         }
+         event ova_e_all_bits_reasserted_just_after_start_sig_plus_delay :
+           ( istrue(en) in (( ended ova_e_window_win_opened) && 
+                                          !(|assert_vector) #1
+                                                 (&assert_vector))); 
+            
+         event ova_e_all_bits_deasserted_just_after_stop_sig :
+           istrue( en) in ( ( ended ova_e_stop_sig_arrived) && 
+                                         (&assert_vector) #1
+                                                 !(|assert_vector)); 
+
+         for( j= win_time; j >0; j= j- win_time) {
+           event ova_e_all_bits_deasserted_just_after_win_time_expires :
+             istrue( en) in( ( ended ova_e_win_time_expired) && 
+                                         (&assert_vector) #1
+                                                 !(|assert_vector)); 
+         }
+       }
+     } // check_type=3
+   }  // clock
+
+    for( g=1; g== coverage_level[0]; g=g+1) {
+      cover rvmSEQ__1cover_num_of_start_sig_events : 
+        ( ova_e_cover_num_of_start_sig_events , ,severity, category); 
+    }
+
+   for(k=0; k==check_type; k=k+1) {
+     for( g=1; g== coverage_level[0]; g=g+1) {
+        cover rvmSEQ__1cover_asserted_in : 
+          ( ova_e_cover_asserted_in, ,severity, category);  
+     }
+     for( g=1; g== coverage_level[2]; g=g+1) {
+       for( i = 0; i<bw; i= i+1) {
+         cover rvmMGBIT3cover_bit_asserted_just_after_start_sig_plus_delay[i] :
+           ( ova_e_bit_asserted_just_after_start_sig_plus_delay[i], , severity, category);
+           
+         cover rvmMGBIT3cover_bit_asserted_just_at_stop_sig[i] :
+            (  ova_e_bit_asserted_just_at_stop_sig[i], , severity, category);
+       }
+       for( j= win_time; j >0; j= j- win_time) {
+         for( l = 0; l<bw; l= l+1) {
+           cover rvmMGBIT3cover_bit_asserted_just_at_win_time_expires[l] :
+             ( ova_e_bit_asserted_just_at_win_time_expires[l], , severity, category);
+         }
+       }
+
+       cover rvmLIMIT3cover_all_bits_asserted_just_after_start_sig_plus_delay :
+         ( ova_e_all_bits_asserted_just_after_start_sig_plus_delay, , severity, category);
+          
+       cover rvmLIMIT3cover_all_bits_asserted_just_at_stop_sig :
+          ( ova_e_all_bits_asserted_just_at_stop_sig, , severity, category);
+
+       for( j= win_time; j >0; j= j- win_time) {
+         cover rvmLIMIT3cover_all_bits_asserted_just_at_win_time_expires :
+           (  ova_e_all_bits_asserted_just_at_win_time_expires, , severity, category);
+       }
+     }
+   } // check_type=0
+   for(k=1; k==check_type; k=k+1) {
+     for( g=1; g== coverage_level[0]; g=g+1) {
+        cover rvmSEQ__1cover_asserted_out : 
+          ( ova_e_cover_asserted_out, , severity, category); 
+     }
+     for( g=1; g== coverage_level[2]; g=g+1) {
+       for( i = 0; i<bw; i= i+1) {
+         cover rvmMGBIT3cover_bit_asserted_just_at_start_sig_plus_delay[i] :
+           ( ova_e_bit_asserted_just_at_start_sig_plus_delay[i], , severity, category); 
+           
+         cover rvmMGBIT3cover_bit_asserted_just_after_stop_sig[i] :
+           ( ova_e_bit_asserted_just_after_stop_sig[i], , severity, category); 
+             
+       }
+       for( j= win_time; j >0; j= j- win_time) {
+         for( l = 0; l<bw; l= l+1) {
+           cover rvmMGBIT3cover_bit_asserted_just_after_win_time_expires[l] :
+           ( ova_e_bit_asserted_just_after_win_time_expires[l], , severity, category); 
+         }
+       }
+       cover rvmLIMIT3cover_all_bits_asserted_just_at_start_sig_plus_delay :
+           ( ova_e_all_bits_asserted_just_at_start_sig_plus_delay, , severity, category); 
+          
+       cover rvmLIMIT3cover_all_bits_asserted_just_after_stop_sig :
+           ( ova_e_all_bits_asserted_just_after_stop_sig, , severity, category); 
+
+       for( j= win_time; j >0; j= j- win_time) {
+         cover rvmLIMIT3cover_all_bits_asserted_just_after_win_time_expires :
+           ( ova_e_all_bits_asserted_just_after_win_time_expires, , severity, category); 
+       }
+     }
+   } // check_type=1
+   for(k=2; k==check_type; k=k+1) {
+     for( g=1; g== coverage_level[0]; g=g+1) {
+        cover rvmSEQ__1cover_deasserted_in : 
+           ( ova_e_cover_deasserted_in , , severity, category);
+     }
+     for( g=1; g== coverage_level[2]; g=g+1) {
+
+       for( i = 0; i<bw; i= i+1) {
+         cover rvmMGBIT3cover_bit_deasserted_just_after_start_sig_plus_delay[i] :
+           ( ova_e_bit_deasserted_just_after_start_sig_plus_delay[i], , severity, category); 
+           
+         cover rvmMGBIT3cover_bit_reasserted_just_after_stop_sig[i] :
+           ( ova_e_bit_reasserted_just_after_stop_sig[i], , severity, category); 
+             
+       }
+
+       for( j= win_time; j >0; j= j- win_time) {
+         for( l = 0; l<bw; l= l+1) {
+           cover rvmMGBIT3cover_bit_reasserted_just_after_win_time_expires[l] :
+           ( ova_e_bit_reasserted_just_after_win_time_expires[l], , severity, category); 
+         }
+       }
+
+       cover rvmLIMIT3cover_all_bits_deasserted_just_after_start_sig_plus_delay :
+           ( ova_e_all_bits_deasserted_just_after_start_sig_plus_delay, , severity, category); 
+          
+       cover rvmLIMIT3cover_all_bits_reasserted_just_after_stop_sig :
+           ( ova_e_all_bits_reasserted_just_after_stop_sig, , severity, category); 
+
+       for( j= win_time; j >0; j= j- win_time) {
+         cover rvmLIMIT3cover_all_bits_reasserted_just_after_win_time_expires :
+           ( ova_e_all_bits_reasserted_just_after_win_time_expires, , severity, category); 
+       }
+
+     }
+   } // check_type=2
+   for(k=3; k==check_type; k=k+1) {
+     for( g=1; g== coverage_level[0]; g=g+1) {
+       cover rvmSEQ__1cover_deasserted_out :  
+           ( ova_e_cover_deasserted_out, , severity, category); 
+     }
+     for( g=1; g== coverage_level[2]; g=g+1) {
+
+       for( i = 0; i<bw; i= i+1) {
+         cover rvmMGBIT3cover_bit_reasserted_just_after_start_sig_plus_delay[i] :
+           ( ova_e_bit_reasserted_just_after_start_sig_plus_delay[i], , severity, category); 
+           
+         cover rvmMGBIT3cover_bit_deasserted_just_after_stop_sig[i] :
+           ( ova_e_bit_deasserted_just_after_stop_sig[i], , severity, category); 
+             
+       }
+       for( j= win_time; j >0; j= j- win_time) {
+         for( l = 0; l<bw; l= l+1) {
+           cover rvmMGBIT3cover_bit_deasserted_just_after_win_time_expires[l] :
+           ( ova_e_bit_deasserted_just_after_win_time_expires[l], , severity, category); 
+         }
+       }
+       cover rvmLIMIT3cover_all_bits_reasserted_just_after_start_sig_plus_delay :
+           ( ova_e_all_bits_reasserted_just_after_start_sig_plus_delay, , severity, category); 
+          
+       cover rvmLIMIT3cover_all_bits_deasserted_just_after_stop_sig :
+           ( ova_e_all_bits_deasserted_just_after_stop_sig, , severity, category); 
+
+       for( j= win_time; j >0; j= j- win_time) {
+         cover rvmLIMIT3cover_all_bits_deasserted_just_after_win_time_expires :
+           ( ova_e_all_bits_deasserted_just_after_win_time_expires, , severity, category); 
+       }
+     }
+   } // check_type = 3
+
+`endif
+ endunit

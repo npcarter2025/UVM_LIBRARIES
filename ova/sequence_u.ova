@@ -1,0 +1,102 @@
+/*
+ova_sequence
+
+Ensure that <exp> takes on values in the order implied by their
+sequence in the <vals> bitvector. <bw> is the number of bits in <exp>
+and in each of the required values.
+
+<no_vals> is an integer value indicating the number of values in the
+sequence. The constant bitvector <vals> is formed by concatenating the
+bitvectors of each of the required values in the sequence, i.e.,
+<vals> has <bw>*<no_vals> bits.
+
+For example, if bw = 3, no_vals = 2, and the values are 3'b000 and
+3'b110 (to be reached in that order) then the value bound to the
+<vals> port is 6'b110_000 .
+
+The assertion will check the sequence whenever <exp> takes on the first
+value in the sequence and <en> evaluates true.
+
+<min_hold> indicates the minimum number of clock ticks <exp> must hold
+at a specific value, <max_hold> indicates the maximum number of clock
+ticks <exp> may hold at a specific value. 
+
+<min_hold> = <max_hold> = 1 indicates that <exp> progresses to the
+next value on the next clock tick (i.e., held for one cycle).
+
+<min_hold> = m, <max_hold> = 0 indicates that <exp> must hold the
+current value for at least m clock ticks, no upper bound.
+
+<min_hold> = m, <max_hold> = n indicates that <exp> must hold the
+current value for at least m clock ticks and must advance to the next
+value within n ticks.
+
+If <disallow> evaluates true, then the sequence is forbidden.
+Otherwise, the check ensures the sequence progression occurs.
+
+Assumptions:
+
+<no_vals> > 0 (and the array <vals> should have the correct number of
+elements.)
+<min_hold> and <max_hold> should be > 0
+
+Defaults:
+
+<min_hold> = 1, <max_hold> = 1 change occurs on the next clock tick
+<bw> = 2
+<no_vals> = 2
+<disallow> = 0 sequence is required
+
+Failure modes:
+
+When <disallow> = 0, the assertion ova_c_sequence will report as the
+failing expression
+		 (past(exp) == exp) 
+when exp is not stable for <min_hold> clock ticks after entering one
+of the first <no_vals>-1 values in <vals>, 
+and
+		    (exp == val_i)  
+when <exp> did not take on the expected value val_i in the constant
+array <vals> within the expected hold time interval.
+
+When <disallow> = 1, the failure of the assertion ova_f_sequence
+means that the whole sequence and the hold intervals were
+satisfied which was disallowed to happen.
+
+Example:
+
+ova_sequence #(5, 1, 1, 4, 0, `N_EDGE)
+			(1, clk, counter, 20'h0_2_3_1_0);
+
+It is required that the 4-bit variable counter, once it takes on the
+value 0, it must forever follow the Grey-code cycle 0-1-3-2-0-...,
+advancing to the next value every two ticks of negedge clk. (<disallow
+= 0, meaning that the sequence is required). Note that the sequence in
+<vals> is read from right to left.
+
+*/
+
+`include "sequence.ova"
+
+unit ova_sequence 
+			  #(
+			   parameter integer no_vals=2, min_hold=1, max_hold=1, 
+								 bw=2, disallow=0, edge_expr=0;
+               parameter string msg="assertion triggered";
+		parameter integer severity = %severity%, category = %category%
+			   )
+			   (
+			   logic en, 
+			   logic clk, 
+			   logic [bw-1:0] exp, 
+			   logic [bw*no_vals-1:0] vals
+               );
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+   sequence(en, clk_edge, exp, no_vals, vals, 
+                      min_hold, max_hold, disallow, 
+                      bw, msg,severity, category);
+
+endunit

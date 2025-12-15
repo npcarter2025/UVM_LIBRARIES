@@ -1,0 +1,15 @@
+There are more frames on the stack but CBug does not display them
+because the maximum number of frames has been exceeded.
+
+You can increase the maximum number by typing this command:
+
+        ucliCore::cbugMode max_stack_list_size 500
+
+whereby "500" stands for the the new limit of 500 frames. You can
+choose any limit that you wish. 
+
+Please note that there are occasionally situations where there are
+thousands or even more frames, for example when the program ran into
+an infinite recursion. Listing all frames may then take a long time.
+It is therefore recommended to keep the maximum number of frames
+by 500 or less.

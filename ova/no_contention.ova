@@ -1,0 +1,44 @@
+template no_contention(en=1, en_vector, clk, bus, min_quiet=0, 
+                       max_quiet=0, msg = "assertion triggered",severity = %severity%, category = %category%  ) : {
+   clock clk {
+`ifdef SNPS_OVA_FORMAL
+`else
+      event ova_e_no_xs : if (en) then
+                           (^bus !== 1'bx) || (count(en_vector) == 0);
+`endif
+
+      event ova_e_1_driver : if (en) then
+                              (count(en_vector) <= 1);
+
+      bool ova_b_bus_goes_quiet : (count(past(en_vector)) != 0) 
+                                    && (count(en_vector) == 0);
+
+      for (k=min_quiet; k==0; k=k+1) {
+         for (j=max_quiet; j==0; j=j+1){
+            event ova_e_quiet_time:
+               if (en) then count(en_vector) == 1;
+         }
+         for (j=max_quiet; j>0; j=j-max_quiet){
+            event ova_e_quiet_time:
+               if (en) then
+                  if (ova_b_bus_goes_quiet) then 
+                     (count(en_vector) == 1) ||
+                     ((count(en_vector) == 0)*[1 .. max_quiet] 
+                            #1 (count(en_vector) == 1));
+         }
+      }
+      for (k=min_quiet; k>0; k=k-min_quiet) {
+         event ova_e_quiet_time:
+            if (en) then
+               if (ova_b_bus_goes_quiet) then
+                  (count(en_vector) == 0)*[min_quiet .. max_quiet] 
+                             #1 (count(en_vector) == 1);
+      }
+   }
+`ifdef SNPS_OVA_FORMAL
+`else
+   assert ova_c_no_xs : check(ova_e_no_xs, msg,severity, category);
+`endif
+   assert ova_c_1_driver : check(ova_e_1_driver, msg,severity, category);
+   assert ova_c_quiet_time : check(ova_e_quiet_time, msg,severity, category);
+}

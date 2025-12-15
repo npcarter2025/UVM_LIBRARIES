@@ -1,0 +1,25 @@
+(* snps_top_upf_component, upf_bind_helper *)
+module upf_bind_helper;
+endmodule
+
+(* snps_top_upf_component, upf_mx_bind_helper *)
+module upf_mx_bind_helper;
+endmodule
+
+(* snps_top_upf_component, power_scope_helper *)
+module power_scope_helper;
+endmodule
+(* snps_top_upf_component, power_transform_wrapper *)
+module power_transform_wrapper;
+endmodule
+(* snps_top_upf_component, upf_bind_checker *)
+module upf_bind_checker;
+endmodule
+
+(* snps_top_upf_component, upf_supply_helper *)
+module upf_supply_helper;
+endmodule
+
+(* snps_top_upf_component, upf_power_scope_module *)
+module PowerScope;
+endmodule

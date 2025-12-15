@@ -1,0 +1,925 @@
+///////////////////////////////////////////////////////////////////
+// 3.0 Package Declaration
+///////////////////////////////////////////////////////////////////
+(* snps_upf_component, upf_package *)
+package UPF;
+
+parameter int UPF_POWER_AWARE = 0;
+
+localparam int upf_null = 0;
+localparam bit upf_bit_null = 0;
+
+//////////////////////////////////////
+// basic types
+//////////////////////////////////////
+
+
+typedef int upfHandleT;
+
+// Legacy support
+
+typedef enum {
+     OFF = 0,
+     UNDETERMINED,
+     PARTIAL_ON,
+     FULL_ON} state;
+
+typedef struct packed {
+    state state;
+    int   voltage; // Voltage in microvolts
+} supply_net_type;
+
+typedef enum
+{
+    NORMAL,                    // -simstate NORMAL
+    CORRUPT,                   // -simstate CORRUPT
+                               // or -simstate NOT_NORMAL
+    CORRUPT_ON_ACTIVITY,       // -simstate CORRUPT_ON_ACTIVITY
+                               // or -simstate NOT_NORMAL
+    CORRUPT_ON_CHANGE,         // -simstate CORRUPT_ON_CHANGE
+                               // or -simstate NOT_NORMAL
+    CORRUPT_STATE_ON_ACTIVITY, // -simstate
+                               // CORRUPT_STATE_ON_ACTIVITY
+                               // or -simstate NOT_NORMAL
+    CORRUPT_STATE_ON_CHANGE    // -simstate
+                               // CORRUPT_STATE_ON_CHANGE
+                               // or -simstate NOT_NORMAL
+} power_state_simstate;
+
+typedef power_state_simstate upfSimstateE;
+
+import "DPI-C" context function bit supply_on( string pad_name, real value );
+import "DPI-C" context function bit supply_off( string pad_name);
+import "DPI-C" context function bit supply_partial_on( string pad_name, real value );
+import "DPI-C" function void upf_get_supply_pad( input string pad_name, output supply_net_type value, input string fileName, input int lineNo);
+import "DPI-C" function void upf_get_supply_property(input upfHandleT attr, output supply_net_type value, input string fileName, input int lineNo);
+import "DPI-C" context function bit set_supply_set_state( input string supply_set_name, input string power_state_name);
+import "DPI-C" function bit get_supply_on_state(input supply_net_type arg );
+
+function supply_net_type get_supply_value(string pad_name);
+    get_supply_value = {UNDETERMINED, 32'b0};
+    upf_get_supply_pad(pad_name, get_supply_value, `__FILE__, `__LINE__);
+endfunction
+
+function real get_supply_voltage( supply_net_type arg );
+    get_supply_voltage = $itor(arg.voltage);
+    get_supply_voltage = get_supply_voltage/ 1000000; // converting uV to V.
+endfunction
+
+function bit [1:0] get_supply_state( supply_net_type arg );
+    get_supply_state = arg.state[1:0];
+endfunction
+
+function logic tie_hi(supply_net_type arg);
+    tie_hi = 1'b1;
+    case (arg.state)
+       UNDETERMINED:
+          tie_hi = 1'bx;
+       PARTIAL_ON:
+          tie_hi = 1'bx;
+       FULL_ON:
+          tie_hi = 1'b1;
+       OFF:
+          tie_hi = 1'bx;
+       default:
+          tie_hi = 1'bx;
+     endcase
+endfunction
+
+function logic tie_lo(supply_net_type arg);
+    tie_lo = 1'b0;
+    case (arg.state)
+       UNDETERMINED:
+          tie_lo = 1'bx;
+       PARTIAL_ON:
+          tie_lo = 1'bx;
+       FULL_ON:
+          tie_lo = 1'b0;
+       OFF:
+          tie_lo = 1'bx;
+       default:
+          tie_lo = 1'bx;
+     endcase
+endfunction
+
+nettype supply_net_type supply_net_type_ut;
+
+// UPF 3.0 support: forward compatibility
+
+typedef string upfStringT;
+typedef int upfIntegerT;
+typedef bit upfBooleanT;
+typedef logic upfLogicT;
+typedef real upfRealT;
+typedef int upfIteratorT;
+
+typedef state upfSupplyStateE;
+typedef supply_net_type upfSupplyTypeT;
+
+//////////////////////////////////////
+// native HDL Representation
+//////////////////////////////////////
+typedef struct packed {
+   upfHandleT handle;
+   upfBooleanT is_active;
+}upfPowerStateObjT;
+
+typedef struct packed {
+   upfHandleT handle;
+   upfPowerStateObjT current_state;
+   upfSimstateE current_simstate;
+}upfPdSsObjT;
+
+typedef struct packed {
+   upfHandleT handle;
+   upfBooleanT current_value;
+}upfBooleanObjT;
+
+typedef struct packed {
+   upfHandleT handle;
+   upfLogicT current_value;
+}upfLogicObjT;
+
+typedef struct packed {
+   upfHandleT handle;
+   supply_net_type current_value;
+}upfSupplyObjT;
+
+//////////////////////////////////////
+// HDL Type Mapping
+//////////////////////////////////////
+typedef upfPdSsObjT upfCompositeDomainT;
+typedef upfPdSsObjT upfPowerDomainT;
+typedef upfPdSsObjT upfSupplySetT;
+typedef upfPowerStateObjT upfPstStateT;
+typedef upfPowerStateObjT upfPowerStateT;
+typedef upfBooleanObjT upfAckPortT;
+typedef upfBooleanObjT upfExpressionT;
+typedef upfBooleanObjT upfLogicNetT;
+typedef upfBooleanObjT upfLogicPortT;
+typedef upfSupplyObjT upfSupplyNetT;
+typedef upfSupplyObjT upfSupplyPortT;
+typedef upfHandleT upfAttributeT;
+typedef upfHandleT upfCellT;
+typedef upfHandleT upfExtentT;
+typedef upfHandleT upfHdlMultiBitSliceT;
+typedef upfHandleT upfHdlNetBitT;
+typedef upfHandleT upfHdlNetMultiBitT;
+typedef upfHandleT upfHdlPortBitT;
+typedef upfHandleT upfHdlPortMultiBitT;
+typedef upfHandleT upfHdlScopeT;
+typedef upfHandleT upfIsolationStrategyT;
+typedef upfHandleT upfLevelShifterStrategyT;
+typedef upfHandleT upfNamedRefT;
+typedef upfHandleT upfPowerStateTableT;
+typedef upfHandleT upfPowerStateTransitionT;
+typedef upfHandleT upfPowerSwitchStateT;
+typedef upfHandleT upfPowerSwitchT;
+typedef upfHandleT upfRepeaterStrategyT;
+typedef upfHandleT upfRetentionStrategyT;
+typedef upfHandleT upfSignalSenseT;
+typedef upfHandleT upfSupplyPortStateT;
+typedef upfHandleT upfPgInfoT;
+typedef upfHandleT upfSupplyT;
+
+//////////////////////////////////////
+// Enumeration types
+//////////////////////////////////////
+// The classes in the information model will be identified in
+// HDL by the enumerated values defined in upfClassIdE
+// enumerated type :
+typedef enum
+  {
+  UPF_INVALID_CLASS,            
+  //Abstract Class Id           //Class Name
+  UPF_BASE,                     //upfBaseT
+  UPF_BASE_HDL,                 //upfBaseHdlT
+  UPF_BASE_NAMED,               //upfBaseNamedT
+  UPF_BASE_RELATIONSHIP,        //upfBaseRelationshipT
+  UPF_BASE_UPF,                 //upfBaseUpfT
+  UPF_BOUNDARY_STRATEGY,        //upfBoundaryStrategyT
+  UPF_EXTENT_CLASS,             //upfExtentClassT
+  UPF_HDL_DECL,                 //upfHdlDeclT
+  UPF_HDL_NET_CLASS,            //upfHdlNetClassT
+  UPF_HDL_PORT_CLASS,           //upfHdlPortClassT
+  UPF_NET_CLASS,                //upfNetClassT
+  UPF_NETWORK_CLASS,            //upfNetworkClassT
+  UPF_PORT_CLASS,               //upfPortClassT
+  UPF_STATE_CLASS,              //upfStateClassT
+  UPF_STRATEGY,                 //upfStrategyT
+
+  //Concrete Class Id
+  UPF_ACK_PORT,                 //upfAckPortT
+  UPF_ATTRIBUTE,                //upfAttributeT
+  UPF_CELL,                     //upfCellT
+  UPF_COMPOSITE_DOMAIN,         //upfCompositeDomainT
+  UPF_EXPRESSION,               //upfExpressionT
+  UPF_EXTENT,                   //upfExtentT
+  UPF_HDL_MULTI_BIT_SLICE,      //upfHdlMultiBitSliceT
+  UPF_HDL_NET_BIT,              //upfHdlNetBitT
+  UPF_HDL_NET_MULTI_BIT,        //upfHdlNetMultiBitT
+  UPF_HDL_PORT_BIT,             //upfHdlPortBitT
+  UPF_HDL_PORT_MULTI_BIT,       //upfHdlPortMultiBitT
+  UPF_HDL_SCOPE,                //upfHdlScopeT
+  UPF_ISOLATION_STRATEGY,       //upfIsolationStrategyT
+  UPF_LEVEL_SHIFTER_STRATEGY,   //upfLevelShifterStrategyT
+  UPF_LOGIC_NET,                //upfLogicNetT
+  UPF_LOGIC_PORT,               //upfLogicPortT
+  UPF_NAMED_REF,                //upfNamedRefT
+  UPF_POWER_DOMAIN,             //upfPowerDomainT
+  UPF_POWER_STATE,              //upfPowerStateT
+  UPF_POWER_STATE_TABLE,        //upfPowerStateTableT
+  UPF_POWER_STATE_TRANSITION,   //upfPowerStateTransitionT
+  UPF_POWER_SWITCH_STATE,       //upfPowerSwitchStateT
+  UPF_POWER_SWITCH,             //upfPowerSwitchT
+  UPF_PST_STATE,                //upfPstStateT
+  UPF_REPEATER_STRATEGY,        //upfRepeaterStrategyT
+  UPF_RETENTION_STRATEGY,       //upfRetentionStrategyT
+  UPF_SIGNAL_SENSE,             //upfSignalSenseT
+  UPF_SUPPLY_NET,               //upfSupplyNetT
+  UPF_SUPPLY_PORT,              //upfSupplyPortT
+  UPF_SUPPLY_PORT_STATE,        //upfSupplyPortStateT
+  UPF_SUPPLY_SET,               //upfSupplySetT
+  UPF_SUPPLY_TYPE,              //upfSupplyTypeT
+
+  // Basic Property Types
+  UPF_BOOLEAN,                  //upfBooleanT
+  UPF_STRING,                   //upfStringT
+  UPF_INTEGER,                  //upfIntegerT
+  UPF_REAL,                     //upfRealT
+
+  // Added in UPF 3.1
+  UPF_POWER_STATE_GROUP,       //upfPowerStateGroupT
+  UPF_POWER_MODEL,             //upfPowerModelT
+  UPF_DESIGN,                  //upfDesignT
+  UPF_ITERATOR,                //upfIteratorT
+
+  // Added by Synopsys
+  UPF_PG_INFO = 10000,          //upfPgInfoT
+  UPF_SUPPLY                    //upfSupplyT
+} upfClassIdE;
+
+// The following table provides the mapping between the
+// property names and property IDs in HDL type.
+typedef enum
+{
+  UPF_INVALID_PROPERTY, 
+  // proptery id Class Name
+  UPF_ACK_DELAY,                      // upfAckPortT
+  UPF_ACK_PORTS,                      // upfPowerSwitchT
+  UPF_APPLIES_TO,                     // upfBoundaryStrategyT
+  UPF_ATTR_NAME,                      // upfAttributeT
+  UPF_ATTR_VALUE,                     // upfAttributeT
+  UPF_CELL_INFO,                      // upfBaseHdlT
+  UPF_CELL_KIND,                      // upfCellT
+  UPF_CELL_ORIGIN,                    // upfCellT
+  UPF_CELLS,                          // upfExtentT
+  UPF_CHILD_INSTANCES,                // upfHdlScopeT
+  UPF_CLAMP_VALUES,                   // upfIsolationStrategyT
+  UPF_CONTROL_PORTS,                  // upfPowerSwitchT
+  UPF_CONTROL_SIGNAL,                 // upfSignalSenseT
+  UPF_CREATION_SCOPE,                 // upfBaseUpfT
+  UPF_CURRENT_STATE,                  // upfPowerDomainT,
+                                      // upfCompositeDomainT,
+                                      // upfSupplySetT,
+                                      // upfPowerStateTableT
+  UPF_CURRENT_VALUE,                  // upfExpressionT,
+                                      // upfSupplyNetT,
+                                      // upfSupplyPortT,
+                                      // upfLogicNetT,
+                                      // upfLogicPortT,
+                                      // upfAckPortT
+  UPF_EFFECTIVE_EXTENTS,              // upfExtentClassT
+  UPF_EQUIVALENT_SETS,                // upfSupplySetT
+  UPF_EXPR_OPERANDS,                  // upfExpressionT
+  UPF_EXPR_STRING,                    // upfExpressionT
+  UPF_EXTENTS,                        // upfBaseHdlT
+  UPF_FANIN_CONN,                     // upfNetClassT
+  UPF_FANOUT_CONN,                    // upfNetClassT
+  UPF_FILE,                           // upfBaseT
+  UPF_FROM_STATES,                    // upfPowerStateTransitionT
+  UPF_FUNCTIONS,                      // upfSupplySetT
+  UPF_HDL_ATTRIBUTES,                 // upfBaseHdlT
+  UPF_HDL_CELL_KIND,                  // upfCellT
+  UPF_HDL_ELEMENT,                    // upfExtentT
+  UPF_HDL_IMPLEMENTATION,             // upfNetworkClassT
+  UPF_HDL_ITEMS,                      // upfHdlScopeT
+  UPF_HDL_PORTS,                      // upfHdlScopeT
+  UPF_HDL_WIDTH,                      // upfHdlNetMultiBitT,
+                                      // upfHdlPortMultiBitT
+  UPF_HICONN,                         // upfPortClassT
+  UPF_INPUT_SUPPLY_PORT,              // upfPowerSwitchStateT
+  UPF_INPUT_SUPPLY_PORTS,             // upfPowerSwitchT
+  UPF_IS_ACTIVE,                      // upfPowerStateT,
+                                      // upfPstStateT
+  UPF_IS_DIFF_SUPPLY_ONLY,            // upfIsolationStrategyT
+  UPF_IS_FORCE_ISOLATION,             // upfIsolationStrategyT
+  UPF_IS_FORCE_SHIFT,                 // upfLevelShifterStrategyT
+  UPF_IS_ILLEGAL,                     // upfStateClassT
+  UPF_IS_NO_ISOLATION,                // upfIsolationStrategyT
+  UPF_IS_NO_RETENTION,                // upfRetentionStrategyT
+  UPF_IS_NO_SHIFT,                    // upfLevelShifterStrategyT
+  UPF_IS_USE_EQUIVALENCE,             // upfBoundaryStrategyT
+  UPF_IS_USE_RETENTION_AS_PRIMARY,    // upfRetentionStrategyT
+  UPF_ISOLATION_CONTROLS,             // upfIsolationStrategyT
+  UPF_ISOLATION_STRATEGIES,           // upfPowerDomainT
+  UPF_ITEMS,                          // upfHdlScopeT
+  UPF_LEVEL_SHIFT_RULE,               // upfLevelShifterStrategyT
+  UPF_LEVEL_SHIFTER_STRATEGIES,       // upfPowerDomainT
+  UPF_LINE,                           // upfBaseT
+  UPF_LOCATION,                       // upfBoundaryStrategyT
+  UPF_LOCONN,                         // upfPortClassT
+  UPF_LOGIC_EXPR,                     // upfPowerStateT
+  UPF_LOGIC_REFS,                     // upfStrategyT
+  UPF_LOWER_BOUNDARY,                 // upfPowerDomainT
+  UPF_LSB,                            // upfHdlMultiBitSliceT
+  UPF_MODEL_NAME,                     // upfCellT
+  UPF_MSB,                            // upfHdlMultiBitSliceT
+  UPF_NAME,                           // upfBaseT
+  UPF_NAME_PREFIX,                    // upfBoundaryStrategyT
+  UPF_NAME_SUFFIX,                    // upfBoundaryStrategyT
+  UPF_NETWORK_ATTRIBUTES,             // upfNetworkClassT
+  UPF_NEXT_EXTENT,                    // upfExtentT
+  UPF_NORMALIZED_BITS,                // upfHdlNetMultiBitT,
+                                      // upfHdlPortMultiBitT
+  UPF_NORMALIZED_IDX,                 // upfHdlNetBitT,
+                                      // upfHdlPortBitT
+  UPF_OBJECT,                         // upfExtentT
+  UPF_OUTPUT_SUPPLY_PORT,             // upfPowerSwitchT
+  UPF_PARENT,                         // upfBaseT
+  UPF_PD_STATE_TRANSITIONS,           // upfPowerDomainT,
+                                      // upfCompositeDomainT
+  UPF_PD_STATES,                      // upfPowerDomainT,
+                                      // upfCompositeDomainT
+  UPF_PORT_DIR,                       // upfHdlPortClassT,
+                                      // upfPortClassT
+  UPF_PST_HEADER,                     // upfPowerStateTableT
+  UPF_PST_STATES,                     // upfPowerStateTableT
+  UPF_REF_KIND,                       // upfNamedRefT
+  UPF_REF_OBJECT,                     // upfNamedRefT
+  UPF_REPEATER_STRATEGIES,            // upfPowerDomainT
+  UPF_RESOLVE_TYPE,                   // upfSupplyNetT
+  UPF_RESTORE_CONDITION,              // upfRetentionStrategyT
+  UPF_RESTORE_SIGNAL,                 // upfRetentionStrategyT
+  UPF_RETENTION_CONDITION,            // upfRetentionStrategyT
+  UPF_RETENTION_PARAMETERS,           // upfRetentionStrategyT
+  UPF_RETENTION_STRATEGIES,           // upfPowerDomainT
+  UPF_ROOT_DRIVER,                    // upfNetworkClassT
+  UPF_SAVE_CONDITION,                 // upfRetentionStrategyT
+  UPF_SAVE_SIGNAL,                    // upfRetentionStrategyT
+  UPF_SIGNAL_SENSITIVITY,             // upfSignalSenseT
+  UPF_SIMSTATE,                       // upfPowerStateT
+  UPF_SINK_FILTER,                    // upfBoundaryStrategyT
+  UPF_SLICE_BITS,                     // upfHdlMultiBitSliceT
+  UPF_SMALLEST_ATOMIC_SLICE,          // upfHdlNetBitT,
+                                      // upfHdlPortBitT
+  UPF_SOURCE_EXTENTS,                 // upfCellT
+  UPF_SOURCE_FILTER,                  // upfBoundaryStrategyT
+  UPF_SP_STATES,                      // upfSupplyPortT
+  UPF_SS_STATES,                      // upfSupplySetT
+  UPF_SS_TRANSITIONS,                 // upfSupplySetT
+  UPF_STATE,                          // upfSupplyTypeT
+  UPF_SUBDOMAINS,                     // upfCompositeDomainT
+  UPF_SUPPLY_EXPR,                    // upfPowerStateT
+  UPF_SUPPLY_SET_HANDLES,             // upfExtentClassT,
+                                      // upfCompositeDomainT
+  UPF_SUPPLY_STATE,                   // upfSupplyPortStateT
+  UPF_SUPPLY_STATES,                  // upfPstStateT
+  UPF_SW_STATES,                      // upfPowerSwitchT
+  UPF_SWITCH_EXPR,                    // upfPowerSwitchStateT
+  UPF_SWITCH_OUTPUT_STATE,            // upfPowerSwitchStateT
+  UPF_THRESHOLD_VALUE,                // upfLevelShifterStrategyT
+  UPF_TO_STATES,                      // upfPowerStateTransitionT
+  UPF_UPPER_BOUNDARY,                 // upfPowerDomainT
+  UPF_USER_CLAMP_VALUES,              // upfIsolationStrategyT
+  UPF_VOLTAGE,                        // upfSupplyTypeT
+  UPF_VOLT_KIND,                      // upfSupplyPortStateT
+  UPF_VOLT_MAX,                       // upfSupplyPortStateT
+  UPF_VOLT_MIN,                       // upfSupplyPortStateT
+  UPF_VOLT_NOM,                       // upfSupplyPortStateT
+
+  // Added in UPF 3.1
+  UPF_GROUP_STATES,                   // upfPowerStateGroupT
+  UPF_GROUP_STATE_TRANSITIONS,        // upfPowerStateGroupT
+  UPF_SN_STATES,                      // upfSupplyNetT
+  UPF_POWER_EXPR,                     // upfPowerStateT
+  UPF_CORRELATED_SUPPLIES,            // upfSupplyPortT 
+                                      // upfSupplyNetT
+  UPF_FOR_MODELS,                     // upfPowerModelT
+  UPF_AVAILABLE_SUPPLIES,             // upfPowerDomainT
+  UPF_BOUNDARY_SUPPLIES,              // upfPowerDomainT
+  UPF_CURRENT_SIMSTATE,               // upfPowerDomainT
+                                      // upfSupplySetT
+  UPF_POWER_MODELS,                   // upfDesignT
+  UPF_PARTIAL_ON_TRANSLATION,         // upfDesignT
+  UPF_POWER_DOMAINS,                  // upfDesignT, upfHdlScopeT
+  UPF_SWITCH_TYPE,                    // upfPowerSwitchT
+  UPF_APPLIES_TO_BOUNDARY,            // upfBoundaryStrategyT
+  
+  // Added by VCS
+  UPF_POWER_TOP = 10000,               // upfDesignT
+  UPF_IS_POWER_TOP,                    // upfHdlScopeT
+  UPF_CHILD_POWER_SCOPES,              // upfHdlScopeT   
+  UPF_ROOT_SUPPLY,                     // upfPgInfoT   
+  UPF_IS_ALWAYS_ON,                    // upfPgInfoT   
+  UPF_IS_ALREADY_CONNECTED,            // upfPgInfoT   
+  UPF_PARENT_POWER_SCOPE,              // upfHdlScopeT
+  UPF_IS_HARD_MACRO,                   // upfHdlScopeT
+  UPF_IS_CELL                          // upfHdlScopeT
+
+} upfPropertyIdE;
+
+typedef enum
+{
+    UPF_FILTER_UNDEF,   // Undefined
+    UPF_FILTER_INPUTS,  // -applies_to inputs
+    UPF_FILTER_OUTPUTS, // -applies_to outputs
+    UPF_FILTER_BOTH     // -applies_to both
+}upfAppliesToFilterE;
+
+typedef enum
+{
+    UPF_CELL_NONE,          // not a cell
+    UPF_CELL_ISOLATION,     // represents isolation cell
+    UPF_CELL_LEVEL_SHIFTER, // represents level shifter cell
+    UPF_CELL_ISO_LS_COMBO,  // represents isolation and
+                            // level shifter combo cell
+    UPF_CELL_RETENTION,     // represents retention cell
+    UPF_CELL_SWITCH,        // represents a switch cell
+    UPF_CELL_REPEATER,      // represents a repeater or buffer cell
+    UPF_CELL_CORRUPT,       // represents any standard cell
+                            // which can get corrupted
+    UPF_CELL_MACRO          // represents a macro cell
+                            // or power model
+}upfCellKindE;
+
+typedef enum
+{
+    UPF_ORIGIN_UNKNOWN,      // When cell origin is not known
+    UPF_ORIGIN_DESIGN,       // When cell is present in
+                             // design itself
+    UPF_ORIGIN_INSERTED,     // When cell is inserted by UPF after
+                             // application of strategy
+                             // (e.g. isolation ) and using
+                             // default model.
+    UPF_ORIGIN_INSERTED_MAP, // When cell is inserted by UPF after
+                             // application of strategy and using
+                             // user specified model via map_*
+                             // and use_interface_cell commands
+    UPF_ORIGIN_INFERRED      // When cell is inferred by UPF at
+                             // RTL. This information will only
+                             // be present on cells which are set
+                             // on HDL Port or Nets group
+                             // of objects.
+}upfCellOriginE;
+
+typedef enum
+{
+    UPF_HDLCELL_NONE,  // not a cell
+    UPF_HDLCELL_COMB,  // represents a combinatorial logic
+    UPF_HDLCELL_FLOP,  // represents a flip flop
+    UPF_HDLCELL_LATCH, // represents a latch
+    UPF_HDLCELL_MEM    // represents a memory like ram, etc.
+}upfHdlCellKindE;
+
+typedef enum
+{
+    UPF_CLAMP_UNDEF,     // Undefined
+    UPF_CLAMP_ZERO,      // -*_clamp 0
+    UPF_CLAMP_ONE,       // -*_clamp 1
+    UPF_CLAMP_ZEE,       // -*_clamp Z
+    UPF_CLAMP_LATCH,     // -*_clamp latch
+    UPF_CLAMP_ANY,       // -*_clamp any
+    UPF_CLAMP_USER_VALUE // -*_clamp value
+}upfIsolationClampE;
+
+typedef enum
+{
+    UPF_LS_LOW_TO_HIGH, // -rule low_to_high
+    UPF_LS_HIGH_TO_LOW, // -rule high_to_low
+    UPF_LS_BOTH         // -rule both
+}upfLevelShifterRuleE;
+
+typedef enum
+{
+    SELF,      // -location self
+    OTHER,     // -location other
+    PARENT,    // -location parent
+    AUTOMATIC, // -location automatic
+    FANOUT     // -location fanout
+}upfLocationE;
+
+typedef enum
+{
+    UPF_REF_POWER,              // power function of supply set
+    UPF_REF_GROUND,             // ground function of supply set
+    UPF_REF_PWELL,              // pwell function of supply set
+    UPF_REF_NWELL,              // nwell function of supply set
+    UPF_REF_DEEPPWELL,          // deeppwell function of supply set
+    UPF_REF_DEEPNWELL,          // deepnwell function of supply set
+    UPF_REF_ISO_SIGNAL,         // reference to isolation control
+                                // signal in set_isolation
+    UPF_REF_SAVE_SIGNAL,        // to save_signal in set_retention
+    UPF_REF_RESTORE_SIGNAL,     // reference to restore_signal
+                                // in set_retention
+    UPF_REF_GENERIC_CLOCK,      // reference to UPF_GENERIC_CLOCK
+                                // in set_retention
+    UPF_REF_GENERIC_DATA,       // reference to UPF_GENERIC_DATA
+                                // in set_retention
+    UPF_REF_GENERIC_ASYNC_LOAD, // reference to
+                                // UPF_GENERIC_ASYNC_LOAD
+                                // in set_retention
+    UPF_REF_GENERIC_OUTPUT,     // reference to UPF_GENERIC_OUTPUT
+                                // in set_retention
+    UPF_REF_USER_DEFINED        // some user defined ref handle
+}upfNamedRefKindE;
+
+typedef enum
+{
+    UPF_DIR_UNDEF, // Undefined
+    UPF_DIR_IN,    // -direction in
+    UPF_DIR_OUT,   // -direction out
+    UPF_DIR_INOUT  // -direction inout
+}upfPortDirE;
+
+typedef enum
+{
+    UNRESOLVED,      // -resolve unresolved
+    ONE_HOT,         // -resolve one_hot
+    PARALLEL,        // -resolve parallel
+    PARALLEL_ONE_HOT // -resolve parallel_one_hot
+}upfResolveE;
+
+//The enumerated literals here map directly to values specified
+// in -parameters option of set_retention command
+typedef enum
+{
+    RET_SUP_COR,
+    NO_RET_SUP_COR,
+    SAV_RES_COR,
+    NO_SAV_RES_COR
+}upfRetentionParamE;
+
+typedef enum
+{
+    UPF_SENSE_HIGH,    // high
+    UPF_SENSE_LOW,     // low
+    UPF_SENSE_POSEDGE, // posedge
+    UPF_SENSE_NEGEDGE  // negedge
+}upfSignalSenseKindE;
+
+typedef enum
+{
+    NOM,      // when only nominal value is
+              // specified in add_port_state
+              // command
+    DOUBLET,  // when a doublet is specified in
+              // add_port_state command
+    TRIPLET   // when a triplet is specified in
+              // add_port_state command
+}upfVoltKindE;
+
+typedef enum {
+    UPF_UNKNOWN_PGTYPE,
+    UPF_PRIMARY_POWER_PGTYPE,
+    UPF_PRIMARY_GROUND_PGTYPE,
+    UPF_BACKUP_POWER_PGTYPE,
+    UPF_BACKUP_GROUND_PGTYPE,
+    UPF_INTERNAL_POWER_PGTYPE,
+    UPF_INTERNAL_GROUND_PGTYPE,
+    UPF_PWELL_PGTYPE,
+    UPF_NWELL_PGTYPE
+} upfPgTypeE;
+
+//////////////////////////////////////
+// HDL Access Functions
+//////////////////////////////////////
+//////////////////////////////////////
+// Purpose: Get a handle to a given object from the pathname
+// Arg 1 : upfStringT pathname : A string representing
+// handle ID for an object
+// Arg 2 : upfHandleT relative_to = NULL : An optional handle to the
+// object from which the
+// relative pathname is given
+// It shall be an error if :
+// 1) pathname is not a valid handle ID
+// 2) relative_to is not a valid UPF Handle
+// Returns the handle to the specified property or null
+// if not found
+
+import "DPI-C" context function upfHandleT upf_get_handle_by_name(upfStringT pathname, upfHandleT relative_to = upf_null); 
+                                    
+//////////////////////////////////////
+// Purpose: Query propertys on a given object
+// Arg 1 : upfHandleT object_handle : UPF Handle of the given object
+// Arg 2 : upfPropertyIdE attr : The enumerated value
+// corresponding to the given
+// property on the object
+// It shall be an error if :
+// 1) object_handle is not a valid object
+// 2) attr is not a valid property on the given object
+// 3) attr is not a valid value defined in Table 21
+
+import "DPI-C" function upfHandleT upf_query_object_properties(upfHandleT object_handle, upfPropertyIdE attr);     
+
+//////////////////////////////////////
+// Purpose: Get the next handle from the iterator
+// Arg : upfHandleT iter_handle : Handle to the iterator
+// It shall be an error if iter_handle is not
+// a valid iterator handle.
+// Returns the handle to the next element
+// in the iterator or 0 if no element is present.
+
+import "DPI-C" function upfHandleT upf_iter_get_next(upfHandleT iter_handle); 
+
+//////////////////////////////////////
+// Immediate Read Access Functions
+//////////////////////////////////////
+
+//////////////////////////////////////
+// Purpose: Get the string value from property handle
+// Arg : upfHandleT attr :  Handle to the property
+// Returns string value of the given
+// property handle or NULL if error.
+import "DPI-C" function upfStringT upf_get_value_str(upfHandleT attr);
+ 
+//////////////////////////////////////
+// Purpose: Get the integer value from property handle
+// Arg : upfHandleT attr : Handle to the property
+// Returns integer value of the given property handle.
+import "DPI-C" function upfIntegerT upf_get_value_int (upfHandleT attr);
+
+//////////////////////////////////////
+// Purpose: Get the real value from property handle
+// Arg : upfHandleT attr :  Handle to the property
+// Returns real value of the given property handle.
+import "DPI-C" function upfRealT upf_get_value_real(upfHandleT attr);
+
+//////////////////////////////////////
+
+// Purpose: Get the value of supply net
+// type from the property handle
+// Arg : upfHandleT attr : Handle to the property
+// It shall be an error if property is not a valid
+// property handle of upfSupplyTypeT
+// Returns upfSupplyTypeT value of the given property handle.
+
+function automatic upfSupplyTypeT upf_get_label_upfSupplyTypeT(upfHandleT attr);
+    upf_get_label_upfSupplyTypeT = {UNDETERMINED, 32'b0};
+    upf_get_supply_property(attr, upf_get_label_upfSupplyTypeT, `__FILE__, `__LINE__);
+endfunction 
+
+////////////////////////////////////////////////////////////
+// Immediate Write Access Functions
+////////////////////////////////////////////////////////////
+// The following table provides the mapping between basic
+// property types and corresponding hdl function to write
+// the value
+////////////////////////////////////////////////////////////
+
+//////////////////////////////////////
+// Purpose: Sets the integer value on the dynamic property
+// Arg : upfHandleT attr:  Handle to the property
+// Arg : upfIntegerT value): value
+// It shall be an error when:
+// 1) attr is a null handle
+// if (attr = null) return '0';
+// 2) attr is not a valid dynamic property of upfIntegerT
+// type.
+// Return Value: Returns 1 on success, 0 on failure
+import "DPI-C" function upfBooleanT upf_set_value_int(upfHandleT attr, upfIntegerT value);
+
+//////////////////////////////////////
+// Purpose: Sets the upfSupplyTypeT value on the
+// dynamic property
+// Arg : upfHandleT attr: Handle to the property
+// Arg : supply_net_type value: value of type upfSupplyTypeT
+// It shall be an error when:
+// 1) attr is a null handle
+// if (attr = null) return '0';
+// 2) attr is not a valid dynamic property of
+// upfSupplyTypeT type.
+// Return Value: Returns 1 on success, 0 on failure
+import "DPI-C" function upfBooleanT upf_set_upfSupplyTypeT(upfHandleT attr, supply_net_type value);
+
+//////////////////////////////////////
+// Purpose: Assign the specified supply state to this object.
+// Return Value: Returns 1 on success, 0 on failure
+// Arg : upfStringT object_name: the hierarchical path ID of a supply port, net, or supply set function
+// Arg : upfSupplyStateE supply_state:  one of OFF, PARTIAL_ON, FULL_ON, UNDETERMINED
+// It shall be an error if :
+// 1) object_name is not a valid supply port, net, or
+// supply set function name
+// 2) different values are assigned to the supply object
+// in the same cycle
+
+import "DPI-C" function upfBooleanT set_supply_state(upfStringT object_name, upfSupplyStateE supply_state);
+
+//////////////////////////////////////
+// Purpose: Assign the specified supply state to this object.
+// Return Value: Returns 1 on success, 0 on failure
+// Arg : upfStringT object_name: the hierarchical path ID of a supply port, net, or supply set function
+// Arg : supply_net_type supply_state:  value of type upfSupplyTypeT
+// It shall be an error if :
+// 1) object_name is not a valid supply port, net, or
+// supply set function name
+
+import "DPI-C" function upfBooleanT upf_set_supply(upfStringT object_name, supply_net_type value);
+
+// Purpose: Assign the specified supply state to this object.
+// Return Value: Returns 1 on success, 0 on failure
+// Arg : upfHandleT handle: the handle of a supply port, net, or supply set function
+// Arg : supply_net_type supply_state:  value of type upfSupplyTypeT
+// It shall be an error if :
+// 1) handle is not a valid supply port, net, or supply set function
+
+import "DPI-C" function upfBooleanT upf_set_supply_handle(upfHandleT handle, supply_net_type value);
+
+//////////////////////////////////////
+// Purpose: Make the specified power state active for this object.
+// Arg : upfHandleT object: Handle to the UPF object
+// Arh : upfHandleT power_state: Handle of the power state present
+// on the object
+// It shall be an error if :
+// 1) object_name is not a valid name of a supply set, power
+// domain, composite domain, group, model, or instance
+// if (object = null) return '0';
+// 2) power_state is not the name of a power state of the
+// specified object
+// power state present on object
+// if (power_state = null) return '0'
+// 3) different power states that are not related by refinement
+// are made active for this object in the same cycle
+// ...
+// Return Value: Returns 1 on success, 0 on failure
+import "DPI-C" function upfBooleanT set_power_state_by_handle(upfHandleT object, upfHandleT power_state);
+
+//////////////////////////////////////
+// Purpose: Make the specified power state active for this object.
+// Return Value: Returns 1 on success, 0 on failure
+// Arg: upfStringT object_name: Hierarchical path ID of object having power state
+// Arg : upfStringT power_state: Relative path ID of power state with respect to the object
+// It shall be an error if :
+// 1) object_name is not a valid name of a supply set, power
+// domain, composite domain, group, model, or instance
+// 2) power_state is not the name of a power state of the
+// specified object
+// 3) different power states that are not related by refinement
+// are made active for this object in the same cycle
+
+import "DPI-C" function upfBooleanT set_power_state(upfStringT object_name, upfStringT power_state);
+
+//////////////////////////////////////
+// Continuous Access Functions
+//////////////////////////////////////
+//////////////////////////////////////
+// Purpose: Query properties on a given object
+// Arg : upfStringT src: A string representing hierarchical
+// path ID of the source object whose
+// value will be continuously monitored
+// Arg : upfStringT dst: A string representing hierarchical
+// path ID of the destination object on
+// which the value will be transferred
+// from source object
+// It shall be an error if :
+// 1) src and dst represent objects that do not
+// have Native HDL Representation (see 11.2.2.3)
+// 2) dst does not support write access
+// 3) dst already has a driver associated with it
+// 4) upf_create_object_mirror is called multiple
+// times on same src/dst pair
+// Return Value: Returns 1 on success, 0 on failure
+import "DPI-C" context function upfBooleanT upf_create_object_mirror(upfStringT src, upfStringT dst); 
+//////////////////////////////////////
+
+//////////////////////////////////////
+// Purpose: Query properties on a given object
+// Arg : upfHandleT src_handle: A handle to source object
+// whose value will be continuously monitored
+// Arg : upfStringT dst: A string representing hierarchical
+// path ID of the destination object on
+// which the value will be transferred
+// from source object
+// It shall be an error if :
+// 1) src and dst represent objects that do not
+// have Native HDL Representation (see 11.2.2.3)
+// 2) dst does not support write access
+// 3) dst already has a driver associated with it
+// 4) upf_create_handle_mirror is called multiple
+// times on same src/dst pair
+// Return Value: Returns 1 on success, 0 on failure
+import "DPI-C" context function upfBooleanT upf_create_handle_mirror(upfHandleT src_handle, upfStringT dst); 
+//////////////////////////////////////
+
+
+// Utility Functions
+//////////////////////////////////////
+//////////////////////////////////////
+// Purpose: Get the class id of the given object handle
+// Arg : upfHandleT handle: Handle to the object or property
+// It shall be an error if handle is not a valid
+// object/property handle.
+// Return Value: Returns enumerated value representing class
+// of the given object or property
+import "DPI-C" function upfClassIdE upf_query_object_type(upfHandleT handle);
+
+//////////////////////////////////////
+// Purpose: Check if object belongs to particular class
+import "DPI-C" function upfBooleanT upf_object_in_class(
+    upfHandleT handle,     // Handle to the object or property
+    upfClassIdE class_id); // The enumerated value representing
+                           // the class of the object.
+                           // It shall be an error if :
+                           // 1) handle is not a valid object/property handle
+                           // 2) class_id is not a valid enumerated value defined
+                           // in upfClassIdE.
+                           // Return Value: Returns 1 when handle belongs to class
+                           // and 0 otherwise.
+
+//////////////////////////////////////
+// Purpose: Get the pathname of the given handle
+import "DPI-C" function upfStringT upf_query_object_pathname(
+    upfHandleT object,              // Handle to a valid object
+    upfHandleT relative_to = upf_null); // An optional handle to the
+                                    // object from which the
+                                    // relative pathname is
+                                    // required
+                                    // It shall be an error if :
+                                    // 1) object is not a valid UPF Handle
+                                    // 2) relative_to is not a valid UPF Handle
+                                    // 3) relative_to is not in the ancestor hierarchy of
+                                    // the object
+                                    // Return Value: Returns the hierarchical pathname
+                                    // of the given object
+
+//////////////////////////////////////
+// Purpose: Converts the voltage value in volts represented as 
+// real value to micro volts represented as integer.
+function automatic upfIntegerT upf_convert_real_volts_to_int_uvolts (upfRealT volt); // Voltage value in volts represented
+                                                                                     // as a real number
+    upf_convert_real_volts_to_int_uvolts = $rtoi(volt*1000000);
+endfunction:upf_convert_real_volts_to_int_uvolts
+
+//////////////////////////////////////
+// Purpose: Converts the voltage in micro volts represented
+// as integer to volts represented as real value
+function automatic upfRealT upf_convert_int_uvolts_to_real_volts(upfIntegerT uvolt); // Voltage value in micro volts
+                                                                                     // represented as a integer number
+    upf_convert_int_uvolts_to_real_volts = $itor(uvolt);
+    upf_convert_int_uvolts_to_real_volts = upf_convert_int_uvolts_to_real_volts/1000000; // converting uV to V.
+endfunction:upf_convert_int_uvolts_to_real_volts
+
+//////////////////////////////////////
+// Purpose: Get the Supply Handle to a PGPIN 
+import "DPI-C" function upfHandleT upf_get_supply_handle(
+    upfHandleT hdl_scope,           // Handle to HdlScope object that is a cell
+    upfHandleT pgPinHandle);        // Handle to a PgPin 
+                                    // Return Value: Returns the Handle to the UpfSupply
+
+//////////////////////////////////////
+
+/////////////////////////////////////
+// Purpose:  Get power domain handle for a given instance path
+// Arg 1 : upfStringT pathname : Instance path
+// Arg 2 : upfHandleT relative_to = NULL : An optional upf_scope
+// handle to the object from which the relative pathname is given
+// It shall be an error if :
+// 1) pathname is not a valid 
+// 2) relative_to is not a valid UPF Handle
+// Returns the handle to the power domain or null if instance 
+// is not found
+
+import "DPI-C" context function upfHandleT upf_query_power_domain(upfStringT pathname, upfHandleT relative_to = upf_null);
+
+/////////////////////////////////////
+
+/////////////////////////////////////
+// Purpose:  Get pg pin for a given instance path
+// Arg 1 : upfStringT pathname : Instance path
+// Arg 2 : upfHandleT relative_to = NULL : An optional upf_scope
+// Arg 3 : int upfPgTypeE  pg_type: Pg Type
+// handle to the object from which the relative pathname is given
+// It shall be an error if :
+// 1) pathname is not a valid 
+// 2) relative_to is not a valid UPF Handle
+
+import "DPI-C" context function upfHandleT upf_query_pg_info(upfStringT pathname, upfHandleT relative_to = upf_null,upfPgTypeE pg_type, 
+upfBooleanT supply_set_override = upf_bit_null);
+
+/////////////////////////////////////
+
+
+// upfPhase Handling
+typedef enum {
+   UPF_UNINITIALIZED,
+   UPF_BUILD,
+   UPF_CONNECT,
+   UPF_END_OF_ELABORATION,
+   UPF_CONFIGURE,
+   UPF_START_OF_SIMULATION,
+   UPF_RUN
+} upfPhaseE;
+
+upfPhaseE   upf_phase;
+
+endpackage:UPF

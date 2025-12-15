@@ -1,0 +1,12 @@
+module wrealmax_to_wreal
+import snps_msv_nettype_pkg::*; 
+(input wrealmax inp, output wreal oup);
+`protected
+[=EI9:O.,Mg#WG1@JBAac5@O#\2HKCSPWbFcJ#)T(,G6JO;)#HTM7)cZbA>3V;JJ
+QHb;HcT1ce0LS&>Y&Y;.fP(X-4U.O>JOg>(X<ROYIZS3UCKEEH7bM9-,H&-e#8([
+G:6,]_6>O_-L0$
+`endprotected
+
+endmodule
+
+

@@ -1,0 +1,52 @@
+/*
+assert_implication 
+
+assert_implication checker continuously monitors antecedent_expr. 
+If it evaluates to TRUE, then this checker will verify that  
+consequent_expr is TRUE.
+
+When antecedent_expr is evaluated to FALSE, then consequent_expr 
+expression will not be checked at all and the implication is satisfied.
+
+SYNTAX
+
+assert_implication [#(severity_level, options, msg, category)]  
+   instance_name (clk, reset_n, antecedent_expr, consequent_expr);
+
+ARGUMENTS
+
+severity_level: Severity of the failure, default 0.
+
+msg: Error message that will be printed when the assertion fires.
+
+category: Checker type, default 0.
+
+clk: Sampling clock of the checker.
+
+reset_n: Signal indicating completed initialization.
+
+antecedent_expr: Expression verified at the positive edge of the clock, clk.
+
+consequent_expr: Expression verified at the positive edge of the clock, clk.
+
+*/
+
+unit assert_implication #(parameter integer severity_level=0,
+                                         options=0;
+                       parameter string msg="VIOLATION";
+                       parameter integer category=0)
+                      (logic clk,
+                       logic reset_n,
+                       logic antecendent_expr,
+                       logic consequent_expr);
+clock posedge clk {
+
+event assert_implication_e: if (reset_n && antecendent_expr == 1'b1) then 
+                         (consequent_expr  == 1'b1);     
+}
+
+assert assert_implication: 
+         check(assert_implication_e, msg, severity_level, category);
+
+endunit
+

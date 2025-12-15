@@ -1,0 +1,85 @@
+<div class="container-fluid">
+    <!-- /.panel-heading -->
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-xs-3">
+                <caption><h3><b>{{ tableName }}</b></h3></caption>
+            </div>
+            <div class="col-xs-9">
+                <div class="pagination">
+                    <span class="step-links">
+                        {% if toDisplay.has_previous %}
+                        <a href="?page={{ toDisplay.previous_page_number }}">previous</a>
+                        {% endif %}
+
+                        <span class="current">
+                            Page {{ toDisplay.number }} of {{ toDisplay.paginator.num_pages }}.
+                        </span>
+
+                        {% if toDisplay.has_next %}
+                        <a href="?page={{ toDisplay.next_page_number }}">next</a>
+                        {% endif %}
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="panel-body">
+        <div class="table-responsive">
+            <hr class="bg-primary">
+            <table class="display compact cell-border" cellspacing="0" width="100%" id="{{ tableName }}" >
+                <thead>
+                    <tr>
+                        {% for columnName in columnNames %}
+                        <th>{{ columnName }}</th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tfoot>
+                    <tr>
+                        {% for columnName in columnNames %}
+                        <td>{{ columnName }}</td>
+                        {% endfor %}
+                    </tr>
+                </tfoot>
+                <tbody>
+                    {% for row in rows %}
+                    <tr>
+                        {% for td in row %}
+                        <td>{{ td }}</td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <!-- /.table-responsive -->
+    </div>
+</div>
+
+<script>
+$(document).ready(function() {
+    $('#{{ tableName }} tfoot td').each( function () {
+        var title = $(this).text();
+        $(this).html( '<input type="text" style="line-height: 0px;" id="filter_' + title + '" size=' + title.length + ' />' );
+    } );
+    var table = $('#{{ tableName }}').DataTable({
+        lengthMenu: [[-1,10, 25, 50], ["All",10, 25, 50]] ,
+        dom:        'Blt',
+        buttons: [
+            'colvis', 
+            'excelHtml5',
+            'csvHtml5'
+        ]
+    });
+    table.columns().every( function () {
+        var that = this;
+        $('input', this.footer() ).on( 'keyup change', function () {
+            if ( that.search() !== this.value ) {
+                that.search( this.value ).draw();
+            }
+        });
+    });
+});
+</script>
+</div>

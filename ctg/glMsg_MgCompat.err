@@ -1,0 +1,29 @@
+# Note: This file is generated, do not modify.
+
+E CMD-001 Cannot specify '%s' with '%s'. 
+E CMD-004 Must specify one of these options: %s. 
+E CMD-005 unknown command '%s'. 
+E CMD-006 ambiguous command '%s' matched %d commands:\n\t(%s). 
+E CMD-007 Required argument '%s' was not found. 
+E CMD-008 value not specified for option '%s'. 
+E CMD-009 value '%s' for option '%s' not of type '%s'. 
+E CMD-010 unknown option '%s'. 
+E CMD-011 ambiguous option '%s'. 
+E CMD-012 extra positional option '%s'. 
+E CMD-013 %s\n\tUse error_info for more info. 
+E CMD-015 could not open %s file \"%s\". 
+W CMD-018 duplicate option '%s' overrides previous value. 
+E CMD-020 unknown OR extra positional option '%s'. 
+W CMD-021 invoked %s outside of a loop 
+W CMD-022 Can't create alias named '%s' - %s%s. 
+E CMD-023 Alias loop: %s. 
+E CMD-025 No manual entry for '%s'. 
+E CMD-027 couldn't change working directory to '%s' 
+W CMD-029 no aliases matched '%s' 
+W CMD-030 File '%s' was not found in search path. 
+E CMD-031 value '%s' for option '%s' is not valid.  Specify one of:\n\t%s. 
+E CMD-037 value '%s' for option '%s' is invalid: must be %s. 
+I CMD-040 No %s matched '%s'. 
+W CMD-053 The body of procedure '%s' is protected 
+W CMD-064 Value help ignored for Boolean option %s\n\tin argument definition %d for proc '%s'. 
+I CMD-081 script '%s'\n\tstopped at line %d due to %s. 

@@ -1,0 +1,181 @@
+template memory( data_bits, addr_bits, start_addr, end_addr, mem_sz, 
+					 ren, raddr, rclk, rdata, 
+					 wen, waddr, wclk, wdata, 
+					 addr_chk=1, init_chk=1, 
+					 conflict_chk=0, pass_thru = 0,
+					 read1_chk=0, write1_chk=0, value_chk=0,
+					 msg="assertion triggered",
+					 severity = %severity%, category = %category%) : { 
+
+// Flag variables to track information for ensuring read1 and write1 checks 
+// Here's how the flags work: 
+//  There's one flag pair for each memory address.  
+// A read flag and a write flag. 
+// Initially, all flags are 0. 
+// On a write operation, read_flag != write_flag indicates that 
+// the data was not read before it was overwritten. 
+
+// The write flag is toggled only if read_flag == write_flag.  
+// Otherwise, the data was never read. 
+// // On a read operation, read_flag == write_flag indicates that 
+// the data was already read once. 
+//  The read_flag is toggled only if read_flag != write_flag 
+// (we only care about the 1st read). 
+// 
+// When combined with the mem_addr_init flag, we can detect reads 
+// on uninitialized memory. 
+// We also ensure we handle the corner case of 
+// read_flag == write_flag == mem_addr_init flag 
+// as the case where the memory has not yet been written to.  
+// (Therefore, the write1_chk and read1_chk 
+// are satisfied as long as the memory has not been written yet.  
+// A separate check is done for reading uninitialized memory.) 
+
+   bool ova_b_addr_chk(addr, start, end) : 
+				  ((start <= addr) && (addr <= end)); 
+   bool wen_ok : wen && ova_b_addr_chk(waddr, start_addr, end_addr);
+   bool ren_ok : ren && ova_b_addr_chk(raddr, start_addr, end_addr);
+
+	  temp_waddr : ova_b_addr_chk(waddr, start_addr, end_addr) ?
+						waddr : start_addr;
+	  temp_raddr : ova_b_addr_chk(raddr, start_addr, end_addr) ?
+						raddr : start_addr;
+
+   clock wclk { 
+   // We need conditional generation of the mem_mirror var, until then, 
+   // make size minimal if no value_chks 
+	  for (k=value_chk; k==1; k=k-1) {
+		 var [(data_bits-1)  : 0] ova_v_mem_mirror [(mem_sz-1) : 0]; 
+	  }
+      var [(mem_sz-1):0] ova_v_mem_addr_init; 
+	  init ova_v_mem_addr_init = 0; 
+      var [(mem_sz-1):0] ova_v_mem_write1_flags; 
+	  init ova_v_mem_write1_flags = 0; 
+
+   // Write data to memory if wen active 
+	  for (k=value_chk; k==1; k=k-1) {
+		 ova_v_mem_mirror[temp_waddr] <= (wen_ok) ? 
+                                 wdata : // Valid write 
+                                 ova_v_mem_mirror[temp_waddr]; // No write
+	  }
+
+   // Flag the memory address as having been written 
+      ova_v_mem_addr_init[temp_waddr] <= 
+					(wen_ok || ova_v_mem_addr_init[temp_waddr]); 
+
+   // Toggle the write bit if needed 
+      ova_v_mem_write1_flags[temp_waddr] <= 
+              (wen_ok) ? 
+                 ((ova_v_mem_write1_flags[temp_waddr] == 
+                 ova_v_mem_read1_flags[temp_waddr]) ? 
+                    // Read at least once, toggle 
+                    ~ova_v_mem_write1_flags[temp_waddr] :
+                    // Don't toggle, previous data not read
+                    ova_v_mem_write1_flags[temp_waddr]) :
+                 // Don't care, not doing checks 
+                 ova_v_mem_write1_flags[temp_waddr]; 
+
+	  // Event to catch a simultaneous read and write to the same address. 
+	  // This is a valid check only if <wclk> and <rclk> are the same 
+	  // clocks; it should not be enabled otherwise
+	  event ova_e_simul_read_write : 
+			   if (conflict_chk) then 
+						if wen_ok && ren_ok then !(raddr == waddr);
+
+
+   // Event to ensure write address is within start and end address range 
+      event ova_e_waddr_chk : if (addr_chk && wen) then 
+                                 ova_b_addr_chk(waddr, start_addr, end_addr); 
+
+   // Ensure memory location is read at least once before being overwritten. 
+      bool ova_b_mem_not_init : (ova_v_mem_addr_init[temp_waddr] == 0); 
+      bool ova_b_mem_read : (ova_v_mem_read1_flags[temp_waddr] == 
+                                   ova_v_mem_write1_flags[temp_waddr]); 
+      event ova_e_write1_chk : 
+			   if (write1_chk && wen_ok) then 
+					 ova_b_mem_not_init || //not yet initialized
+					 ova_b_mem_read || // read
+					 (!pass_thru && 
+						(raddr == waddr) && ren_ok); //no pass_thru read
+   } 
+
+   clock rclk { 
+      var [(mem_sz-1):0] ova_v_mem_read1_flags;
+         init ova_v_mem_read1_flags =0; 
+
+   // Toggle the read bit, if needed 
+      ova_v_mem_read1_flags[temp_raddr] <= 
+         (ren_ok) ? 
+            ((ova_v_mem_read1_flags[temp_raddr] == 
+					 ova_v_mem_write1_flags[temp_raddr]) ? 
+                // Already read once before (or not initialized)
+                ova_v_mem_read1_flags[temp_raddr] :
+                // Toggle the read bit if not read
+                ~ova_v_mem_read1_flags[temp_raddr]) : 
+            ova_v_mem_read1_flags[temp_raddr]; // Don't care, not doing checks 
+
+   // Event to ensure value integrity 
+	  for (k=value_chk; k==1; k=k-1) {
+		 event ova_e_mem_val_integrity : 
+				  if ren_ok then
+					 if pass_thru && 
+						(raddr == waddr) && wen then
+						   (rdata == wdata)
+					 else
+						   (ova_v_mem_mirror[temp_raddr] == rdata); 
+	  }
+
+   // Event to ensure memory address was initialized before read 
+      event ova_e_mem_init : 
+			if init_chk then
+				 if ren_ok then 
+                   (ova_v_mem_addr_init[temp_raddr] || // normal read
+					 wen_ok && pass_thru &&
+						   (raddr == waddr)) ; //simultaneous r / w
+
+   // Event to ensure read address is within the start and end range 
+      event ova_e_raddr_chk : if addr_chk then 
+								 if ren then 
+                            ova_b_addr_chk(raddr, start_addr, end_addr); 
+
+   // Event to ensure memory address is read only once before 
+   // being overwritten 
+      bool ova_b_mem_read1 : (ova_v_mem_read1_flags[temp_raddr] != 
+                                       ova_v_mem_write1_flags[temp_raddr]); 
+      event ova_e_read1_chk : if read1_chk then 
+								 if ren_ok then 
+                                       ova_b_mem_read1; 
+   } 
+
+// Assertions 
+// Value integrity check 
+   for (k=value_chk; k==1; k=k-1) {
+	  assert ova_c_mem_val_chk : check(ova_e_mem_val_integrity, msg,severity, category); 
+   }
+
+// Mem address initialized before read check 
+   for (k=init_chk; k==1; k=k-1) {
+      assert ova_c_mem_init : check(ova_e_mem_init, msg,severity, category); 
+   }
+
+// Address validity checks 
+   for (k=addr_chk; k==1; k=k-1) {
+      assert ova_c_mem_waddr_chk : check(ova_e_waddr_chk, msg,severity, category); 
+      assert ova_c_mem_raddr_chk  : check(ova_e_raddr_chk, msg,severity, category); 
+   }
+
+// Read/Write conflict check 
+   for (k=conflict_chk; k==1; k=k-1) {
+      assert ova_c_mem_conflict_chk : check(ova_e_simul_read_write, msg,severity, category); 
+   }
+
+// Read once check 
+   for (k=read1_chk; k==1; k=k-1) {
+      assert ova_c_mem_read1_chk : check(ova_e_read1_chk, msg,severity, category); 
+}
+
+// Read at least once check 
+   for (k=write1_chk; k==1; k=k-1) {
+      assert ova_c_mem_write1_chk : check(ova_e_write1_chk, msg,severity, category); 
+   }
+}

@@ -1,0 +1,6 @@
+template mutex(en=1, clk, a, b, msg = "assertion triggered",severity = %severity%, category = %category%  ) : {
+   clock clk {
+      event ova_e_mutex : if (en) then `b_mutex(a, b);
+   }
+   assert ova_c_mutex : check( ova_e_mutex, msg, severity, category );
+}

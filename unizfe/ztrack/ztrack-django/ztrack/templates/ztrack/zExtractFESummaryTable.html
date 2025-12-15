@@ -1,0 +1,55 @@
+<div class="table-responsive">
+    <table class="display compact cell-border" cellspacing="0" width="100%" id="{{ tableName }}" >
+        <thead>
+            <tr>
+                {% for columnName in columnNames %}
+                <th>{{ columnName }}</th>
+                {% endfor %}
+            </tr>
+        </thead>
+        <tfoot>
+            <tr>
+                {% for columnName in columnNames %}
+                <td>{{ columnName }}</td>
+                {% endfor %}
+            </tr>
+        </tfoot>
+        <tbody>
+            {% for row in rows %}
+            <tr>
+                {% for td in row %}
+                <td>{{ td }}</td>
+                {% endfor %}
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+<script>
+$(document).ready(function() {
+    $('#{{ tableName }} tfoot td').each( function () {
+        var title = $(this).text();
+        $(this).html( '<input type="text" style="line-height: 0px;" id="filter_' + title + '" size=' + title.length + ' />' );
+    } );
+    var table = $('#{{ tableName }}').DataTable({
+        lengthMenu: [[-1,10, 25, 50], ["All",10, 25, 50]] ,
+        dom:        'Blt',
+        buttons: [
+            'colvis', 
+            {
+                extend: 'collection',
+                text: 'Save As',
+                buttons: [ 'excelHtml5', 'csvHtml5' ]
+            }
+        ]
+    });
+    table.columns().every( function () {
+        var that = this;
+        $('input', this.footer() ).on( 'keyup change', function () {
+            if ( that.search() !== this.value ) {
+                that.search( this.value ).draw();
+            }
+        });
+    });
+});
+</script>

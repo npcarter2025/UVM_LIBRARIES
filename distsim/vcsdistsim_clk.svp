@@ -1,0 +1,19 @@
+module vcsdistsim_mod(); 
+reg distsim_clk; 
+bit [63:0] interval; 
+
+initial begin 
+    distsim_clk = 1'b0; 
+    interval = 1; 
+    $display("[Cygnus]: Using dummy signal for sync VCSDISTSIM_INTERVAL=%0d", interval); 
+    if ($value$plusargs("VCSDISTSIM_INTERVAL=%0d", interval)) begin 
+        $display("[Cygnus]: From Argument VCSDISTSIM_INTERVAL=%0d", interval); 
+    end 
+end 
+
+always begin 
+    #interval; 
+    distsim_clk = ~distsim_clk; 
+end
+
+endmodule

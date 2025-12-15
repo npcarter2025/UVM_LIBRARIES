@@ -1,0 +1,103 @@
+#include "ral_env.vrh"
+
+#ifndef RAL_TB_ENV
+#define RAL_TB_ENV tb_env
+#endif
+
+
+program mem_walk {
+
+   rvm_log log = new("Mem Walk", "Test");
+   RAL_TB_ENV env = new;
+
+   vmm_ral_mem mems[*];
+
+   vmm_ral_block_or_sys ral_model;
+
+   ral_model = env.ral.get_model();
+   if (ral_model == null) {
+      rvm_fatal(log, "No RAL abstraction model was specified");
+   }
+
+   env.reset_dut_t();
+   ral_model.reset();
+
+   // Walk over all RW memories
+   ral_model.get_memories(mems);
+   foreach (mems, i) {
+      vmm_ral::access_e mode;
+      string domains[*];
+      integer n_bits;
+
+      n_bits = mems[i].get_n_bits();
+
+      // Memories may be accessible from multiple physical interfaces (domains)
+      mems[i].get_domains(domains);
+
+      // Walk the memory via each domain
+      foreach (domains, j) {
+         vmm_rw::status_e status;
+         bit [VMM_RAL_DATA_WIDTH-1:0] val, exp, v;
+         integer k;
+
+         // Only deal with RW memories
+         if (mems[i].get_access(domains[j]) != vmm_ral::RW) continue;
+         
+         rvm_note(log, psprintf("Walking memory %s in domain \"%s\"...\n",
+                                mems[i].get_fullname(), domains[j]));
+
+         // The walking process is, for address k:
+         // - Write ~k
+         // - Read k-1 and expect ~(k-1) if k > 0
+         // - Write k-1 at k-1
+         // - Read k and expect ~k if k == last address
+         for (k = 0; k < mems[i].get_size(); k++) {
+            status = mems[i].write_t(k, ~k, vmm_ral::BFM, domains[j]);
+            if (status != vmm_rw::IS_OK) {
+               rvm_error(log, psprintf("Status was %s when writing \"%s[%0d]\" through domain \"%s\".",
+                                         status, mems[i].get_fullname(), k, domains[j]));
+            }
+
+            if (k > 0) {
+               status = mems[i].read_t(k-1, val, vmm_ral::BFM, domains[j]);
+               if (status != vmm_rw::IS_OK) {
+                  rvm_error(log, psprintf("Status was %s when reading \"%s[%0d]\" through domain \"%s\".",
+                                          status, mems[i].get_fullname(), k, domains[j]));
+               }
+               else {
+                  exp = ~(k-1) & ((1'b1<<n_bits)-1);
+                  if (val !== exp) {
+                     rvm_error(log, psprintf("\"%s[%0d-1]\" read back as 'h%h instead of 'h%h.",
+                                             mems[i].get_fullname(), k, val, exp));
+
+                  }
+               }
+
+               status = mems[i].write_t(k-1, k-1, vmm_ral::BFM, domains[j]);
+               if (status != vmm_rw::IS_OK) {
+                  rvm_error(log, psprintf("Status was %s when writing \"%s[%0d-1]\" through domain \"%s\".",
+                                          status, mems[i].get_fullname(), k, domains[j]));
+               }
+            }
+
+            if (k == mems[i].get_size() - 1) {
+               status = mems[i].read_t(k, val, vmm_ral::BFM, domains[j]);
+               if (status != vmm_rw::IS_OK) {
+                  rvm_error(log, psprintf("Status was %s when reading \"%s[%0d]\" through domain \"%s\".",
+                                          status, mems[i].get_fullname(), k, domains[j]));
+               }
+               else {
+                  exp = ~(k) & ((1'b1<<n_bits)-1);
+                  if (val !== exp) {
+                     rvm_error(log, psprintf("\"%s[%0d]\" read back as 'h%h instead of 'h%h.",
+                                             mems[i].get_fullname(), k, val, exp));
+
+                  }
+               }
+            }
+         }
+      }
+   }
+   
+   env.log.report();
+}

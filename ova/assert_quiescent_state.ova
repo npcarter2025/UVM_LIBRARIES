@@ -1,0 +1,63 @@
+/*
+
+assert_quiescent_state
+
+assert_quiescent_state checker verifies that the value in the variable,
+state_expr, is equal to the value specified by check_value when a
+sampled positive edge is detected on sample_event.
+
+SYNTAX
+
+assert_quiescent_state [#(severity_level, width, options, msg, category)]
+   instance_name (clk, reset_n, state_expr, check_value);
+
+ARGUMENTS
+
+severity_level: Severity of the failure, default 0.
+
+width: Width of state_expr and check_value signals, default 1.
+
+options: Currently, the only supported option is options=1, which
+         defines the assertion is an assumption for formal tools.
+
+msg: Error message that will be printed when the assertion fires.
+
+category: Checker type, default 0.
+
+clk: Sampling clock of the checker.
+
+reset_n: Signal indicating completed initialization.
+
+state_expr: Variable to be checked at every posedge of clk.
+
+check_value: Signal that holds the value to be compared with state_expr 
+             when sample_event is asserted.
+
+sample_event: Sampling trigger signal.   
+
+*/
+
+unit assert_quiescent_state #(parameter integer severity_level=0,
+                                             width=1,
+                                             options=0;
+                           parameter string msg="VIOLATION";
+                           parameter integer category=0)
+                          (logic clk,
+                           logic reset_n,
+                           logic [width-1:0] state_expr,
+                           logic [width-1:0] check_value,
+                           logic sample_event);
+clock posedge clk {
+
+event assert_quiescent_state_e: if (reset_n && 
+        (sample_event == 1'b1) && (past(sample_event) == 1'b0) )
+                             then state_expr == check_value;
+}
+
+assert assert_quiescent_state: 
+         check(assert_quiescent_state_e, msg, severity_level, category);
+
+endunit
+
+
+

@@ -1,0 +1,227 @@
+`include "ral_env.vrh"
+
+`ifndef RAL_TB_ENV
+`define RAL_TB_ENV tb_env
+`endif
+
+
+program shared_access {
+
+   rvm_log log = new("Shared Access", "Test");
+   `RAL_TB_ENV env = new;
+
+   vmm_ral_block_or_sys ral_model;
+   vmm_ral_reg regs[*];
+   vmm_ral_mem mems[*];
+
+   ral_model = env.ral.get_model();
+   if (ral_model == null) {
+      rvm_fatal(log, "No RAL abstraction model was specified");
+   }
+
+   env.reset_dut_t();
+   ral_model.reset();
+
+   log.set_verbosity(log.DEBUG_SEV);
+
+   // Iterate over all registers, looking for shared registers
+   ral_model.get_registers(regs);
+   foreach (regs, i) {
+      string domains[*];
+      vmm_ral_field fields[*];
+      bit [VMM_RAL_DATA_WIDTH-1:0] other_mask;
+      bit [VMM_RAL_DATA_WIDTH-1:0] wo_mask[*];
+
+      // Only look at shared registers
+      if (regs[i].get_n_domains() < 2) continue;
+      regs[i].get_domains(domains);
+
+      // Let's see what kind of bits we have...
+      regs[i].get_fields(fields);
+
+      // Identify unpredictable bits and the ones we shouldn't change
+      other_mask = 0;
+      foreach (fields, k) {
+         integer lsb, w;
+
+         lsb = fields[k].get_lsb_pos_in_register();
+         w   = fields[k].get_n_bits();
+
+         if (fields[k].get_access(domains[0]) >= vmm_ral::OTHER) {
+            repeat (w) {
+               other_mask[lsb++] = 1'b1;
+            }
+         }
+      }
+
+      // WO bits will already readback as 0's but the mirror
+      // with return what is supposed to have been written
+      // so we cannot use the mirror-check function
+      wo_mask = new [domains.size()];
+      foreach (domains, j) {
+         bit [VMM_RAL_DATA_WIDTH-1:0] wo = 0;
+         foreach (fields, k) {
+            integer lsb, w;
+
+            lsb = fields[k].get_lsb_pos_in_register();
+            w   = fields[k].get_n_bits();
+
+            if (fields[k].get_access(domains[j]) == vmm_ral::WO) {
+               repeat (w) {
+                  wo[lsb++] = 1'b1;
+               }
+            }
+         }
+         wo_mask[j] = wo;
+      }
+
+      // Try to write through each domain
+      foreach (domains, j) {
+         vmm_rw::status_e status;
+         bit [VMM_RAL_DATA_WIDTH-1:0] prev, v;
+
+         // The mirror should contain the initial value
+         prev = regs[i].get();
+
+         // Write a random value, except in those "don't touch" fields
+         v = ({random(), random()} & ~other_mask) | (prev & other_mask);
+
+         rvm_note(log, psprintf("Writing register %s via domain \"%s\"...",
+                                  regs[i].get_fullname(), domains[j]));
+
+         rvm_debug(log, psprintf("Writing 'h%h over 'h%h", v, prev));
+
+         status = regs[i].write_t(v, vmm_ral::BFM, domains[j]);
+         if (status != vmm_rw::IS_OK) {
+            rvm_error(log, psprintf("Status was %s when writing register \"%s\" through domain \"%s\".",
+                                      status, regs[i].get_fullname(), domains[j]));
+         }
+
+         foreach (domains, k) {
+            bit [VMM_RAL_DATA_WIDTH-1:0] actual, exp;
+
+            rvm_note(log, psprintf("Reading register %s via domain \"%s\"...",
+                                     regs[i].get_fullname(), domains[k]));
+
+            // Was it what we expected?
+            exp = regs[i].get() & ~wo_mask[k];
+
+            status = regs[i].read_t(actual, vmm_ral::BFM, domains[k]);
+            if (status != vmm_rw::IS_OK) {
+               rvm_error(log, psprintf("Status was %s when reading register \"%s\" through domain \"%s\".",
+                                         status, regs[i].get_fullname(), domains[k]));
+            }
+
+            rvm_debug(log, psprintf("Read 'h%h, expecting 'h%h",
+                                    actual, exp));
+
+            if (actual !== exp) {
+               rvm_error(log, psprintf("Register \"%s\" through domain \"%s\" is 'h%h instead of 'h%h after writing 'h%h via domain \"%s\" over 'h%h.",
+                                         regs[i].get_fullname(), domains[k],
+                                         actual, exp, v, domains[j], prev));
+            }
+         }
+      }
+   }
+   
+   // Iterate over all memories, looking for shared ones
+   ral_model.get_memories(mems);
+   foreach (mems, i) {
+      string domains[*];
+      integer read_from = -1;
+
+      // Only look at shared memories
+      if (mems[i].get_n_domains() < 2) continue;
+      mems[i].get_domains(domains);
+
+      // We need at least a backdoor or a domain that can read
+      // the shared memory
+      if (mems[i].get_backdoor() == null) {
+         foreach (domains, j) {
+            vmm_ral::access_e right;
+            right = mems[i].get_access(domains[j]);
+            if (right == vmm_ral::RW ||
+                right == vmm_ral::RO) {
+               read_from = j;
+               break;
+            }
+         }
+         if (read_from < 0) {
+            rvm_warning(mems[i].log, "Memory cannot be read from any domains or backdoor. Shared access not verified.");
+            continue;
+         }
+      }
+
+      // Try to write through each domain
+      foreach (domains, j) {
+         integer offset;
+
+         rvm_note(log, psprintf("Writing shared memory \"%s\" via domain \"%s\".",
+                                  mems[i].get_fullname(), domains[j]));
+
+         // All addresses
+         for (offset = 0; offset < mems[i].get_size(); offset++) {
+            vmm_rw::status_e status;
+            bit [VMM_RAL_DATA_WIDTH-1:0] prev, v;
+            
+            // Read the initial value
+            if (mems[i].get_backdoor() != null) {
+               status = mems[i].peek_t(offset, prev);
+               if (status != vmm_rw::IS_OK) {
+                  rvm_error(log, psprintf("Status was %s when reading initial value of \"%s\"[%0d] through backdoor.",
+                                            status, mems[i].get_fullname(), offset));
+               }
+            }
+            else {
+               status = mems[i].read_t(offset, prev, vmm_ral::BFM, domains[read_from]);
+               if (status != vmm_rw::IS_OK) {
+                  rvm_error(log, psprintf("Status was %s when reading initial value of \"%s\"[%0d] through domain \"%s\".",
+                                            status, mems[i].get_fullname(),
+                                            offset, domains[read_from]));
+               }
+            }
+            
+            
+            // Write a random value,
+            v = {random(), random()};
+            
+            status = mems[i].write_t(offset, v, vmm_ral::BFM, domains[j]);
+            if (status != vmm_rw::IS_OK) {
+               rvm_error(log, psprintf("Status was %s when writing \"%s\"[%0d] through domain \"%s\".",
+                                         status, mems[i].get_fullname(), offset, domains[j]));
+            }
+            
+            // Read back from all other domains
+            foreach (domains, k) {
+               bit [VMM_RAL_DATA_WIDTH-1:0] actual, exp;
+
+               status = mems[i].read_t(offset, actual, vmm_ral::BFM, domains[k]);
+               if (status != vmm_rw::IS_OK) {
+                  rvm_error(log, psprintf("Status was %s when reading %s[%0d] through domain \"%s\".",
+                                         status, mems[i].get_fullname(), offset, domains[k]));
+               }
+
+               // Was it what we expected?
+               exp = v;
+               if (mems[i].get_access(domains[j]) == vmm_ral::RO) {
+                  exp = prev;
+               }
+               if (mems[i].get_access(domains[k]) == vmm_ral::WO) {
+                  exp = 0;
+               }
+               // Trim to number of bits
+               exp &= (1 << mems[i].get_n_bits()) - 1;
+               if (actual !== exp) {
+                  rvm_error(log, psprintf("%s[%0d] through domain \"%s\" is 'h%h instead of 'h%h after writing 'h%h via domain \"%s\" over 'h%h.",
+                                         mems[i].get_fullname(), offset, domains[k],
+                                         actual, exp, v, domains[j], prev));
+               }
+            }
+         }
+      }
+   }
+   
+   env.log.report();
+}
+
+

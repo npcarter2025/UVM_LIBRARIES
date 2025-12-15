@@ -1,0 +1,2 @@
+novas_PcieMonitor.sv
+novas_PcieTxrx.sv

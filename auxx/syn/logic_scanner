@@ -1,0 +1,85 @@
+        10        10        24         0         0        18         4
+epsilon                                                                                                                                                        0
+logic_blank                                                                                                                                                    1
+logic_eol                                                                                                                                                      2
+logic_alpha                                                                                                                                                    3
+logic_misc                                                                                                                                                     4
+logic_dot                                                                                                                                                      5
+logic_pound                                                                                                                                                    6
+logic_lparen                                                                                                                                                   7
+logic_rparen                                                                                                                                                   8
+logic_lbrace                                                                                                                                                   9
+logic_rbrace                                                                                                                                                  10
+logic_semi                                                                                                                                                    11
+logic_assign                                                                                                                                                  12
+logic_zero                                                                                                                                                    13
+logic_one                                                                                                                                                     14
+logic_not                                                                                                                                                     15
+logic_not_post                                                                                                                                                16
+logic_star                                                                                                                                                    17
+logic_and                                                                                                                                                     18
+logic_or                                                                                                                                                      19
+logic_quotes                                                                                                                                                  20
+logic_xor                                                                                                                                                     21
+logic_slash                                                                                                                                                   22
+logic_backslash                                                                                                                                               23
+logic_eof                                                                                                                                                     24
+illegal                                                                                                                                                        0
+TRASHME                                                                                                                                                        1
+LOGIC_IDENTIFIER                                                                                                                                               2
+LOGIC_DOT_LINE                                                                                                                                                 3
+LOGIC_LPAREN                                                                                                                                                   4
+LOGIC_RPAREN                                                                                                                                                   5
+LOGIC_SEMI                                                                                                                                                     6
+LOGIC_ASSIGN                                                                                                                                                   7
+LOGIC_ZERO                                                                                                                                                     8
+LOGIC_ONE                                                                                                                                                      9
+LOGIC_NOT                                                                                                                                                     10
+LOGIC_NOT_POST                                                                                                                                                11
+LOGIC_AND                                                                                                                                                     12
+LOGIC_OR                                                                                                                                                      13
+LOGIC_XOR                                                                                                                                                     14
+LOGIC_LBRACE                                                                                                                                                  15
+LOGIC_RBRACE                                                                                                                                                  16
+LOGIC_EOF                                                                                                                                                     17
+none                                                                                                                                                           0
+BLANKS                                                                                                                                                         1
+COMMENT                                                                                                                                                        2
+COMMENT2                                                                                                                                                       3
+  24   0   0   0   0   0   0   0   0   1   2   0   0   1   0   0   0   0   0   0
+   0   0   0   0   0   0   0   0   0   0   0   0   1  15  20   6   4   4  18  16
+   7   8  17  19   4   3   5  22  13  14   4   4   4   4   4   4   4   4   4  11
+   4  12   4   4   4   3   3   3   3   3   3   3   3   3   3   3   3   3   3   3
+   3   3   3   3   3   3   3   3   3   3   3   4  23   4  21   3   4   3   3   3
+   3   3   3   3   3   3   3   3   3   3   3   3   3   3   3   3   3   3   3   3
+   3   3   3   9  19  10   4   0
+  1   1  1   1  5   1   1  5   1   1  5   1   1  5   1   1  5   1   1  5   1   1  5   1   1  5   1   1
+  5   1   1  5   1   1  5   1   1  5   1   1  5   1   1  5   1   1  5   1   1  5   1   1  5   1   1  5   1   1
+  5   1   1  5   1   1  5   1   1  5   1   1
+  5   2   0  5   2   0  1   2  1   2  1   2  5   2   0  5   2   0  5   2   0  5   2   0  5   2   0
+  5   2   0  5   2   0  1   2  1   2  5   2   0  5   2   0  5   2   0  5   2   0  5   2   0  5   2   0
+  5   2   0  5   2   0  5   2   0  5   2   0
+  1   3  5   3   0  1   3  1   3  1   3  1   3  1   3  1   3  1   3  1   3
+  1   3  1   3  1   3  1   3  1   3  1   3  1   3  1   3  1   3  1   3
+  1   3  1   3  1   3  5   3   0
+  1   4  5   1   3  1   4  1   4  1   4  1   4  1   4  1   4  1   4  1   4
+  1   4  1   4  1   4  1   4  1   4  1   4  1   4  1   4  1   4  1   4
+  1   4  1   4  1   4  5   1   3
+  1   6  1   6  1   6  1   6  1   6  1   6  1   6  1   6  1   6  1   6
+  1   6  1   6  1   6  1   6  1   6  1   6  1   5  1   6  1   6  1   6
+  1   6  3   1   2  1   6  1   6
+  1   6  1   6  1   6  1   6  1   6  1   6  1   6  1   6  1   6  1   6
+  1   6  1   6  1   6  1   6  1   6  1   6  1   5  1   6  1   6  1   6
+  1   6  1   6  1   6  1   6
+  1   9  1   9  1   9  1   9  1   9  1   9  1   9  1   9  1   9  1   9
+  1   9  1   9  1   9  1   9  1   9  1   9  1   9  1   9  1   9  1   9
+  1   9  1   9  1   9  0
+  0  0  0  0  0  0  0  0  0  0
+  0  0  0  0  0  0  1   6  0  0  0
+  0  0  0  0
+  1   9  0  1   9  1   9  1   9  1   9  1   9  1   9  1   9  1   9
+  1   9  1   9  1   9  1   9  1   9  1   9  1   9  1   9  1   9  4   2   0
+  1   9  1   9  2   7  0
+  1   1  1   1  1   2  1   2  1   3  1   4  3   4   0  3   5   0  3  15   0  3  16   0
+  3   6   0  3   7   0  3   8   0  3   9   0  3  10   0  3  11   0  3  12   0  3  12   0  3  13   0  2   9
+  3  14   0  1   8  0  3  17   0

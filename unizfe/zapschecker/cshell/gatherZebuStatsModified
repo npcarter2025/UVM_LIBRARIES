@@ -1,0 +1,1331 @@
+#!/usr/bin/env perl
+
+use 5.0;
+use strict;
+use warnings;
+
+use List::Util qw(sum max min);
+use POSIX;
+use Time::Local;
+use File::Basename;
+
+# Utility functions
+sub convert_time;
+sub get_lines;
+sub print_list_stats;
+
+# Core functions
+sub displayIntDiff;
+sub getVcsData;
+sub getBundleData;
+sub getQoRData;
+sub getQoRDataFromBundles;
+sub getInferredMemoryData;
+sub compareModuleQoR;
+sub generateCmpFile;
+sub printTraceAn;
+sub usage {
+    print "\n";
+    print "gatherZebuStats [-tag name -work zcui.work] [-tag1 name -tag2 name] [-l directory] [-notrace]\n";
+    print "  where name represents how you want to tag these statistics.  I.e. UC2, UC2_debug\n";
+    print "  -l represents where the log files should go.  Default is current working directory.\n";
+    print "  -notrace will not dump the tracean3.py results to the log dir.  Executes faster with this option.\n";
+    print "\n";
+    print " There are basically two modes.\n";
+    print "   1. Use -tag and -work to gather data from a zcui.work.  Output data is in \$tag_report.txt file\n";
+    print "   2. Use -tag1 and -tag2 to compare stats of two zcui.work statistic tags.  Output data is in reg_cmp.txt and lut_cmp.txt files.\n";
+    print "\n";
+    print " Example:\n";
+    print "   gatherZebuStats -tag reference -work zcui.work\n";
+    print "   gatherZebuStats -tag improved -work zcui2.work\n";
+    print "   gatherZebuStats -tag1 reference -tag2 improved\n";
+    print "\n";
+    exit;
+}
+
+# Global argument variables.
+my $help;
+my $work;
+my $bench;
+my $tag;
+my $tag1;
+my $tag2;
+my $logDir = undef;
+my $validateTime = 0;
+my $notrace = 0;
+my $hide = 0;
+my $du = 0;
+my %hideMap = ();
+use Getopt::Long;
+if ( @ARGV > 0 ) {
+    GetOptions('h|help'       =>  \$help,
+               'tag=s'        =>  \$tag,
+               'tag1=s'       =>  \$tag1,
+               'tag2=s'       =>  \$tag2,
+               'l|log=s'      =>  \$logDir,
+               'validateTime' =>  \$validateTime,
+               'notrace'      =>  \$notrace,
+               'du'           =>  \$du,
+               'hide'         =>  \$hide,
+               'bench=s'      =>  \$bench,
+               'work=s'       =>  \$work);
+} else {
+    usage;
+}
+
+usage if $help;
+my $isWork = defined $work;
+my $cmpFlow = (defined $tag1 && defined $tag2 && !defined $tag && !$isWork);
+my $createFlow = (defined $tag && $isWork && !defined $tag1 && !defined $tag2);
+usage if (($cmpFlow && $createFlow) || (!$cmpFlow && !$createFlow));
+
+
+if ($cmpFlow) {
+    compareModuleQoR($tag1, $tag2);
+    generateCmpFile($tag1, $tag2);
+    printHideMap() if $hide;
+    exit;
+}
+
+################################################################################
+# We are not comparing runs, so we must be generating results.
+################################################################################
+my $outputFile = $tag . "_report.txt";
+$outputFile = $logDir . "/" . $outputFile if defined $logDir;
+open (my $ofile, ">", "$outputFile") or die "Could not open: $outputFile, $!\n";
+
+my $dir = $work if $isWork;
+
+if ( ! -e $dir ) {
+    print $ofile "$dir does not exist.  No report available.\n";
+    print "$dir does not exist.  No report available.\n";
+    close $ofile;
+    exit -1;
+}
+
+print "Gathering vcs data...\n";
+my ($vcsTime, $vcsStartTime, $isQueueTime, $beStartTime) = getVcsData($work) if $isWork;
+($vcsTime, $vcsStartTime, $isQueueTime, $beStartTime) = getVcsData($bench) if defined $bench;
+
+print "Gathering bundle data...\n";
+my $zfastTree;
+my $zebuTree;
+my $endTime = 0;
+my $synthDir = $work . "/design/synth_Default_RTL_Group/Bundle_*.log" if $isWork;
+my @files = glob( $synthDir );
+my @zfastTimes;
+my @znetgenTimes;
+my @totalTimes;
+my @totalModules;
+my %bundleInfo;
+foreach my $file (@files) {
+    my ($zFePath, $zebuPath, $bundleName, $zfastTime, $znetgenTime, $totalTime, $nModules, $bundleEndTime) = getBundleData($file);
+    $bundleInfo{$bundleName} = [ $zfastTime, $znetgenTime, $totalTime, $nModules ];
+    push @zfastTimes, $zfastTime;
+    push @znetgenTimes, $znetgenTime;
+    push @totalTimes, $totalTime;
+    push @totalModules, $nModules;
+    $zfastTree = $zFePath;
+    $zebuTree = $zebuPath;
+    $endTime = $bundleEndTime if ($bundleEndTime > $endTime);
+}
+
+if ((defined $beStartTime) && ($endTime < $beStartTime)) {
+    $endTime = $beStartTime;
+}
+
+print "Gathering QoR data...\n";
+my ($regListRef, $lutListRef, $levelListRef) = getQoRData($work, "module_qor." . $tag . ".txt");
+
+print "Gathering inferred memory data...\n";
+my $inferredMemCounter = 0;
+my @inferredMemories = getInferredMemoryData($work) if $isWork;
+
+my $traceanPath = $ENV{'ZEBU_ROOT'}."/bin/tracean3.py";
+if ($notrace) {
+    print "Choosing not to do tracing.\n";
+} elsif (-f $traceanPath && $isWork) {
+    print "Running tracean3.py on the prof subdirectories...\n";
+    printTraceAn($traceanPath, $work);
+} else {
+    print "WARNING: tracean3.py not found in \$ZEBU_ROOT/bin.  Either add it to your path or run with -notrace.\n" if $isWork;
+}
+
+# Get the VCS_HOME
+my $vcsTree = "unknown vcs tree";
+$zebuTree = "unknown zebu tree";
+if ($isWork) {
+  my $file = $work."/vcs_splitter/unizfe.tsf";
+  if ( -f $file ) {
+      my @lines = get_lines($file, "bin.vcs1");
+      if (defined $lines[0]) {
+          $vcsTree = $lines[0];
+          $vcsTree =~ s/.bin.vcs1$//;
+      }
+  }
+}
+
+# Data is gathered, now display it!
+sub printData {
+    my $ofile = shift;
+    my $hidden = shift;
+    
+    print $ofile "$tag report\n";
+    print $ofile "--------------------------------------------------------------------------------\n";
+    my $date = `date`;
+    chomp($date);
+    print $ofile "Generated on $date\n" if $isWork;
+    print $ofile "$work\n" if $isWork;
+    print $ofile "VCS   from $vcsTree\n";
+    print $ofile "ZFAST from $zfastTree\n";
+    print $ofile "ZEBU  from $zebuTree\n";
+    my $diskSpace = "unknown";
+    $diskSpace = `du -sk $work | awk '{print \$1}'` if $du;
+    chomp($diskSpace);
+    print $ofile "zcui.work disk space is $diskSpace\n";
+    my $completedRun = `grep "Number of Retry Cycles" $work/zCui/log/zCui.log`;
+    chomp($completedRun);
+    if ("$completedRun" eq "") {
+        print $ofile "Compile in progress...\n";
+    } else {
+        print $ofile "Compile completed\n";
+    }
+    print $ofile "Debugging options enabled!!  zFmCheck.\n" if ($isWork && -d "$work/design/synth_Default_RTL_Group/script_for_fm");
+    print $ofile "--------------------------------------------------------------------------------\n\n";
+    print $ofile "1. Vcs Stats\n\n";
+    print $ofile "vcs compile time is $vcsTime seconds";
+    print $ofile "(with queue)" if $isQueueTime;
+    print $ofile "\n\n";
+    print $ofile "2. Bundle Stats\n\n";
+    print_list_stats($ofile, "zfast", \@zfastTimes);
+    print $ofile "\n";
+    print_list_stats($ofile, "zNetGen", \@znetgenTimes);
+    print $ofile "\n";
+    print_list_stats($ofile, "Total", \@totalTimes);
+    print $ofile "\n";
+    print_list_stats($ofile, "Modules", \@totalModules);
+    print $ofile "\n";
+    print $ofile "All samples (Name zfast zNetgen total nModules)\n";
+    
+    foreach my $key (sort { $bundleInfo{$b}[2] <=> $bundleInfo{$a}[2] } keys %bundleInfo) {
+        my $arrayRef = \@{ $bundleInfo{$key} };
+        printf $ofile "%-11s : %6d%6d%6d%6d\n", "Bundle_".$key, ${ $arrayRef }[0],${ $arrayRef }[1],${ $arrayRef }[2],${ $arrayRef }[3];
+    }
+    
+    print $ofile "\n";
+    print $ofile "3. Time to compile\n\n";
+    my $timeToCompile = $endTime - $vcsStartTime;
+    my $totalTime = $vcsTime + sum(@totalTimes);
+    my $optimalTime = $vcsTime + max(@totalTimes);
+    print $ofile "   Elapsed (end of last bundle - vcs start time): $timeToCompile\n";
+    print $ofile "   Total (vcs + all bundles): $totalTime\n";
+    print $ofile "   Optimal (vcs + longest bundle): $optimalTime\n\n";
+    my $memories = scalar @inferredMemories;
+    my $nMems = $#inferredMemories + 1;
+    if ($memories > 0) {
+        print $ofile "4. Found $nMems inferred memories.\n\n";
+    } else {
+        print $ofile "4. Found 0 inferred memories.\n\n";
+    }
+    foreach (@inferredMemories) {
+        print $ofile "$_\n";
+    }
+    print $ofile  "\n";
+    print $ofile "5. Module level QoR Stats\n\n";
+    print_list_stats($ofile, "Reg", $regListRef);
+    print $ofile  "\n";
+    print_list_stats($ofile, "Lut", $lutListRef);
+    print $ofile  "\n";
+    print_list_stats($ofile, "Levels", $levelListRef);
+    print $ofile  "\n";
+
+    # Get the zTopBuild report.
+    my $zTopBuild_qor = "Design content summary, Luts, BRams, Flip-Flops,...\nunknown\n";
+    my $zTopBuild_path = "$work/backend_default/zTopBuild_report_log_large_sections.dir/_SEC_5_1_Summary.log.gz";
+    if ( -f $zTopBuild_path ) {
+        $zTopBuild_qor = `zcat $zTopBuild_path | grep -A 16 "Design content summary, Luts, BRams, Flip-Flops"`;
+    } else {
+        $zTopBuild_path = "$work/backend_default/zTopBuild_report.log";
+        if ( -f $zTopBuild_path ) {
+            $zTopBuild_qor = `grep -A 16 "Design content summary, Luts, BRams, Flip-Flops" $zTopBuild_path`;
+        }
+    }
+    
+    print $ofile "6. $zTopBuild_qor\n";
+
+    # Get the number of boards.
+    my @boards = glob("${work}/backend_default/U*/M*") if $isWork;
+    my $nBoards = $#boards + 1;
+    print $ofile "7. Number of boards used is $nBoards\n";
+    print $ofile  "\n";
+
+    # Get the zTime frequency.
+    my @zTimeLines = ();
+    my $filename = $work."/backend_default/zTime_fpga.log";
+    @zTimeLines = get_lines($filename, "The theoretical frequency using default settings") if (-f $filename);
+    if (scalar @zTimeLines) {
+        my $zTimeLine = $zTimeLines[$#zTimeLines];
+        chomp($zTimeLine);
+        $zTimeLine =~ s/.*The/8. The/;
+        print $ofile "$zTimeLine\n";
+    } else {
+        print $ofile "8. The theoretical frequency using default settings is unknown\n";
+    }
+}
+
+$outputFile = $tag . "_report.txt";
+$outputFile = $logDir . "/" . $outputFile if defined $logDir;
+open ($ofile, ">", "$outputFile") or die "Could not open: $outputFile, $!\n";
+printData($ofile, 0);
+close($ofile);
+
+if ($hide) {
+    $outputFile = $tag . "_report.txt.hidden";
+    $outputFile = $logDir . "/" . $outputFile if defined $logDir;
+    open (my $ofile, ">", "$outputFile") or die "Could not open: $outputFile, $!\n";
+    printData($ofile, 1);
+    close($ofile);
+}
+printHideMap() if $hide;
+exit;
+
+
+################################################################################
+################################################################################
+## Functions for the above operations.
+################################################################################
+################################################################################
+
+# A simple subprogram that behaves like grep and return a list of lines.
+sub get_lines {
+    my $file = shift;
+    my $regex = shift;
+    
+    open(FILE, "<", "$file") or die("Can't open file. $file : $!");
+    my @lines = <FILE>;
+    close(FILE);
+    chomp(@lines);
+    return grep { $_ =~ /$regex/ } @lines;
+}
+
+sub print_list_stats {
+    my ($ofile, $prefix, $list_ref) = @_;
+    my @list = @{ $list_ref };
+    
+    return if (! scalar @list);
+    my $sum = sum(@list);
+    printf $ofile "%-7s : %d\n" x 5,
+        $prefix . " Min", min(@list),
+        $prefix . " Max", max(@list),
+        $prefix . " Average", $sum/@list,
+        $prefix . " Median", sum( (sort {$a<=>$b} @list)[ int( $#list/2 ), ceil( $#list/2 ) ] )/2,
+        $prefix . " Sum", $sum;
+}
+
+
+# Format of this time is Mon Dec 14 22:13:51 PST 2015
+sub convert_time {
+    my $theTime = shift;
+    return timelocal(0,0,0,1,1,2016) if (! defined $theTime);
+
+    $theTime =~ s/ [A-Z]* 201/ 201/;
+
+    my %number_for = ( "Jan" => "0", "Feb" => "1", "Mar" => "2", "Apr" => "3", "May" => "4", "Jun" => "5",
+                       "Jul" => "6", "Aug" => "7", "Sep" => "8", "Oct" => "9", "Nov" => "10", "Dec" => "11");
+
+    my @parts     = split(' ', $theTime);
+    my @timeParts = split(':', $parts[3]);
+    my $sec       = $timeParts[2];
+    my $min       = $timeParts[1];
+    my $hour      = $timeParts[0];
+    my $day       = $parts[2];
+    my $month     = $number_for{$parts[1]};
+    my $year      = $parts[$#parts];
+
+    return timelocal($sec,$min,$hour,$day,$month,$year); 
+}
+
+sub getVcsData {
+    my $dir = shift;
+
+    my $vcsElapsedTime = undef;
+    my $vcsStartTime = undef;
+    my $beStartTime = undef;
+    my $isQueueTime = 0;
+
+    my $vcsLog = $dir . "/zCui/log/vcs_splitter_VCS_Task_Builder.log" if $isWork;
+    die "$vcsLog does not exist.  Unable to continue.\n" if (! -e $vcsLog);
+    my @startLines = `head -20 $vcsLog`;
+    my @endLines = `tail -20 $vcsLog`;
+    foreach (@startLines) {
+        chomp;
+        # Starting Time: Dec-13:22:55:43
+        if (/^Starting .ime:/) {
+            s/.*: //;
+            s/\-/ /;
+            s/:/ /;
+            $vcsStartTime = `date --date="$_" +%s`;
+        } elsif (/ has started on /) {
+            s/: Job .*//;
+            $vcsStartTime = `date --date="$_" +%s`;
+        }
+    }
+    foreach (@endLines) {
+        my $vcsEndTime;
+
+        # Ending Time: Dec-13:23:25:42
+        if (/^Ending .ime:/) {
+            s/.*: //;
+            s/\-/ /;
+            s/:/ /;
+            $vcsEndTime = `date --date="$_" +%s`;
+            $vcsElapsedTime = $vcsEndTime - $vcsStartTime;
+        } elsif (/ has finished with /) {
+            s/: Job .*//;
+            $vcsEndTime = `date --date="$_" +%s`;
+            $vcsElapsedTime = $vcsEndTime - $vcsStartTime;
+        }
+    }
+
+    if ( ! defined $vcsElapsedTime ) {
+        print "WARNING: The vcs time includes grid queue time.  Please make sure the vcs_splitter_VCS_Task_Builder.log file accurately represents vcs time.\n";
+        $isQueueTime = 1;
+  
+        $vcsLog = $dir . "/zCui/log/zCui.log" if $isWork;
+
+        # Get the queue start time.
+        my @lines = get_lines($vcsLog, 'vcs_splitter_VCS_Task_Builder spawned');
+        if (scalar @lines) {
+            $vcsStartTime = $lines[$#lines];
+            chomp($vcsStartTime);
+            $vcsStartTime =~ s/#   //;
+            $vcsStartTime =~ s/ - .*//;
+            my @parts = split('/', $vcsStartTime);
+            my $tmp = $parts[0];
+            $parts[0] = $parts[1];
+            $parts[1] = $tmp;
+            $vcsStartTime = join('/', @parts);
+        }
+
+        my $tBeStart = 0;
+        @lines = get_lines($vcsLog, 'backend_default_BackendEntry spawned');
+        if (scalar @lines) {
+            $beStartTime = $lines[$#lines];
+            chomp($beStartTime);
+            $beStartTime =~ s/#   //;
+            $beStartTime =~ s/ - .*//;
+            my @parts = split('/', $beStartTime);
+            my $tmp = $parts[0];
+            $parts[0] = $parts[1];
+            $parts[1] = $tmp;
+            $beStartTime = join('/', @parts);
+
+            $tBeStart = `date --date="$beStartTime" +%s`;
+            chomp($tBeStart);
+        }
+
+        my $tStart = 0;
+        my $tEnd = 0;
+        # Get the queue end time.
+        @lines = get_lines($vcsLog, 'vcs_splitter_VCS_Task_Builder normal task termination');
+        if (scalar @lines) {
+            my $vcsEndTime = $lines[$#lines];
+            chomp($vcsEndTime);
+            $vcsEndTime =~ s/#   //;
+            $vcsEndTime =~ s/ - .*//;
+            my @parts = split('/', $vcsEndTime);
+            my $tmp = $parts[0];
+            $parts[0] = $parts[1];
+            $parts[1] = $tmp;
+            $vcsEndTime = join('/', @parts);
+
+            $tStart = `date --date="$vcsStartTime" +%s`;
+            chomp($tStart);
+            $tEnd = `date --date="$vcsEndTime" +%s`;
+            chomp($tEnd);
+        }
+
+        die "ERROR: Unable to capture vcs time from zCui.log file.  Seems that elaboration is currently running or has died unexpectedly.\n" if (! $tStart );
+
+        $vcsStartTime = $tStart;
+        $vcsElapsedTime = $tEnd - $tStart;
+        $beStartTime = $tBeStart;
+    }
+
+    return ($vcsElapsedTime, $vcsStartTime, $isQueueTime, $beStartTime);
+}
+
+# Gather up the information found within a bundle file.
+# Takes the name of the file to peruse and returns a variable for bit of datum needed.
+#
+sub getBundleData {
+    my $file = shift;
+    
+    $_ = $file;
+    s/.*Bundle_//;
+    s/.log//;
+    my $bundleName = $_;
+
+    my $zFePath = "";
+    my $zebuPath = "";
+    my $zfastStartTime = undef;
+    my $znetgenStartTime = undef;
+    my $zfastEndTime = undef;
+    my $znetgenEndTime = undef;
+    my $nModules = 0;
+    open(my $info, "<", "$file") or die("Can't open file. $file : $!");
+    while (<$info>) {
+        chomp;
+        if (/Path to zFe/) {
+            s/.* is //;
+            $zFePath = $_;
+        } elsif (/ command line is /) {
+            s/.* is //;
+            s/ compile_hdr.tcl .*//;
+            $zFePath = $_;
+        } elsif (/which zNetgen/) {
+            s/.* is //;
+            s/.bin.zNetgen//;
+            $zebuPath = $_;
+        } elsif (/start time/) {
+            s/.* is //;
+            if ( ! defined $zfastStartTime) {
+                $zfastStartTime = $_;
+            } else {
+                $zfastEndTime = $_;
+                $znetgenStartTime = $_;
+            }
+        } elsif (/end time/) {
+            s/.* is //;
+            if ( ! defined $zfastEndTime) {
+                $zfastEndTime = $_;
+            } else {
+                $znetgenEndTime = $_;
+            }
+        } elsif (/Optimizing module : /) {
+            $nModules += 1;
+        }
+    }
+
+    print "$file does not have zfast startTime\n" if (!defined $zfastStartTime);
+    print "$file does not have zfast endTime\n" if (!defined $zfastEndTime);
+#    print "$file does not have zNetgen startTime\n" if (!defined $znetgenStartTime);
+#    print "$file does not have zNetgen endTime\n" if (!defined $znetgenEndTime);
+
+    my $zfastStart   = convert_time($zfastStartTime);
+    my $zfastEnd     = convert_time($zfastEndTime);
+    my $znetgenStart = convert_time($znetgenStartTime);
+    my $znetgenEnd   = convert_time($znetgenEndTime);
+    if ($validateTime) {
+        my $zfastStartX   = `date --date="$zfastStartTime" +%s`;
+        my $zfastEndX     = `date --date="$zfastEndTime" +%s`;
+        my $znetgenStartX = `date --date="$znetgenStartTime" +%s`;
+        my $znetgenEndX   = `date --date="$znetgenEndTime" +%s`;
+        if ($zfastStart != $zfastStartX) {
+            die "zfastStart $zfastStart does not match $zfastStartX\n";
+        }
+        if ($zfastEnd != $zfastEndX) {
+            print scalar localtime($zfastEnd) . "\n";
+            print scalar localtime($zfastEndX) . "\n";
+            die "zfastEnd $zfastEnd does not match $zfastEndX\n";
+        }
+        if ($znetgenStart != $znetgenStartX) {
+            die "znetgenStart $znetgenStart does not match $znetgenStartX\n";
+        }
+        if ($znetgenEnd != $znetgenEndX) {
+            die "znetgenEnd $znetgenEnd does not match $znetgenEndX\n";
+        }
+    }
+
+    my $zfastTime = $zfastEnd - $zfastStart;
+    my $znetgenTime = $znetgenEnd - $znetgenStart;
+    my $totalTime = $zfastTime + $znetgenTime;
+
+    return ($zFePath, $zebuPath, $bundleName, $zfastTime, $znetgenTime, $totalTime, $nModules, $znetgenEnd);
+}
+
+sub printTraceAn {
+    my $tan = shift;
+    my $work = shift;
+
+    my $outputFile = "tracean3." . $tag . ".txt";
+    $outputFile = $logDir . "/" . $outputFile if defined $logDir;
+    open (my $ofile, ">", "$outputFile") or die ("Can't open $outputFile : $!");
+
+    my @args = glob("${work}/zCui/backup/backend_default_*/prof");
+    @args = glob("${work}/zCui/backup/backend_default_*/prof");
+    foreach my $profName (@args) {
+        my @traceOutput = `$tan --fix-graph --show-sub-fin $profName`;
+        print $ofile "@traceOutput\n";
+    }
+    close ($ofile);
+}
+
+sub getQoRDataFromBundles {
+    my $work = shift;
+    my $outputFile = shift;
+
+    my @regList = ();
+    my @lutList = ();
+    my @xtorFiles = glob("${work}/xtor_*/synth*/Bundle_*.log") if $isWork;
+    my @files = glob("${work}/design/synth_Default_RTL_Group/Bundle_*.log") if $isWork;
+    if ($isWork && @xtorFiles) {
+        push(@files, @xtorFiles);
+    }
+    chomp(@files);
+
+    $outputFile = $logDir . "/" . $outputFile if defined $logDir;
+    open (my $ofile, ">", "$outputFile") or die ("Can't open $outputFile : $!");
+    foreach my $fp (@files) {
+      chomp $fp;
+      my $moduleName = "unknown module";
+      open(my $fh, "<", "$fp") or die "can't read open '$fp': $!";
+      my $lutCount = 0;
+      my $regCount = 0;
+      my $firstTimeThrough = 1;
+      while (<$fh>) {
+        chomp;
+        if ( $_ =~ /39.349] Optimizing module : / ) {
+            if (! $firstTimeThrough) {
+               printf $ofile "%d %d %s\n", $regCount, $lutCount, $moduleName;
+               $regCount = 0;
+               $lutCount = 0;
+            } else {
+               $firstTimeThrough = 0;
+            }
+            $moduleName = $_;
+            $moduleName =~ s/.*Optimizing module : //;
+        } elsif ( $_ =~ /Total LUT area/ ) {
+            my @words = split(':', $_);
+            $lutCount = $words[2];
+            push(@lutList, $lutCount);
+        } elsif ( $_ =~ /6.1697] State/ ) {
+            my @words = split(':', $_);
+            $regCount = $words[2];
+            push(@regList, $regCount);
+        }
+      }
+      printf $ofile "%d %d %s\n", $regCount, $lutCount, $moduleName;
+      close $fh or die "can't read close '$fp': $!";
+    }
+    close $ofile;
+
+    return (\@regList, \@lutList);
+}
+
+sub getQoRData {
+    my $work = shift;
+    my $outputFile = shift;
+
+    my @regList = ();
+    my @lutList = ();
+    my @levelList = ();
+
+    opendir(DIR, "${work}/design/synth_Default_RTL_Group/synthesis_log_dir");
+    my @files = grep(/\.log$/,readdir(DIR));
+    closedir(DIR);
+    for (@files) { s/^/${work}\/design\/synth_Default_RTL_Group\/synthesis_log_dir\//; }
+    chomp(@files);
+
+    my @xtorFiles = glob("${work}/xtor_*/synth*/synthesis_log_dir/*.log");
+    if (@xtorFiles) {
+        push(@files, @xtorFiles);
+    }
+
+    $outputFile = $logDir . "/" . $outputFile if defined $logDir;
+    open (my $ofile, ">", "$outputFile") or die ("Can't open $outputFile : $!");
+
+    my $stepCount = $#files/10;
+    my $stepIncrement = $stepCount;
+    my $curCount = 1;
+    print "Processing $#files circuits.\n";
+    foreach my $file (@files) {
+       local $_ =  basename($file, ".log");
+       my $moduleName = $_;
+       my $regCount = 0;
+       my $lutCount = 0;
+       my $levelCount = 0;
+       if ($curCount >= $stepCount) {
+         print "Processed $curCount of $#files circuits.\n";
+         $stepCount += $stepIncrement;
+       }
+       open(my $fd, "<", $file) or die "Could not open file $file \"$!\"\n";
+       my $dataCapturedCount = 0;
+       while (<$fd>) {
+          chomp;
+          if ( $_ =~ /Total LUT area/ ) {
+              my @words = split(':', $_);
+              $lutCount = $words[2];
+              push(@lutList, $lutCount);
+              $dataCapturedCount++;
+          } elsif ( $_ =~ /6.1697] State/ ) {
+              my @words = split(':', $_);
+              $regCount = $words[2];
+              push(@regList, $regCount);
+              $dataCapturedCount++;
+          #   step REPORT : [6.1690] There are 3 levels of combinational cells
+          } elsif ( $_ =~ / levels of combinational cells/ ) {
+              my @words = split(' ', $_);
+              $levelCount = $words[7];
+              push(@levelList, $levelCount);
+              $dataCapturedCount++;
+          }
+
+          last if ($dataCapturedCount == 3);
+      }
+      close ($fd);
+      $curCount++;
+      printf $ofile "%d %d %d %s\n", $regCount, $lutCount, $levelCount, $moduleName;
+    }
+    close $ofile;
+
+    return (\@regList, \@lutList, \@levelList);
+}
+
+sub getzMemData {
+    my $file = shift;
+    chomp $file;
+    my $modName = $file;
+    $modName =~ s/^.*\///;
+    $modName =~ s/zmem$//;
+    my @zMemDataA;
+
+    open (my $fh, "<", "$file") or die "Could not open: $outputFile, $!\n";
+    my $start = 1;
+    my $w = 0;
+    my $r = 0;
+    my $rw= 0;
+    my $width = 0;
+    my $depth = 0;
+    my $sName = "";
+    while (<$fh>) {
+        chomp $_;
+        if ($_ =~ /^mem new /) {
+            if ($start != 1) {
+                my $size=$depth*$width;
+                my $inferredModName = "${modName}$sName";
+                if ($hide) {
+                    my $hiddenName = "mem" . "$inferredMemCounter";
+                    $hideMap{ $inferredModName } = $hiddenName;
+                    $inferredMemCounter = $inferredMemCounter + 1;
+                    $inferredModName = $hiddenName;
+                }
+                my $lentry = "$inferredModName $size ${r}r ${w}w ${rw}rw";
+                push (@zMemDataA, $lentry);
+                $w = 0;
+                $r = 0;
+                $rw = 0;
+                $width = 0;
+                $depth = 0;
+        $sName = "";
+            }
+            $start = 0;
+            my @words = split /\s/;
+            $sName = $words[2]; # Will be in format xgmii_exerciser_ZMEM_attr
+        $sName =~ s/_ZMEM_/./g; # Change to xgmii_exerciser.attr
+        }
+        elsif ($_ =~ /^mem depth /) {
+            my @words = split /\s/;
+            $depth = $words[2];
+        }
+        elsif ($_ =~ /^mem width /) {
+            my @words = split /\s/;
+            $width = $words[2];
+        }
+        elsif ($_ =~ /mem add_port.* w$/) {
+            $w++;
+        }
+        elsif ($_ =~ /mem add_port.* r$/) {
+            $r++;
+        }
+        elsif ($_ =~ /mem add_port.* rw$/) {
+            $rw++;
+        }
+    }
+    if ($modName ne "") { 
+        my $size=$depth*$width;
+        my $inferredModName = "${modName}$sName";
+        if ($hide) {
+            my $hiddenName = "mem" . "$inferredMemCounter";
+            $hideMap{ $inferredModName } = $hiddenName;
+            $inferredMemCounter = $inferredMemCounter + 1;
+            $inferredModName = $hiddenName;
+        }
+        my $lentry = "${inferredModName} $size ${r}r ${w}w ${rw}rw";
+    push (@zMemDataA, $lentry);
+    }
+    close ($fh);
+    return (@zMemDataA);
+}
+
+sub getInferredMemoryData {
+    my $work = shift;
+    chomp $work;
+    my @totalInferredMemories = ();
+    my @zmemFiles = glob("${work}/design/synth_Default_RTL_Group/zmem/*.zmem");
+
+    foreach (@zmemFiles) {
+        push(@totalInferredMemories, getzMemData($_));
+    }
+    return (@totalInferredMemories);
+}
+
+sub generateCmpFile {
+    my $tag1 = shift;
+    my $tag2 = shift;
+    my $tag1_filename = $tag1 . "_report.txt";
+    my $tag2_filename = $tag2 . "_report.txt";
+    $tag1_filename = $logDir . "/" . $tag1_filename if defined $logDir;
+    $tag2_filename = $logDir . "/" . $tag2_filename if defined $logDir;
+    die "Tag $tag1 does not have a file named $tag1_filename.  Unable to continue.\n" if (! -e $tag1_filename);
+    die "Tag $tag2 does not have a file named $tag2_filename.  Unable to continue.\n" if (! -e $tag2_filename);
+
+
+    my $tag1_vcsCompileTime = 0;
+    my $tag2_vcsCompileTime = 0;
+
+    my $tag1_boards = 0;
+    my $tag2_boards = 0;
+
+    my $tag1_optimalTime = 0;
+    my $tag2_optimalTime = 0;
+    my $tag1_elapsedTime = 0;
+    my $tag2_elapsedTime = 0;
+    my $tag1_totalTime = 0;
+    my $tag2_totalTime = 0;
+    my $tag1_inferredMems = 0;
+    my $tag2_inferredMems = 0;
+
+    my $tag1_totalModuleLuts = 0;
+    my $tag2_totalModuleLuts = 0;
+    my $tag1_totalModuleRegs = 0;
+    my $tag2_totalModuleRegs = 0;
+
+    my $tag1_LogicLUTs = 0;
+    my $tag1_RAMLUTs = 0;
+    my $tag1_LogicLUTs_RAMLUTs = 0;
+    my $tag1_LogicLUTs_RAMLUTs_other = 0;
+    my $tag1_BRAMs = 0;
+    my $tag1_FlipFlops = 0;
+    my $tag1_Latches = 0;
+    my $tag1_FlipFlops_Latches_other = 0;
+    my $tag1_Muxes = 0;
+    my $tag1_MULT18_DSP = 0;
+    my $tag1_other = 0;
+    my $tag1_Lut_equiv_other = 0;
+    my $tag1_Reg_equiv_other = 0;
+
+    my $tag2_LogicLUTs = 0;
+    my $tag2_RAMLUTs = 0;
+    my $tag2_LogicLUTs_RAMLUTs = 0;
+    my $tag2_LogicLUTs_RAMLUTs_other = 0;
+    my $tag2_BRAMs = 0;
+    my $tag2_FlipFlops = 0;
+    my $tag2_Latches = 0;
+    my $tag2_FlipFlops_Latches_other = 0;
+    my $tag2_Muxes = 0;
+    my $tag2_MULT18_DSP = 0;
+    my $tag2_other = 0;
+    my $tag2_Lut_equiv_other = 0;
+    my $tag2_Reg_equiv_other = 0;
+
+    my $tag1_freq = "???";
+    my $tag2_freq = "???";
+
+    my $tag1_du = 0;
+    my $tag2_du = 0;
+
+    my $tag1_longest_bundle = 0;
+    my $tag2_longest_bundle = 0;
+
+    # Get the tag1 stats
+    open(my $info, "<", "$tag1_filename") or die("Can't open file. $tag1_filename : $!");
+    while (<$info>) {
+        chomp;
+        if (/vcs compile time is/) {
+           my @words = split " ", $_;
+           $tag1_vcsCompileTime = $words[4];
+        } elsif (/zcui.work disk space is /) {
+           s/.* is //;
+           if ($_ eq "unknown") {
+              $tag1_du = 1;
+           } else {
+              $tag1_du = $_;
+           }
+        } elsif (/The theoretical/) {
+           s/.* is //;
+           $tag1_freq = $_;
+        } elsif (/Total Max/) {
+           s/.*:\s*//;
+           $tag1_longest_bundle = $_;
+        } elsif (/Number of boards used is/) {
+           my @words = split(/ /, $_);
+           $tag1_boards = $words[6];
+        } elsif (/Reg Sum :/) {
+           my @words = split(/:/, $_);
+           $tag1_totalModuleRegs = $words[1];
+        } elsif (/Lut Sum :/) {
+           my @words = split(/:/, $_);
+           $tag1_totalModuleLuts = $words[1];
+        } elsif (/Elapsed \(/) {
+           my @words = split(/:/, $_);
+           $tag1_elapsedTime = $words[1];
+        } elsif (/Total \(/) {
+           my @words = split(/:/, $_);
+           $tag1_totalTime = $words[1];
+        } elsif (/Optimal \(/) {
+           my @words = split(/:/, $_);
+           $tag1_optimalTime = $words[1];
+        } elsif (/\|Logic LUTs  /) {
+           my @words = split(/\|/, $_);
+           $tag1_LogicLUTs = $words[2];
+        } elsif (/\|RAMLUTs /) {
+           my @words = split(/\|/, $_);
+           $tag1_RAMLUTs = $words[2];
+        } elsif (/\|Logic LUTs \+ RAMLUTs  /) {
+           my @words = split(/\|/, $_);
+           $tag1_LogicLUTs_RAMLUTs = $words[2];
+        } elsif (/\|Logic LUTs \+ RAMLUTs \+ other logic/) {
+           my @words = split(/\|/, $_);
+           $tag1_LogicLUTs_RAMLUTs_other = $words[2];
+        } elsif (/\|BRAMs   /) {
+           my @words = split(/\|/, $_);
+           $tag1_BRAMs = $words[2];
+        } elsif (/\|Flip-Flops   /) {
+           my @words = split(/\|/, $_);
+           $tag1_FlipFlops = $words[2];
+        } elsif (/\|Latches   /) {
+           my @words = split(/\|/, $_);
+           $tag1_Latches = $words[2];
+        } elsif (/\|Flip-Flops \+ Latches \+ other logic/) {
+           my @words = split(/\|/, $_);
+           $tag1_FlipFlops_Latches_other = $words[2];
+        } elsif (/\|Multiplexers   /) {
+           my @words = split(/\|/, $_);
+           $tag1_Muxes = $words[2];
+        } elsif (/\|MULT18.DSP   /) {
+           my @words = split(/\|/, $_);
+           $tag1_MULT18_DSP = $words[2];
+        } elsif (/\|Other logic   /) {
+           my @words = split(/\|/, $_);
+           $tag1_other = $words[2];
+        } elsif (/\|Lut equiv other logic   /) {
+           my @words = split(/\|/, $_);
+           $tag1_Lut_equiv_other = $words[2];
+        } elsif (/\|Reg equiv Other logic   /) {
+           my @words = split(/\|/, $_);
+           $tag1_Reg_equiv_other = $words[2];
+        }
+    }
+    close $info;
+
+    # Get the tag2 stats
+    open($info, "<", "$tag2_filename") or die("Can't open file. $tag2_filename : $!");
+    while (<$info>) {
+        chomp;
+        if (/vcs compile time is/) {
+           my @words = split " ", $_;
+           $tag2_vcsCompileTime = $words[4];
+        } elsif (/zcui.work disk space is /) {
+           s/.* is //;
+           if ($_ eq "unknown") {
+              $tag2_du = 1;
+           } else {
+              $tag2_du = $_;
+           }
+        } elsif (/The theoretical /) {
+           s/.* is //;
+           $tag2_freq = $_;
+        } elsif (/Number of boards used is/) {
+           my @words = split(/ /, $_);
+           $tag2_boards = $words[6];
+        } elsif (/Total Max/) {
+           s/.*:\s*//;
+           $tag2_longest_bundle = $_;
+        } elsif (/Reg Sum :/) {
+           my @words = split(/:/, $_);
+           $tag2_totalModuleRegs = $words[1];
+        } elsif (/Lut Sum :/) {
+           my @words = split(/:/, $_);
+           $tag2_totalModuleLuts = $words[1];
+        } elsif (/Elapsed \(/) {
+           my @words = split(/:/, $_);
+           $tag2_elapsedTime = $words[1];
+        } elsif (/Total \(/) {
+           my @words = split(/:/, $_);
+           $tag2_totalTime = $words[1];
+        } elsif (/Optimal \(/) {
+           my @words = split(/:/, $_);
+           $tag2_optimalTime = $words[1];
+        } elsif (/\|Logic LUTs  /) {
+           my @words = split(/\|/, $_);
+           $tag2_LogicLUTs = $words[2];
+        } elsif (/\|RAMLUTs /) {
+           my @words = split(/\|/, $_);
+           $tag2_RAMLUTs = $words[2];
+        } elsif (/\|Logic LUTs \+ RAMLUTs  /) {
+           my @words = split(/\|/, $_);
+           $tag2_LogicLUTs_RAMLUTs = $words[2];
+        } elsif (/\|Logic LUTs \+ RAMLUTs \+ other logic/) {
+           my @words = split(/\|/, $_);
+           $tag2_LogicLUTs_RAMLUTs_other = $words[2];
+        } elsif (/\|BRAMs   /) {
+           my @words = split(/\|/, $_);
+           $tag2_BRAMs = $words[2];
+        } elsif (/\|Flip-Flops   /) {
+           my @words = split(/\|/, $_);
+           $tag2_FlipFlops = $words[2];
+        } elsif (/\|Latches   /) {
+           my @words = split(/\|/, $_);
+           $tag2_Latches = $words[2];
+        } elsif (/\|Flip-Flops \+ Latches \+ other logic/) {
+           my @words = split(/\|/, $_);
+           $tag2_FlipFlops_Latches_other = $words[2];
+        } elsif (/\|Multiplexers   /) {
+           my @words = split(/\|/, $_);
+           $tag2_Muxes = $words[2];
+        } elsif (/\|MULT18.DSP   /) {
+           my @words = split(/\|/, $_);
+           $tag2_MULT18_DSP = $words[2];
+        } elsif (/\|Other logic   /) {
+           my @words = split(/\|/, $_);
+           $tag2_other = $words[2];
+        } elsif (/\|Lut equiv other logic   /) {
+           my @words = split(/\|/, $_);
+           $tag2_Lut_equiv_other = $words[2];
+        } elsif (/\|Reg equiv Other logic   /) {
+           my @words = split(/\|/, $_);
+           $tag2_Reg_equiv_other = $words[2];
+        }
+    }
+    close $info;
+
+    # Now provide a summary of the differences.
+    my $ofilename = "cmp_report.txt";
+    $ofilename = $logDir . "/" . $ofilename if defined $logDir;
+    open (my $ofile, '>', $ofilename) or die "Could not open: $ofilename, $!\n";
+    printf($ofile "%23s%15s%15s%12s\n", "Category", "$tag1",  "$tag2", "Diff");
+    print $ofile "-----------------------------------------------------------------\n";
+    displayIntDiff($ofile, "vcs compile", $tag1_vcsCompileTime, $tag2_vcsCompileTime, "");
+    displayIntDiff($ofile, "longest bundle", $tag1_longest_bundle, $tag2_longest_bundle, "");
+    print $ofile "-----------------------------------------------------------------\n";
+    displayIntDiff($ofile, "optimal time", $tag1_optimalTime, $tag2_optimalTime, "");
+    displayIntDiff($ofile, "elapsed time", $tag1_elapsedTime, $tag2_elapsedTime, "");
+    displayIntDiff($ofile, "total time", $tag1_totalTime, $tag2_totalTime, "");
+    print $ofile "-----------------------------------------------------------------\n";
+    displayIntDiff($ofile, "Total LUTs", $tag1_totalModuleLuts, $tag2_totalModuleLuts, " (module)");
+    displayIntDiff($ofile, "Total REGs", $tag1_totalModuleRegs, $tag2_totalModuleRegs, " (module)");
+    displayIntDiff($ofile, "LogicLUTs", $tag1_LogicLUTs, $tag2_LogicLUTs, " (zTopBuild)");
+    displayIntDiff($ofile, "LogicLUTs_RAMLUTs", $tag1_LogicLUTs_RAMLUTs, $tag2_LogicLUTs_RAMLUTs, " (zTopBuild)");
+    displayIntDiff($ofile, "LogicLUTs_RAMLUTs_other", $tag1_LogicLUTs_RAMLUTs_other, $tag2_LogicLUTs_RAMLUTs_other, " (zTopBuild)");
+    displayIntDiff($ofile, "BRAMs", $tag1_BRAMs, $tag2_BRAMs, " (zTopBuild)");
+    displayIntDiff($ofile, "FlipFlops", $tag1_FlipFlops, $tag2_FlipFlops, " (zTopBuild)");
+    displayIntDiff($ofile, "Latches", $tag1_Latches, $tag2_Latches, " (zTopBuild)");
+    displayIntDiff($ofile, "FlipFlops_Latches_other", $tag1_FlipFlops_Latches_other, $tag2_FlipFlops_Latches_other, " (zTopBuild)");
+    displayIntDiff($ofile, "Muxes", $tag1_Muxes, $tag2_Muxes, " (zTopBuild)");
+    displayIntDiff($ofile, "MULT18_DSP", $tag1_MULT18_DSP, $tag2_MULT18_DSP, " (zTopBuild)");
+    displayIntDiff($ofile, "other", $tag1_other, $tag2_other, " (zTopBuild)");
+    displayIntDiff($ofile, "Lut_equiv_other", $tag1_Lut_equiv_other, $tag2_Lut_equiv_other, " (zTopBuild)");
+    displayIntDiff($ofile, "Reg_equiv_other", $tag1_Reg_equiv_other, $tag2_Reg_equiv_other, " (zTopBuild)");
+    print $ofile "-----------------------------------------------------------------\n";
+    displayIntDiff($ofile, "Boards", $tag1_boards, $tag2_boards, "");
+    displayIntDiff($ofile, "Disk usage", $tag1_du, $tag2_du, "");
+    print $ofile "-----------------------------------------------------------------\n";
+    printf($ofile "%23s%15s%15s\n", "zTime freq", $tag1_freq, $tag2_freq);
+    close($ofile);
+}
+
+sub displayIntDiff {
+    my $ofile = shift;
+    my $pre = shift;
+    my $n1 = shift;
+    my $n2 = shift;
+    my $post = shift;
+   
+    my $diff = 0;
+    $diff = $n2/$n1 if $n1 != 0;
+    printf($ofile "%23s%15d%15d%12.2f%s\n", $pre, $n1, $n2, $diff, $post);
+}
+
+sub compareModuleQoR {
+    my $tag1 = shift;
+    my $tag2 = shift;
+
+    # Start by establishing a mapping between tag2 name and tag1 name.
+    my $tag1_filename = $tag1 . "_report.txt";
+    my $tag2_filename = $tag2 . "_report.txt";
+    $tag1_filename = $logDir . "/" . $tag1_filename if defined $logDir;
+    $tag2_filename = $logDir . "/" . $tag2_filename if defined $logDir;
+
+
+    my $path1 = `head -4 ${tag1_filename} | tail -1`;
+    chomp $path1;
+
+    my $path2 = `head -4 ${tag2_filename} | tail -1`;
+    chomp $path2;
+
+    # tag1Name and tag2Name is used to keep track of the representative module names in the design.
+    # In uc1, the module name may be IMG_ARD_UINO_SNPS_2355, whereas in uc2 it is IMG_ARD_UINO_SNPS_1112.
+    # These two var names are used in setting up the uc1EquivName map, which keeps the uc1 equivalent name
+    # for the uc2 module.
+    my %tag1Name;
+    my %tag2Name;
+    my %uc1EquivName;
+
+    # uc2Instances keeps track of the number of instances within the design of the given module.
+    # We'll use this to look at the impact of each lut and reg difference.
+    my %uc2Instances;
+    
+    
+    my $filepath = $path1 . "/design/RTLDB/SQDB/HIERARCHY.M";
+    if (! -e $filepath) {
+        my $dirName = "ref_dir";
+        $dirName = $logDir . "/" . "ref_dir" if defined $logDir;
+        createHierarchyM ($path1, $dirName);
+        $filepath = "ref_dir/HIERARCHY.M";
+        $filepath = $logDir . "/". "ref_dir/HIERARCHY.M" if defined $logDir;
+    }
+    if (! -e $filepath) {
+       my $gzPath = $filepath . ".gz";
+       if (-e $gzPath) {
+          $filepath = "zcat $gzPath";
+       }
+    }
+    open (INPUT, "$filepath |" ) || die "Could not open file $filepath : $!\n";
+    while (<INPUT>) {
+      chop;
+      my @words = split ' ', $_;
+      next if (! defined $words[4]);
+      if (($words[4] =~ /_ZMEM_/) ||
+          ($words[4] =~ /_zmem_/) ||
+          ($words[4] =~ /zebu_reqsig_clock_driverclock/) ||
+          ($words[4] =~ /_zdpi_/) ||
+          ($words[4] =~ /_ZDPI_MOD_/)) {
+          # We ignore zmem instances.
+      } else {
+          $tag1Name{$words[0]} = $words[4];
+      }
+    }
+    close INPUT;
+    
+# When capturing the hierarchy data for tag2, also capture the number of instances per module so
+# that we know the true impact of each reg and lut difference.  We'll use 
+    $filepath = $path2 . "/design/RTLDB/SQDB/HIERARCHY.M";
+    if (! -e $filepath) {
+        my $dirName = "imp_dir";
+        $dirName = $logDir . "/" . "imp_dir" if defined $logDir;
+        createHierarchyM ($path2, $dirName);
+        $filepath = "imp_dir/HIERARCHY.M";
+        $filepath = $logDir . "/". "imp_dir/HIERARCHY.M" if defined $logDir;
+    }
+    if (! -e $filepath) {
+       my $gzPath = $filepath . ".gz";
+       if (-e $gzPath) {
+          $filepath = "zcat $gzPath";
+       }
+    }
+    open (INPUT, "$filepath |") || open (INPUT, "zcat " . $filepath . ".gz") || die "Could not open file $filepath : $!\n";
+    while (<INPUT>) {
+      chop;
+      my @words = split ' ', $_;
+      next if (! defined $words[4]);
+      if (($words[4] =~ /_ZMEM_/) ||
+          ($words[4] =~ /_zmem_/) ||
+          ($words[4] =~ /zebu_reqsig_clock_driverclock/) ||
+          ($words[4] =~ /_zdpi_/) ||
+          ($words[4] =~ /_ZDPI_MOD_/)) {
+          # We ignore zmem instances.
+      } else {
+          $tag2Name{$words[0]} = $words[4];
+          $uc2Instances{$words[4]}++;
+      }
+    }
+    close INPUT;
+    
+    while (my ($key, $value) = each %tag2Name) {
+      if ( ! defined $tag1Name{$key} ) {
+         print "$key has no entry in the $tag1 name list\n";
+      }
+      $uc1EquivName{$value} = $tag1Name{$key};
+    }
+    # Done establishing mapping.  uc1EquivName will now contain the mapping between
+    # uc2 key and uc1 value.
+
+    my $filename1 = "module_qor." . $tag1 . ".txt";
+    my $filename2 = "module_qor." . $tag2 . ".txt";
+    $filename1 = $logDir . "/" . $filename1 if defined $logDir;
+    $filename2 = $logDir . "/" . $filename2 if defined $logDir;
+
+    die "Tag $tag1 does not have a file named $filename1.  Unable to continue.\n" if (! -e $filename1);
+    die "Tag $tag2 does not have a file named $filename2.  Unable to continue.\n" if (! -e $filename2);
+
+    open my $in1, '<', $filename1 or die "Unable to open file $filename1: $!";
+    open my $in2, '<', $filename2 or die "Unable to open file $filename2: $!";
+    
+    my %moduleInfo;
+    my %uc1regs;
+    my %uc1luts;
+    while (my $line = <$in1>) {
+        chomp $line;
+          my @parts = split / /, $line;
+          $uc1regs{$parts[3]} = $parts[1];
+          $uc1luts{$parts[3]} = $parts[0];
+          $moduleInfo{$parts[3]} = [ $parts[0], $parts[1], 0, 0, 0, 0, 0, 0, $uc2Instances{$parts[3]}, 0, 0, "" ];
+    }
+    
+    my %uc2regs;
+    my %uc2luts;
+    while (my $line = <$in2>) {
+        chomp $line;
+            my @parts = split / /, $line;
+            $uc2regs{$parts[3]} = $parts[1];
+            $uc2luts{$parts[3]} = $parts[0];
+            if ( (defined $parts[3]) && (exists $uc1EquivName{$parts[3]}) &&
+                 exists $moduleInfo{$uc1EquivName{$parts[3]}} ) {
+                $moduleInfo{$uc1EquivName{$parts[3]}}[2] = $parts[0];
+                $moduleInfo{$uc1EquivName{$parts[3]}}[3] = $parts[1];
+                if ($parts[3] ne $uc1EquivName{$parts[3]}) {
+                    $moduleInfo{$uc1EquivName{$parts[3]}}[11] = $parts[3];
+                }
+            } else {
+                $moduleInfo{$parts[3]} = [ 0, 0, $parts[0], $parts[1], 0, 0, 0, 0, $uc2Instances{$parts[3]}, 0, 0, "" ];
+            }
+    }
+    
+    # Compute the differences and the ratios for each comparison point.
+    foreach my $key ( keys %moduleInfo )
+    {
+      my $arrayRef = \@{ $moduleInfo{$key} };
+      @{ $arrayRef }[4] = @{ $arrayRef }[2] - @{ $arrayRef }[0];
+      @{ $arrayRef }[5] = @{ $arrayRef }[3] - @{ $arrayRef }[1];
+      if ( @{ $arrayRef }[0] ) {
+          @{ $arrayRef }[6] = @{ $arrayRef }[2] / @{ $arrayRef }[0];
+      }
+      if ( @{ $arrayRef }[1] ) {
+          @{ $arrayRef }[7] = @{ $arrayRef }[3] / @{ $arrayRef }[1];
+      }
+      if ( ! defined @{ $arrayRef }[8] ) {
+          @{ $arrayRef }[8] = 0;
+      }
+      @{ $arrayRef }[9]  = @{ $arrayRef }[4] * @{ $arrayRef }[8];
+      @{ $arrayRef }[10] = @{ $arrayRef }[5] * @{ $arrayRef }[8];
+    }
+
+    # Sort according to register difference.
+    my $outputFile = "reg_cmp.txt";
+    $outputFile = $logDir . "/" . $outputFile if defined $logDir;
+    open (my $ofile, ">", "$outputFile") or die "Could not open: $outputFile, $!\n";
+    open (my $hofile, ">", "$outputFile" . ".hidden") or die "Could not open: ${outputFile}.hidden, $!\n" if $hide;
+
+    printf $ofile  "%8s%8s%8s%8s%6s%8s%8s%8s%8s%8s%10s\t%s\n", $tag1."_reg ", $tag2."_reg ", " reg_diff ", " reg_ratio ", " regi ", $tag1."_lut ", $tag2."_lut ", " lut_diff ", " lut_ratio ", " luti ", " insts ", " Module";
+    printf $hofile "%8s%8s%8s%8s%6s%8s%8s%8s%8s%8s%10s\t%s\n", $tag1."_reg ", $tag2."_reg ", " reg_diff ", " reg_ratio ", " regi ", $tag1."_lut ", $tag2."_lut ", " lut_diff ", " lut_ratio ", " luti ", " insts ", " Module" if $hide;
+    print $ofile "-----------------------------------------------------------------------------------------------------------------------\n";
+    print $hofile "-----------------------------------------------------------------------------------------------------------------------\n" if $hide;
+    my $counter = 0 if $hide;
+    foreach my $key (sort { $moduleInfo{$a}[9] <=> $moduleInfo{$b}[9] } keys %moduleInfo) {
+        my $arrayRef = \@{ $moduleInfo{$key} };
+        my $modName = $key;
+        if ($hide) {
+            $modName = "m" . "$counter";
+            $counter = $counter + 1;
+        }
+        printf $ofile "%8d%12d%12d%10.3f%8d%10d%12d%10d%12.3f%8d%10d %s", 
+            @{ $arrayRef }[0],  # Reg tag1
+            @{ $arrayRef }[2],  # Reg tag2
+            @{ $arrayRef }[4],  # Reg diff
+            @{ $arrayRef }[6],  # Reg percentage diff
+            @{ $arrayRef }[9],  # Reg impact
+            @{ $arrayRef }[1],  # Lut tag1
+            @{ $arrayRef }[3],  # Lut tag2
+            @{ $arrayRef }[5],  # Lut diff 
+            @{ $arrayRef }[7],  # Lut percentage diff
+            @{ $arrayRef }[10], # Lut impact
+            @{ $arrayRef }[8],  # instances
+            $modName;
+        if ((@{ $arrayRef }[11] eq "") or $hide) {
+            print $ofile "\n";
+            print $hofile "\n" if $hide;
+        } else {
+            printf $ofile " %s\n", @{ $arrayRef }[11];
+            printf $hofile " %s\n", @{ $arrayRef }[11] if $hide;
+        }
+    }
+    close($ofile);
+    close($hofile) if $hide;
+    
+    # Sort according to lut difference.
+    $outputFile = "lut_cmp.txt";
+    $outputFile = $logDir . "/" . $outputFile if defined $logDir;
+    open ($ofile, ">", "$outputFile") or die "Could not open: $outputFile, $!\n";
+    open ($hofile, ">", "$outputFile" . ".hidden") or die "Could not open: ${outputFile}.hidden, $!\n" if $hide;
+
+    printf $ofile  "%8s%8s%8s%8s%6s%8s%8s%8s%8s%8s%10s\t%s\n", $tag1."_reg ", $tag2."_reg ", " reg_diff ", " reg_ratio ", " regi ", $tag1."_lut ", $tag2."_lut ", " lut_diff ", " lut_ratio ", " luti ", " insts ", " Module";
+    printf $hofile "%8s%8s%8s%8s%6s%8s%8s%8s%8s%8s%10s\t%s\n", $tag1."_reg ", $tag2."_reg ", " reg_diff ", " reg_ratio ", " regi ", $tag1."_lut ", $tag2."_lut ", " lut_diff ", " lut_ratio ", " luti ", " insts ", " Module" if $hide;
+    print $ofile "-----------------------------------------------------------------------------------------------------------------------\n";
+    print $hofile "-----------------------------------------------------------------------------------------------------------------------\n" if $hide;
+    $counter = 0 if $hide;
+    foreach my $key (sort { $moduleInfo{$a}[10] <=> $moduleInfo{$b}[10] } keys %moduleInfo) {
+        my $arrayRef = \@{ $moduleInfo{$key} };
+        my $modName = $key;
+        if ($hide) {
+            $modName = "m" . "$counter";
+            $counter = $counter + 1;
+        }
+        printf $ofile "%8d%12d%12d%10.3f%8d%10d%12d%10d%12.3f%8d%10d %s", 
+            @{ $arrayRef }[0],  # Reg tag1
+            @{ $arrayRef }[2],  # Reg tag2
+            @{ $arrayRef }[4],  # Reg diff
+            @{ $arrayRef }[6],  # Reg percentage diff
+            @{ $arrayRef }[9],  # Reg impact
+            @{ $arrayRef }[1],  # Lut tag1
+            @{ $arrayRef }[3],  # Lut tag2
+            @{ $arrayRef }[5],  # Lut diff 
+            @{ $arrayRef }[7],  # Lut percentage diff
+            @{ $arrayRef }[10], # Lut impact
+            @{ $arrayRef }[8],  # instances
+            $modName;
+        if ((@{ $arrayRef }[11] eq "") or $hide) {
+            print $ofile "\n";
+            print $hofile "\n" if $hide;
+        } else {
+            printf $ofile " %s\n", @{ $arrayRef }[11];
+            printf $hofile " %s\n", @{ $arrayRef }[11] if $hide;
+        }
+    }
+    close($ofile);
+    close($hofile) if $hide;
+
+    close $in1;
+    close $in2;
+}
+
+sub printHideMap {
+    my $outputFile = "hide.map";
+    $outputFile = $logDir . "/" . $outputFile if defined $logDir;
+    open ($ofile, ">>", "$outputFile") or die "Could not open: $outputFile, $!\n";
+    while (my ($key, $value) = each %hideMap) {
+        print $ofile "$key=$value\n";
+    }
+}
+
+sub createHierarchyM {
+    my $workdir = shift;
+    my $outdir = shift;
+    my $file = 'tmp_rtldb.tcl';
+    unlink $file;
+    open(my $DB,'>', $file) or die $!;
+    print $DB "#!/usr/bin/env ztclsh\n";
+    print $DB "load libzRtl.so\n";
+    print $DB "tid::init\n";
+    print $DB "tid::ReadXml $workdir/vcs_splitter/vcs.xcui\n";
+    print $DB "set top [tid::GetXmlItem ZeBuUiDoc.DUT.topname]\n";
+    print $DB "set currdir [pwd]\n";
+    print $DB "file mkdir $outdir\n";
+    print $DB "cd $workdir/design\n";
+    print $DB "tid::createHierM \"RTLDB/SQDB\" -top \$top -uccompile true -outdir \$currdir/$outdir\n";
+    print $DB "cd \$currdir\n";
+    close($DB);
+    system "chmod +x tmp_rtldb.tcl";
+    system "tclsh tmp_rtldb.tcl";
+}
+

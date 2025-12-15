@@ -1,0 +1,9 @@
+LIBRARY_SCAN = TRUE
+gtech : $VCS_DW_BASE_LIB/gtech
+dware : $VCS_DW_BASE_LIB/dware
+dw01 : $VCS_DW_BASE_LIB/dw01
+dw02 : $VCS_DW_BASE_LIB/dw02
+dw03 : $VCS_DW_BASE_LIB/dw03
+dw04 : $VCS_DW_BASE_LIB/dw04
+dw06 : $VCS_DW_BASE_LIB/dw06
+dw02 : $VCS_DW_BASE_LIB/dw02

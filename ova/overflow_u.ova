@@ -1,0 +1,87 @@
+/*
+
+ ova_overflow
+
+ Checks to ensures <exp> does not transition from >= <max> to <= <min>.
+ Evaluation is enabled when <en> evaluates true.
+ <en> is checked at the beginning of a change value sequence.
+ <bw> is the number of bits in <exp>
+
+ NOTE:  Works only with unsigned vector values. 
+ 
+ Failure modes:
+ The assertion ova_c_one_overflow will reporta failure when the
+ expression changes outside the indicated limits. 
+ No failing expression is indicated.
+ 
+Coverage modes :
+
+Level_1 (bit 0 set in coverage_level) :
+
+ Cover cover_exp_change indicates how many times exp changed value.
+
+Level_3 (bit 2 set in coverage_level) :
+
+ Cover cover_exp_reached_min indicates how many times exp reached the
+ min value.
+
+ Cover cover_exp_reached_max indicates how many times exp reached the
+ max value.
+
+ Example:
+   ova_overflow #(0, 8h'ff, 8, , , , , 5) oflo_inst (1, clk, cnt);
+
+ will report a failure if the 8-bit value of cnt changes from FF to 0
+ in one clock cycle. Coverage Levels 1 and 3 are enabled
+ (coverage_level = 1).
+
+*/
+
+
+`ifdef OVA_COV_GLOBAL_ENABLE
+`else
+`define OVA_COV_GLOBAL_ENABLE 1
+`endif
+`include "overflow.ova"
+
+unit ova_overflow #( parameter integer min=0, max=1, bw=2, edge_expr=0; 
+                     parameter string msg = "assertion triggered";
+                     parameter integer severity = %severity%, category = %category%,
+                     coverage_level=`OVA_COV_GLOBAL_ENABLE)
+		   ( logic en, logic clk, logic [bw-1:0] exp);
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+
+
+   overflow(en, clk_edge, exp, min, max, msg,severity, category );
+
+   
+`ifdef OVA_COVER_ON       
+  clock clk_edge {
+     for( g=1; g==coverage_level[0]; g=g+1) {
+       event ova_e_exp_change :
+          en && ( exp != past( exp));
+     }
+     for( g=1; g==coverage_level[2]; g=g+1) {
+       event ova_e_exp_reached_max :
+          en && ( exp != past( exp)) && ( exp == max);
+       event ova_e_exp_reached_min :
+          en && ( exp != past( exp)) && ( exp == min);
+     }
+  }
+
+  for( g=1; g==coverage_level[0]; g=g+1) {
+    cover rvmSEQ__1cover_exp_change :
+      ( ova_e_exp_change, ,severity, category);
+  }
+
+  for( g=1; g==coverage_level[2]; g=g+1) {
+    cover rvmLIMIT3cover_exp_reached_max :
+      ( ova_e_exp_reached_max, ,severity, category);
+    cover rvmLIMIT3cover_exp_reached_min :
+      ( ova_e_exp_reached_min, ,severity, category);
+  }
+`endif
+endunit

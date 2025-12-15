@@ -1,0 +1,18 @@
+template reg_loaded(en=1, clk, trigger, src, reg, delay=1, 
+                    end_cycle=1, stop=0, bw, 
+                    msg = "assertion triggered",severity = %severity%, category = %category% ) : {
+   bool ova_b_trigger : trigger;
+   clock clk {
+      var [(bw-1):0] ova_v_reg_src; init ova_v_reg_src = 0;
+
+      ova_v_reg_src <= (ova_b_trigger) ? src : ova_v_reg_src;
+
+      event ova_e_load_win_timeout_or_stopped :
+         (istrue(!stop) in #[delay..end_cycle] (reg === ova_v_reg_src));
+
+      event ova_e_reg_loaded :
+		 if (en) then if (ova_b_trigger) then
+			   ova_e_load_win_timeout_or_stopped;
+   }
+   assert ova_c_reg_loaded : check(ova_e_reg_loaded, msg,severity, category);
+}

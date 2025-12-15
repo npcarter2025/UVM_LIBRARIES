@@ -1,0 +1,50 @@
+/*
+ ova_one_cold
+
+ Ensures only 1 bit is deasserted or all bits are asserted in the <state>
+ value. If <strict> evaluates true, then the check fails if all bits are 1 
+ (forces a strict one_cold state encoding). The default is <strict> = 0. 
+ The check is not enabled unless  <en> evaluates true. 
+ The check is performed on the active <clk> edge specification.
+ <bw> is the number of bits in <state>.
+
+ Assumptions:
+ This unit shold not be used with <state> that is one bit wide.
+
+ Defaults:
+ <strict> = 0
+
+ Failure modes:
+ The assertion ova_c_one_cold will report
+   ((count(~state) == 1) || (!strict && (count(~state) == 0)))
+ as the failing expression. This means that if <strict> == 1 then
+ there was more 0's than one or no 0 in <state>, while if <strict> == 0
+ then there were more than one 0's in <state> at the time of failure.
+
+ Example:
+   one_cold #(, 4)(1, clk, reqs);
+ will report 
+   ((count(~ reqs ) ) || (! 0 && (count(~reqs) == 0)))
+ which means that ther was more than one 0's in the 4-bit vector reqs.
+ Sampling is by posedge clk (default).
+*/
+
+`include "one_cold.ova"
+
+unit ova_one_cold #(
+			   parameter integer strict=0, bw=2, edge_expr=0;
+               parameter string msg = "assertion triggered";
+	       parameter integer severity = %severity%, category = %category%
+			   )
+			   (
+			   logic en, 
+			   logic clk, 
+			   logic [bw-1:0] state
+			   );
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+   one_cold(en, clk_edge, state, strict, msg,severity, category );
+
+endunit

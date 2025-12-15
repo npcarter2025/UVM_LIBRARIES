@@ -1,0 +1,16 @@
+module assert_increment (clk, reset_n, test_expr);
+  parameter severity_level = 0;
+  parameter width=1;
+  parameter value=1;
+  parameter options = 0;
+  parameter msg="VIOLATION";
+  input clk, reset_n;
+  input [width-1:0] test_expr;
+
+parameter category = 0;
+
+//ova bind assert_increment #(severity_level, width, value, options, msg,  category) (clk, reset_n, test_expr);
+ 
+
+endmodule
+

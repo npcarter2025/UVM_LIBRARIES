@@ -1,0 +1,10 @@
+template even_parity(en=1, clk, exp,
+                     msg = "assertion triggered",
+			severity = %severity%, category = %category% ) : {
+   clock clk {
+      event ova_e_eparity :
+		 if (en) then
+         ((count(exp) % 2) == 0);
+   }
+   assert ova_c_even_parity : check(ova_e_eparity, msg,severity, category);
+}

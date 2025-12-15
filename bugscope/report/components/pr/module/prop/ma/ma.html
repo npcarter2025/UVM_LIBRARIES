@@ -1,0 +1,39 @@
+<div style="margin-left: 4px; float: left;">
+    <span style="display: inline-block; font-size: 32px; margin-left: 6px;"><b>Add Manual Property</b></span>
+</div>
+
+<div style="clear: both;"></div>
+
+<table style="margin: 0px 6px 0px 10px;">
+    <tr>
+        <td>Domain</td>
+        <td style="width: 99%; padding: 10px;">
+        <div class="btn-group" dropdown>
+                <button type="button" class="btn btn-primary dropdown-toggle">
+                    {{modal_page.domain}}<span class="caret"></span>
+                </button>
+                <ul class="dropdown-menu" role="menu">
+                    <li ng-repeat="t in modal_page.domains"><a ng-click="maSelDomain(t)">{{t}}</a></li>
+                </ul>
+            </div>
+        </td>
+    </tr>
+    <tr>
+        <td>Property</td>
+        <td style="padding:10px;">
+            <span id="test-popMA_msg" style="color: red;">{{modal_page.msg}}</span>
+            <input id="test-popMA_input" type="text" placeholder="Add Property" class="form-control" ng-model="modal_page.ma">
+        </td>
+    </tr>
+    <tr>
+        <td>Comment</td>
+        <td style="padding:10px;">
+            <textarea class="form-control" rows="3" ng-model="modal_page.cmt" placeholder="Add Comment"></textarea>
+        </td>
+    </tr>
+</table>
+
+<div style="text-align: right; margin-bottom: 6px; margin-right: 6px;">
+    <button id="test-popMA_add" class="btn btn-primary" ng-click="maAdd()">Add</button>
+    <button id="test-popMA_cancel" class="btn btn-warning" ng-click="maCancel()">Cancel</button>
+</div>

@@ -1,0 +1,55 @@
+<div id="head_include">
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="">
+    <meta name="author" content="">
+    <title>zTrack</title>
+    {% load static %}
+    <!-- Include all styling files -->
+    <link rel="stylesheet" href="{% static 'ztrack/css/bootstrap.min.css'  %}" />
+    <link rel="stylesheet" href="{% static 'ztrack/css/jquery.dataTables.css'  %}" />
+    <link rel="stylesheet" href="{% static 'ztrack/css/buttons.dataTables.min.css'  %}" />
+    <link rel="stylesheet" href="{% static 'ztrack/css/sb-admin-2.css' %}"     />
+    <link href="https://maxcdn.bootstrapcdn.com/font-awesome/4.7.0/css/font-awesome.min.css" rel="stylesheet">
+
+
+    <script type="text/javascript" src="{% static 'ztrack/js/jquery.min.js' %}"></script>
+    <script type="text/javascript" src="{% static 'ztrack/js/bootstrap.min.js' %}"></script>
+    <script type="text/javascript" src="{% static 'ztrack/js/jquery.dataTables.min.js' %}"></script>
+    <script type="text/javascript" src="{% static 'ztrack/js/jszip.min.js' %}"></script>
+    <script type="text/javascript" src="{% static 'ztrack/js/dataTables.buttons.min.js' %}"></script>
+    <script type="text/javascript" src="{% static 'ztrack/js/buttons.html5.min.js' %}"></script>
+    <script type="text/javascript" src="{% static 'ztrack/js/buttons.colVis.min.js' %}"></script>
+    <script type="text/javascript" src="{% static 'ztrack/js/dataTables.bootstrap.min.js' %}"></script>
+    <script type="text/javascript" src="{% static 'ztrack/js/dataTables.responsive.js' %}"></script>
+    <script type="text/javascript" src="{% static 'ztrack/js/sb-admin-2.js' %}"></script>
+
+    <style>
+tfoot {
+    display: table-header-group;
+}
+
+.nav-tabs > li a { 
+    border: 1px solid #1A3E5E;
+    background-color:#2F71AB; 
+    color:#fff;
+}
+
+.nav-tabs > li.active > a,
+.nav-tabs > li.active > a:focus,
+.nav-tabs > li.active > a:hover{
+    background-color:#D6E6F3;
+    color:#000;
+    border: 1px solid #1A3E5E;
+    border-bottom-color: transparent;
+}
+
+.nav-tabs > li > a:hover{
+    background-color: #D6E6F3 !important;
+    border-radius: 5px;
+    color:#000;
+
+} 
+    </style>
+</div>

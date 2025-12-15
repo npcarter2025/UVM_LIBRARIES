@@ -1,0 +1,14 @@
+cosimZcei.sv
+cosimPIOVcsToVcsXtorsTemplate.sv
+cosimCtrlTemplate.sv
+cosimPIOTemplate.sv
+cosimTFTemplate.sv
+cosimTimeTemplate.sv
+cosimPassivePOTemplate.sv
+cosimTFTemplateHalt.sv
+cosimCtrlTemplateHalt.sv
+cosimCtrlTemplateAlt.sv
+cosimConfTemplate.sv
+cosimStrengthConversionTemplate.sv
+XLBRAM.sv
+XLBRAMTemplate.sv

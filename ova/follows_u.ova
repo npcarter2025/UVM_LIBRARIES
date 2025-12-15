@@ -1,0 +1,106 @@
+/*
+
+ ova_follows
+
+ Ensures that the <follower> boolean expression becomes true within
+ <min_lat> and <max_lat> latency period from <leader> expression becoming
+ true. Both <leader> and <follower> trigger on the rising transition
+ as determined by sampling the signals by the selected active edge of
+ <clk>
+ If <min_lat> and <max_lat> == 0 then leader and follower are true (1) 
+ in the same cycle.
+ The check is not enabled unless <en> evaluates true.
+ The checks are performed on the active <clk> edge specification.
+
+ Defaults:
+  <min_lat> and <max_lat> == 0
+
+ Failure modes:
+
+ The assertion ova_c_follows will report
+   #[min_lat .. max_lat] follower
+ as the failing expression, meaning that the signal <follower> did not 
+ arrive within the specified interval of clock ticks from <leader>
+
+Coverage modes :
+
+Level_1 (bit 0 set in coverage_level) : 
+
+ Cover cover_num_of_leader_triggers indicates the number of times the
+ leader triggered the evaluation.
+
+ Cover cover_num_of_matches indicates the number of matches of
+ follower after the leader.
+
+Level_3 (bit 2 set in coverage_level) :
+
+ Cover cover_num_of_matches_exactly_on_min_lat indicates the number of
+ times follower occurred exactly at min_lat clock cycles after leader.
+
+ Cover cover_num_of_matches_exactly_on_max_lat indicates the number of
+ times follower occurred exactly at max_lat clock cycles after leader.
+
+ Example:
+
+  bind module dut: ova_follows #(1, 2, , , , ,1) 
+                       follow_inst(1 , clk, req, ack);
+ Upon failure the failing expression reported will be
+  #[1 .. 2] posedge ack
+ meaning that the rising edge on ack did not occur within 1 to 2 positive 
+ edges on clock after the rising edge on req. Coverage level 1 is enabled.
+
+*/
+
+
+`ifdef OVA_COV_GLOBAL_ENABLE
+`else
+`define OVA_COV_GLOBAL_ENABLE 1
+`endif
+`include "follows.ova"
+
+unit ova_follows  #( parameter integer min_lat=0, max_lat=0, edge_expr=0;
+                     parameter string msg = "assertion triggered";
+	             parameter integer severity = %severity%, 
+                     category = %category%, coverage_level=`OVA_COV_GLOBAL_ENABLE )
+		   ( logic en, logic clk, 
+                     logic leader, logic follower);
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+
+
+   follows(en, clk_edge, leader, follower, min_lat, max_lat,
+                 msg,severity, category);
+
+                 
+ `ifdef OVA_COVER_ON
+   clock clk_edge {
+     for( g=1; g==coverage_level[0]; g=g+1) {
+       event ova_e_num_of_leader_triggers : en && leader;
+       event ova_e_num_of_matches : istrue( en) in ( 
+         ( posedge leader) #[min_lat .. max_lat]  ( posedge follower));      
+     }
+     for( g=1; g==coverage_level[2]; g=g+1) {
+       event ova_e_num_of_matches_exactly_on_min_lat : istrue( en) in ( 
+         ( posedge leader) #min_lat  ( posedge follower));      
+       event ova_e_num_of_matches_exactly_on_max_lat : istrue( en) in ( 
+         ( posedge leader) #max_lat  ( posedge follower));      
+     }
+   }
+
+   for( g=1; g==coverage_level[0]; g=g+1) {
+     cover rvmSEQ__1cover_num_of_leader_triggers :
+       ( ova_e_num_of_leader_triggers, , severity, category);
+     cover rvmSEQ__1cover_num_of_matches :
+       ( ova_e_num_of_matches, , severity, category);
+   }
+   for( g=1; g==coverage_level[2]; g=g+1) {
+     cover rvmLIMIT3cover_num_of_matches_exactly_on_min_lat :
+       ( ova_e_num_of_matches_exactly_on_min_lat, , severity, category);
+     cover rvmLIMIT3cover_num_of_matches_exactly_on_max_lat :
+       ( ova_e_num_of_matches_exactly_on_max_lat, , severity, category);
+   }
+`endif
+
+endunit

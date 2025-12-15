@@ -1,0 +1,17 @@
+module logic_to_current_r
+import snps_msv_nettype_pkg::*; 
+(input inp, output current_r oup);
+  parameter real Hi=5.0;
+  parameter real Lo=0.0;
+  parameter real X=`wrealXState;
+  parameter real Z=`wrealZState;
+`protected
+((,-1XWeWgBU42(aD]A[8B##GEN;U=4E]/0dYR:/7S[#Ge,LXaB:-)W\eSL6HEg-
+b:Me66^_QW<ND]?T6,1edHbV>4g&CNM;+XT+/VKMP;+bPKOZFgL>Pf-eSVK<>JJY
+g@6B^#WgI:QWC3BEHZ)\5bJXNTICfAY=XdPAE#&YBEF(^ZU/P]\^7.5_/Z\Y#R-Z
+g.Q_(9W-X4XB2P.:J5#WI-9\\H_Ke.MJ)\#-O9<N8)I/Q)E36b^g6X&3,:/#/fO?
+-V+,GQZ<C,:#34-?R&?S>b\UD,a[4dR4&/3^BaKBEDIU0:BQf]:IVX&3N$
+`endprotected
+
+endmodule
+

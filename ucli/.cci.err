@@ -1,0 +1,117 @@
+###############################################################################
+###############################################################################
+#
+#
+#   FILE NAME: cci.err
+#
+#   ABSTRACT:  Keep track of all error messages in executable.
+#
+#   COPYRIGHT (C) 1995, SYNOPSYS INC., ALL RIGHTS RESERVED.
+#
+###############################################################################
+###############################################################################
+
+E CMD-001	Cannot specify '%s' with '%s'.
+E CMD-002	Value for '%s' cannot be negative
+E CMD-003	Cannot specify %s without %s.
+E CMD-004	Must specify one of these options: %s.
+E CMD-005	unknown command '%s'
+E CMD-006	ambiguous command '%s' matched %d commands:\n\
+\t(%s)
+E CMD-007	Required argument '%s' was not found
+E CMD-008	value not specified for option '%s'
+E CMD-009	value '%s' for option '%s' not of type '%s'
+E CMD-010	unknown option '%s'
+E CMD-011	ambiguous option '%s'
+E CMD-012	extra positional option '%s'
+E CMD-013	%s\n\
+\tUse error_info for more info.
+E CMD-014	Invalid %s value '%s' in list.
+E CMD-015	could not open %s file \"%s\"
+E CMD-016	could not close %s file \"%s\"
+W CMD-017	duplicate option '%s' ignored.
+W CMD-018	duplicate option '%s' overrides previous value.
+E CMD-019	value '%s' for option '%s' not in range (%s).
+E CMD-020	unknown OR extra positional option '%s'
+W CMD-021	invoked %s outside of a loop
+W CMD-022	Can't create alias named '%s' - %s%s.
+E CMD-023	Alias loop: %s
+E CMD-024	can't %s "%s": %s
+E CMD-025	No manual entry for '%s'
+E CMD-026	%s required for the '%s' argument.
+E CMD-027	couldn't change working directory to '%s'
+E CMD-028	couldn't get working directory name
+W CMD-029	no aliases matched '%s'
+W CMD-030	File '%s' was not found in search path.
+E CMD-031	value '%s' for option '%s' is not valid.  Specify one of:\n\
+\t%s
+W CMD-032	command '%s' requires some options.
+E CMD-033	cannot source the current log file.
+E CMD-035	Value for %s cannot be larger than the %s value.
+E CMD-036	Value for list '%s' must have %s elements.
+E CMD-037	value '%s' for option '%s' is invalid: must be %s.
+I CMD-038	The '%s' option for %s is unsupported.%s
+I CMD-039	The '%s' variable is unsupported.%s
+I CMD-040	No %s matched '%s'.
+I CMD-041	Defining new variable '%s'.
+W CMD-042	Enabled new variable message tracing -\n\
+\tTcl scripting optimization disabled.
+E CMD-050	Unknown procedure '%s'.
+E CMD-051	Procedure '%s' cannot be modified.
+E CMD-052	Unknown command group '%s'
+W CMD-053	The body of procedure '%s' is protected
+E CMD-060	Syntax error in argument definition %d for proc '%s'.
+E CMD-061	Need at least 2 fields in argument definition %d for proc '%s'.
+E CMD-062	Unknown %s '%s' in argument definition %d (%s) for proc '%s'.
+E CMD-063	Illegal name '%s' for Boolean argument definition %d for\n\
+\t proc '%s': must begin with '-'.
+W CMD-064	Value help ignored for Boolean option %s\n\
+\tin argument definition %d for proc '%s'.
+E CMD-065	Can't specify both 'optional' and 'required' in argument\n\
+\tdefinition %d (%s) for procedure '%s'
+E CMD-066	Must specify a value for attribute 'values' when using '%s'\noption type as in option %d (%s) for procedure '%s'
+E CMD-067	Invalid attribute specification for attribute '%s'\n\
+\t(%s)\n\
+\tin option %d (%s) for procedure '%s'
+E CMD-068	Could not find procedure '%s'. Arguments can't be parsed.
+E CMD-069	Could not set '%s(%s)' while parsing arguments in '%s'.
+E CMD-070	%s can only be called from within a procedure
+E CMD-080	Command '%s' is disabled.
+I CMD-081	script '%s'\n\
+\tstopped at line %d due to %s.
+I CMD-082	%s occurred at or before line %d in\n\
+\tscript '%s'.
+W CMD-085	Renaming %s %s cause %s commands which use it to fail. 
+E CMD-086	Could not find command '%s'.
+E CMD-087	The command requires either a command name or a command mode name.
+E CMD-088	Could not find command mode '%s'.
+E CMD-089	Initialization of command '%s' failed.
+E CMD-090	Initialization of command mode '%s' failed.
+W CMD-100	Detected use of obsolete/unsupported feature.  The following\n\
+\twill not be available in a future release of the application:\n\
+\t%s. Use %s instead
+E CMD-101	Failed to set value of option %s for command %s.
+E CMD-102	No such positional option %d for command %s.
+E CMD-103	A Severe error has occurred. To ensure that the script does not continue, the value of sh_continue_on_error has been overridden to be false. Your script is being interrupted. To see the Tcl call stack for the part of your script which generated the Severe error use the error_info command.  
+E CMD-104	Variable '%s' is not an application variable.  Value will still be set in Tcl. 
+W CMD-105	Option '%s' is obsolete, use '%s' instead.
+W CMD-106	Option '%s' is obsolete, ignoring it.
+E CMD-107	Not enough values specified for option '%s', requires %d values found %d.
+S CMD-999	A Severe error has occurred during testing.
+
+###############################################################################
+###############################################################################
+#
+# CLE warnings / errors
+#
+###############################################################################
+###############################################################################
+I CLE-01	Command line editor mode is set to %s successfully.
+E CLE-02	Command line editor mode cannot be set to %s. Proceeding with %s mode.
+W CLE-03	Command line editor is already in %s mode.
+W CLE-04	Variable sh_enable_line_editing can be set only in .synopsys_dc.setup file.
+E CLE-05	Command line editor is not enabled.
+I CLE-06	%s is currently in %s editing mode.
+I CLE-07	Terminal beep is %s.
+E CLE-08	Terminal beep mode value can be either on or off.
+W CLE-09	-defaults option will override other options.

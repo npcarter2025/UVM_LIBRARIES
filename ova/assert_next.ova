@@ -1,0 +1,108 @@
+/*
+
+assert_next 
+
+assert_next checker verifies proper cycle timing relationship between two
+events in the design at every posedge of the clock, clk. When a
+start_event evaluates TRUE, then test_expr must evaluate TRUE exactly
+num_cks number of clock cycles later.  This checker supports
+overlapping sequences. For example, if you assert that test_expr will
+evaluate TRUE exactly four cycles after start_event, it is not
+necessary to wait until the sequence finishes before another sequence
+can begin.
+
+SYNTAX:
+
+assert_next [#(severity_level, num_cks, check_overlapping, only_if, 
+         options, msg, category)] 
+   instance_name (clk, reset_n, start_event, test_expr);
+
+ARGUMENTS
+
+severity_level: Severity of the failure, default 0.
+
+num_cks: Number of clocks for the test_expr to become TRUE after 
+         start_event is asserted, default 0.
+
+check_overlapping: If set to 1, permits overlapping sequences. In other 
+                   words, a new start_event can occur (starting a new 
+                   sequence in parallel) while the previous sequence 
+                   continues. Default 1.
+
+only_if: If set to 1, a test_expr can only evaluate TRUE if preceded 
+         num_cks earlier by a start_event. If test_expr occurs without 
+         a start_event, then an error is reported. Default 0.
+
+options: Currently, the only supported option is options=1, which
+         defines the assertion is an assumption for formal tools.
+
+msg: Error message that will be printed when the assertion fires.
+
+category: Checker type, default 0. 
+
+clk: Sampling clock of the assertion, on posedge clk.
+
+reset_n: Signal indicating completed initialization.
+
+start_event: Starting event that triggers monitoring of the test_expr.
+
+test_expr: Expression or variable being verified at the positive 
+           edge of clk.
+
+*/
+
+unit assert_next #(parameter integer severity_level=0,
+                                  num_cks=0,
+                                  check_overlapping=1, 
+                                  only_if=0,
+                                  options=0;
+                parameter string msg="VIOLATION";
+                parameter integer category=0)
+               (logic clk,
+                logic reset_n,
+                logic start_event,
+                logic test_expr);
+
+clock posedge clk {
+
+ var in_progress; init in_progress = 0;
+
+for (i=0; i==check_overlapping; i=i+1) {
+  in_progress <= (reset_n && ( (start_event && !in_progress ) || 
+    (start_event && in_progress && check_overlapping == 1) ) )? 1'b1: 
+                 ( (ended detect_e)? 1'b0 : in_progress);
+
+ event detect_e: (reset_n && start_event && !in_progress) #num_cks any;
+
+} //for (i=check_overlapping; i =0; i=i+1) 
+
+ for (i=0; i==check_overlapping; i=i+1) {
+   event bad_overlap_e: (reset_n && in_progress && start_event);
+ }
+
+  event assert_next_true_e: 
+    if (reset_n && start_event) then #num_cks (test_expr == 1'b1);
+
+  for (i=only_if; i>0; i=i-only_if) {
+    event assert_next_only_if_e: 
+      (reset_n && !start_event && only_if) #num_cks (test_expr == 1'b1);
+  }
+
+}
+
+assert assert_next_true: 
+         check(assert_next_true_e, msg, severity_level, category);
+
+for (i=only_if; i>0; i=i-only_if) {
+  assert assert_next_only_if: 
+           forbid(assert_next_only_if_e, msg, severity_level, category);
+}
+
+for (i=0; i==check_overlapping; i=i+1) {
+  assert assert_next_illegal_overlap: 
+           forbid(bad_overlap_e, msg, severity_level, category);
+}  
+
+endunit
+
+

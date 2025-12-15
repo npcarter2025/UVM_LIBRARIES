@@ -1,0 +1,343 @@
+///////////////////////////////////////////////////////////////////////
+//
+// Copyright (c) 2002 by Synopsys, Inc.  All rights reserved.
+//
+// This source file may be used and distributed without restriction
+// provided that this copyright statement is not removed from the file
+// and that any derivative work contains this copyright notice.
+//
+// OVA Template Library Master File
+//
+// Defines parameterized bool and event expressions
+// used by various templates.
+// These bool and event expressions are also available
+// for any other use.
+//
+// Includes each of the template source files.The template library 
+// file is automatically included when compiler user OVA file.
+//
+// In all templates, the default value of the enable expression
+// <en> is always 1 (true).
+// All templates have now an optional user message 
+// (a " quoted text string) as the last parameter. The message is output 
+// whenever the template assertion(s) fail. The default message is
+//  "assertion triggered"
+// All templates have the optional parameters severity and category
+// (in that order) as the last two items on the parameter list,
+// default value 0.
+//
+// Version 1.0  May 2002  (S. Bailey)
+// Version 1.1  June 2002 (E. Cerny)
+// Version 1.2  July 29, 2002 (E. Cerny)
+// Version 7.0 beta2 August 26, 2002 (E. Cerny)
+//              (update documentation)
+//             Sept. 26, 2002 (E. Cerny)
+//             (added next_state, value, sequence, arbiter, req_resp)
+//             Oct. 14, 2002 (E. Cerny)
+//             (added stack, value_id, fifo, dual_clock_fifo
+//              multi_port_fifo, memory, memory_async as `include files)
+//             Oct.25, 2002 (E. Cerny) adaptation for unified flow and to
+//              support old flow too
+// Version 7.1  May 2003     (S. Batta) modified std templates
+//                                      to add severity and category
+//              August 2003 (Ed Cerny) added cover_bool template
+//
+////////////////////////////////////////////////////////////////////////
+/*
+NOTES:
+
+- An array of constants to be passed to a template is specified using
+  SystemVerilog-like notation: {{item0}, {item1}, ..., {itemN_1}} for
+  an ova var declared as 
+  var [bw:0] array_name [0 : N-1];
+
+- msg is an optional parameter, a user message as a quoted string, the
+  default message is "assertion triggered".
+
+*/
+
+// b_at to handle bitvectors
+`define b_at(exp) (past(exp) !== exp)
+`define b_dec(pexp, exp, min, max) ((exp <= (pexp-min)) && (exp >= (pexp-max)))
+`define b_inc(pexp, exp, min, max) (((pexp+min) <= exp) && (exp <= (pexp+max)))
+`define b_maximum(exp, max) (exp <= max)
+`define b_minimum(exp, min) (min <= exp)
+`define b_mutex(a, b) !(a && b)
+
+`define e_code_distance(en, exp1, exp2, min, max) \
+	(if (en) then \
+           ((min <= count(exp1 ^ exp2)) && \
+            (max >= count(exp1 ^ exp2))))
+
+`define e_gray_code(en, state) \
+	(`e_code_distance(en, state, past(state, 1), 1, 1))
+
+`define e_no_transition(en, exp) (!en || !(edge exp))
+
+`define e_together(en, exp1, exp2) \
+	(if (en && `b_at(exp1)) then \
+            (`b_at(exp2)))
+
+`ifdef arith_overflow
+`else
+`define arith_overflow
+`include "arith_overflow.ova"
+`endif
+
+`ifdef asserted
+`else
+`define asserted
+`include "asserted.ova"
+`endif
+
+`ifdef bits
+`else
+`define bits
+`include "bits.ova"
+`endif
+
+`ifdef code_distance
+`else
+`define code_distance
+`include "code_distance.ova"
+`endif
+
+`ifdef const
+`else
+`define const
+`include "const.ova"
+`endif
+
+`ifdef data_used
+`else
+`define data_used
+`include "data_used.ova"
+`endif
+
+`ifdef deassert
+`else
+`define deassert
+`include "deasserted.ova"
+`endif
+
+`ifdef dec
+`else
+`define dec
+`include "dec.ova"
+`endif
+
+`ifdef delta
+`else
+`define delta
+`include "delta.ova"
+`endif
+
+`ifdef driven
+`else
+`define driven
+`include "driven.ova"
+`endif
+
+`ifdef even_parity
+`else
+`define even_parity
+`include "even_parity.ova"
+`endif
+
+`ifdef follows
+`else
+`define follows
+`include "follows.ova"
+`endif
+
+`ifdef hold
+`else
+`define hold
+`include "hold.ova"
+`endif
+
+`ifdef hold_value
+`else
+`define hold_value
+`include "hold_value.ova"
+`endif
+
+`ifdef inc
+`else
+`define inc
+`include "inc.ova"
+`endif
+
+`ifdef mutex
+`else
+`define mutex
+`include "mutex.ova"
+`endif
+
+`ifdef no_contention
+`else
+`define no_contention
+`include "no_contention.ova"
+`endif
+
+`ifdef odd_parity
+`else
+`define odd_parity
+`include "odd_parity.ova"
+`endif
+
+`ifdef one_cold
+`else
+`define one_cold
+`include "one_cold.ova"
+`endif
+
+`ifdef one_hot
+`else
+`define one_hot
+`include "one_hot.ova"
+`endif
+
+`ifdef overflow
+`else
+`define overflow 
+`include "overflow.ova"
+`endif
+
+`ifdef quiescent_state
+`else
+`define quiescent_state 
+`include "quiescent_state.ova"
+`endif
+
+`ifdef range
+`else
+`define range
+`include "range.ova"
+`endif
+
+`ifdef reg_loaded
+`else
+`define reg_loaded
+`include "reg_loaded.ova"
+`endif
+
+`ifdef req_requires
+`else
+`define req_requires
+`include "req_requires.ova"
+`endif
+
+`ifdef timeout
+`else
+`define timeout
+`include "timeout.ova"
+`endif
+
+`ifdef tri_state
+`else
+`define tri_state
+`include "tri_state.ova"
+`endif
+
+`ifdef underflow
+`else
+`define underflow 
+`include "underflow.ova"
+`endif
+
+`ifdef window
+`else
+`define window 
+`include "window.ova"
+`endif
+
+`ifdef next_state
+`else
+`define next_state
+`include "next_state.ova"
+`endif
+
+`ifdef value
+`else
+`define value
+`include "value.ova"
+`endif
+
+`ifdef sequence
+`else
+`define sequence
+`include "sequence.ova"
+`endif
+
+`ifdef arbiter
+`else
+`define arbiter
+`include "arbiter.ova"
+`endif
+
+`ifdef req_resp
+`else
+`define req_resp
+`include "req_resp.ova"
+`endif
+
+`ifdef check_bool
+`else
+`define check_bool
+`include "check_bool.ova"
+`endif
+
+`ifdef forbid_bool
+`else
+`define forbid_bool
+`include "forbid_bool.ova"
+`endif
+
+`ifdef stack
+`else
+`define stack
+`include "stack.ova"
+`endif
+
+`ifdef fifo
+`else
+`define fifo
+`include "fifo.ova"
+`endif
+
+`ifdef dual_clock_fifo
+`else
+`define dual_clock_fifo
+`include "dual_clk_fifo.ova"
+`endif
+
+`ifdef multi_port_fifo
+`else
+`define multi_port_fifo
+`include "multi_port_fifo.ova"
+`endif
+
+`ifdef memory
+`else
+`define memory
+`include "memory_sync.ova"
+`endif
+
+`ifdef memory_async
+`else
+`define memory_async
+`include "memory_async.ova"
+`endif
+
+`ifdef valid_id
+`else
+`define valid_id
+`include "valid_id.ova"
+`endif
+
+`ifdef cover_bool
+`else
+`define cover_bool
+`include "cover_bool.ova"
+`endif

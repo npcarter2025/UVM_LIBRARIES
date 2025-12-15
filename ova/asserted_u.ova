@@ -1,0 +1,93 @@
+/*
+
+ ova_asserted
+
+ Once <start> expression evaluates true, ensures that <exp> is
+ asserted (1 or true) until <stop> expression evaluates 
+ true (exclusive the stop tick).  
+
+ The check is performed on the active <clk> specification.  <delay> is
+ the number of cycles after <start> expression evaluates true before
+ <exp> will be asserted.
+
+ The check is not performed unless <en> evaluates true.
+ en is checked only at the start of the sequence.
+
+ Valid values of constant parameters:
+ <delay> must be a non-negative integer.
+
+ Defaults:
+ <delay> = 0, meaning that the evaluation starts 
+ on the same tick of <clk> as <start> becomes true.
+
+ Failure modes:
+ On failure the assertion ova_c_asserted will indicate the following
+ as the failing expression: 
+   (exp*[1..] #1 stop)
+
+Coverage modes :
+
+Level_1 (bit 0 set in coverage_level) :
+
+ Cover cover_num_of_start_events indicates how many times start
+ occurred.
+
+ Cover cover_num_of_matches indicates how many times exp remained true
+ within the required interval from start plus delay to stop.
+
+ For example: 
+
+ The examples perform the following: if in burst mode, ensure that the
+ burst control signal remains asserted starting 1 clock after burst
+ mode is entered and ending after leaving burst mode. The default
+ message is sent on a failure. Coverage Level 1 is enabled in the unit
+ instance.
+
+bind module dut : ova_asserted
+  #(1, , , , , 1)
+   burst_asserted (rst_n, clk, burst, start, stop);
+
+*/
+
+
+
+`ifdef OVA_COV_GLOBAL_ENABLE
+`else
+`define OVA_COV_GLOBAL_ENABLE 1
+`endif
+`include "asserted.ova"
+
+unit ova_asserted #(  parameter integer  delay=0, edge_expr=0;
+			   parameter string  msg = "assertion triggered";
+			   parameter integer severity = %severity%, 
+                           category = %category%,
+                           coverage_level=`OVA_COV_GLOBAL_ENABLE)
+			   ( logic en, logic clk, logic exp, 
+			   logic start, logic stop) ;
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+
+
+   asserted(en, clk_edge, exp, start, stop, delay,
+                        msg,severity, category );
+
+
+ `ifdef OVA_COVER_ON
+   clock clk_edge {
+     for( g=1; g==coverage_level[0]; g=g+1) {
+       event ova_e_num_of_start_events : en && start;
+       event ova_e_num_of_matches : istrue( en) in ( 
+         start #delay  exp*[1..] #1 stop);      
+     }
+   }
+   for( g=1; g==coverage_level[0]; g=g+1) {
+     cover rvmSEQ__1cover_num_of_start_events :
+       ( ova_e_num_of_start_events, , severity, category);
+     cover rvmSEQ__1cover_num_of_matches :
+       ( ova_e_num_of_matches, , severity, category);
+   }
+`endif
+
+endunit

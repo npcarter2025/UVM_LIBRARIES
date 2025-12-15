@@ -1,0 +1,11 @@
+template driven(en=1, clk, exp,
+                msg = "assertion triggered",
+			severity = %severity%, category = %category% ) : {
+`ifdef SNPS_OVA_FORMAL
+`else
+   clock clk {
+      event ova_e_has_x_or_z : (en && (^exp === 1'bX));
+   }
+   assert ova_c_driven : forbid( ova_e_has_x_or_z, msg,severity, category);
+`endif
+}

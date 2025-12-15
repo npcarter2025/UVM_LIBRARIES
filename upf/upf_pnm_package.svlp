@@ -1,0 +1,1141 @@
+(* snps_upf_component, snps_upf_package *)
+package automatic SNPS_UPF;
+
+import UPF::*;
+ export UPF::*;
+
+ typedef struct packed {
+     byte         id;
+     bit          active;
+     int          voltage;
+     bit [8*100:0] name; 
+ } active_state_cond_state_type;
+
+ typedef struct packed {
+      bit   debug_gated_restore;  // 8
+      bit   debug_gated_save;     // 7
+      bit   gated_save;           // 6
+      bit   gated_restore;        // 5
+      bit   corrupt;              // 4
+      bit   corrupt_shadow;       // 3
+      bit   block_process;        // 2
+      bit   block_clock;          // 1
+      bit   trigger_process;      // 0
+  } retention_state_type;
+
+typedef enum {
+    SWITCH_ERROR_STATE,
+    SWITCH_OFF_STATE,
+    SWITCH_FULL_ON_STATE,
+    SWITCH_PARTIAL_ON_STATE
+} SwitchStateType;
+
+typedef enum logic {
+    LOGICX =  1'bx,
+    LOGICZ = 1'bz,
+    LOGIC0 = 0,
+    LOGIC1 = 1
+} LogicType;
+
+typedef enum bit {
+    BIT0 = 1'b0,
+    BIT1 = 1'b1
+} BitType;
+
+typedef enum bit[2:0] {
+    UNMARKED_REINIT,
+    REINIT,
+    DONT_REINIT,
+    TRANS_REINIT,
+    TRANS_DONT_REINIT
+} ReinitType;
+
+typedef enum bit[2:0] {
+    CORRUPT_X,
+    CORRUPT_Z,
+    CORRUPT_1,
+    CORRUPT_0,
+    CORRUPT_01,
+    CORRUPT_01X,
+    CORRUPT_01XZ,
+    NO_CORRUPTION
+} CorruptionType;
+
+typedef enum bit[1:0] {
+    NO_CONTROL_ASSERT,
+    SUSPEND_ASSERT,
+    CONTINUE_ASSERT,
+    KILL_ASSERT
+} AssertControlType;
+
+typedef enum bit[2:0] {
+    UNSET_BEHAVIOR,
+    ENABLE,
+    SIMSTATE_ONLY,
+    PORT_CORR_ONLY,
+    DISABLE
+} SimstateBehaviorE;
+
+typedef enum bit[2:0] {
+   UPF_NORMAL, 
+   UPF_CORRUPT,
+   UPF_CORRUPT_ON_ACTIVITY, 
+   UPF_CORRUPT_ON_CHANGE, 
+   UPF_CORRUPT_STATE_ON_ACTIVITY,
+   UPF_CORRUPT_STATE_ON_CHANGE
+} UpfSimStateType;
+
+typedef enum bit[2:0] {
+    UNCONNECTED,
+    IMPLICIT_CONNECTION,
+    EXPLICIT_CONNECTION,
+    ALWAYS_ON,
+    POLICY_CONNECTION,
+    ATTRIBUTE_CONNECTION,
+    ALREADY_CONNECTED,
+    UNASSOCIATED_INSTANCE
+} ConnectionType;
+
+typedef enum bit[3:0] {
+    INVALID_CELL,
+    NORMAL_CELL,
+    MULTI_RAIL_CELL,
+    LEVEL_SHIFTER_CELL,
+    ISOLATION_CELL,
+    RETENTION_CELL,
+    POWER_SWITCH_CELL,
+    ALWAYS_ON_CELL,
+    CLOCK_GATING_CELL
+} CellType;
+
+typedef enum bit[10:0] {
+    VCT_UPF2HDL_UNDEF,
+    VCT_SV_TIED_HI,
+    VCT_SV_TIED_LO,
+    VCT_UPF_GNDZERO2SV_LOGIC,
+    VCT_UPF2SV_LOGIC,
+    VCT_UPF_GNDZERO2SV_LOGIC_PON2FON,
+    VCT_UPF2SV_LOGIC_PON2FON,
+    VCT_UPF_GNDZERO2SV_LOGIC_PON2OFF,
+    VCT_UPF2SV_LOGIC_PON2OFF,
+    VCT_UPF2SV_CUSTOM
+} Upf2SvVctType;
+
+typedef enum bit[10:0] {
+    VCT_HDL2UPF_UNDEF,
+    VCT_SV_LOGIC2UPF,
+    VCT_SV_LOGIC2UPF_GNDZERO,
+    VCT_SV_LOGIC2UPF_CUSTOM
+} Sv2UpfVctType;
+
+//This enum is 2 bit version of 32 bit state enum
+typedef enum bit[1:0] {
+    POW_OFF = 0,
+    POW_UNDETERMINED,
+    POW_PARTIAL_ON,
+    POW_FULL_ON
+} SupplyState;
+
+typedef enum {
+   SUPPLY_STATE_T,
+   SUPPLY_VOLTAGE_T,
+   SUPPLY_RANGE_T,
+   SUPPLY_TRIPLET_T
+} SupplyStateType;
+
+
+/* This enum needs to be in sync with upfim::LegacyPnmObjectKindE*/
+typedef enum {
+    UNKNOWNC,
+    POWER_DOMAINC,
+    GROUPC,
+    SUPPLY_SETC,
+    PSTC
+} LegacyPnmObjectKind ;
+
+
+typedef struct packed {
+   UPF::state   state;
+   int          min;
+   int          nom;
+   int          max;
+} supply_state_type;
+
+typedef struct packed {
+    bit                     powerUndeterminedInUndefinedState; // 32
+    bit                     realCorruption; // 31
+    bit[11:0]               randomSeed;              // 19-30
+    bit                     voltageBasedSupplyOn;      //18
+    bit                     logicExprDrivesSupplyExpr; // 17
+    bit                     undrivenSuppliesOn;      // 16
+    bit                     corruptIntegerToZero;    // 15
+    bit                     corruptRealToZero;       // 14
+    bit                     skipCorruptingVariables; // 13
+    bit                     skipCorruptingReals;     // 12
+    bit                     skipCorruptingIntegers;  // 11
+    CorruptionType          corruptionType;          // 10, 9, 8
+    bit                     reinit;                  // 7
+    AssertControlType       assertControlType;       // 6, 5
+    bit                     apfCompat;              // 4
+    bit                     transparent;            // 3
+    bit                     mvsim_msg_off;          // 2
+    bit                     regressMode;            // 1
+    bit                     partial_on_is_full_on;  // 0
+} design_config_type;
+
+typedef struct packed {
+    bit[14:0]               domainId;               // 16-31
+    bit[7:0]                randomSeed;             // 17-8
+    CorruptionType          corruptionType;          // 7, 6, 5
+    ReinitType              reinit;                 // 4, 3, 2
+    AssertControlType       assertControlType;     // 1, 0
+} domain_config_type;
+
+
+typedef struct packed {
+    logic                   pwell;                  
+    logic                   nwell;                  
+    logic                   ground;                 
+    logic                   power;                  
+} supply_set_mirror_type;
+
+typedef struct packed {
+    bit      csoc;        // 4
+    bit      csoa;        // 3
+    bit      coc;         // 2
+    bit      coa;         // 1
+    bit      corrupt;     // 0
+} domain_mirror_type;
+
+typedef struct packed {
+    supply_set_mirror_type   supplies;
+    logic                    enable;
+} isolation_mirror_type;
+
+typedef struct packed {
+      bit[31:0]               powerDomain;           // 32-63
+      bit[14:0]				  reservedBits;			 // 17-31
+      bit                     realCorruption;        // 16
+      bit                     pliWritesDisabled;     // 15
+      CorruptionType          corruptionType;        // 12, 13, 14
+      UpfSimStateType         simState;              // 9, 10, 11
+      bit                     groundOff;             // 8
+      bit                     powerOff;              // 7
+      bit                     boundaryInstance;      // 6
+      ReinitType              reinit;                // 5, 4, 3
+      AssertControlType       assertControlType ;    // 2, 1
+      bit                     assertSuspendState;    // 0
+  } upf_power_type;
+
+typedef struct packed {
+      bit[19:0]               hZone;                // 12-31
+      SimstateBehaviorE       simstateBehavior;     // 9, 12, 11
+      ReinitType              replay;               // 6, 7, 8
+      bit                     alwaysOnInstance;     // 5
+      bit                     hasNamedBlockReinit;  // 4
+      bit                     skipIntegerCorruption_;  // 3
+      bit                     bindInstance;         // 2
+      bit                     upfScope;             // 1
+      bit                     powerTop;             // 0
+  } hupf_power_type;
+
+typedef struct packed {
+      ConnectionType          connectionType;   // 31, 30, 29
+      Upf2SvVctType           vct;              // 28 - 18
+      SupplyState             supplyState;      // 17, 16
+      bit[15:0]               supplyNet;        // 15-0
+} upf_2_sv_pg_conn_type;
+
+typedef struct packed {
+      ConnectionType          connectionType;   // 31, 30, 29
+      Sv2UpfVctType           vct;              // 28 - 18
+      SupplyState             supplyState;      // 17, 16
+      bit[15:0]               supplyNet;        // 15-0
+} sv_2_upf_pg_conn_type;
+
+typedef struct packed {
+      bit[15:0]                 cellId;             //63-48
+      CellType                  cellType;           //47:44
+      Upf2SvVctType             upf2SvPowerVct;     //43:33
+      Upf2SvVctType             upf2SvGroundVct;    //32:22
+      Sv2UpfVctType             sv2UpfPowerVct;     //21:11
+      Sv2UpfVctType             sv2UpfGroundVct;    //10:0
+} cell_info_type;
+    
+  typedef enum {
+      UPF_LOW,
+      UPF_HIGH,
+      UPF_NEGEDGE,
+      UPF_POSEDGE
+  } upf_sense;
+
+  typedef enum {
+      MUTEX_CORRUPT_AUTO,
+      MUTEX_CORRUPT_NONE,
+      MUTEX_CORRUPT_NORMAL,
+      MUTEX_CORRUPT_RET,
+      MUTEX_CORRUPT_BOTH
+  } upf_mutex_corrupt;
+
+  typedef enum {
+      ASSERT_S_MUTEX,
+      ASSERT_R_MUTEX,
+      ASSERT_RS_MUTEX
+  } upf_mutex_type;
+
+  typedef enum {
+      INVALID_MSG_ID,
+      `include "lp_msg_table.svh"
+      LAST_MSG_ID
+  } MsgFormId;
+
+  typedef struct {
+      integer controlCount;
+      integer supplyCount;
+      integer ackCount;
+  } counterT;
+
+typedef struct packed {
+    bit coverStateBit;
+} CoverStateT;
+
+typedef struct packed {
+    bit entry;
+} DesignStateT;
+
+typedef struct packed {
+    bit entry;
+} PowerStateT;
+
+typedef struct packed {
+    int entry;
+} PowerIntStateT;
+
+typedef string PowerStrStateT;
+
+typedef struct packed {
+    bit[3:0] entry;
+} PowerBitStateT;
+
+function string upf_sense_to_str (upf_sense sense);
+case (sense)
+  UPF_LOW : return "low";
+  UPF_HIGH : return "high";
+  UPF_POSEDGE : return "posedge";
+  UPF_NEGEDGE : return "negedge";
+endcase
+endfunction
+
+function string upf_SwitchStateType_to_str (SwitchStateType stateType);
+case (stateType)
+  SWITCH_ERROR_STATE : return "ERROR";
+  SWITCH_OFF_STATE : return "OFF";
+  SWITCH_FULL_ON_STATE : return "ON";
+  SWITCH_PARTIAL_ON_STATE : return "PARTIAL_ON";
+endcase
+endfunction
+
+function string snps_upf_simstate_to_str(power_state_simstate sim_state);
+	  case (sim_state)
+		NORMAL 					    : return "NORMAL";
+		CORRUPT					    : return "CORRUPT";
+		CORRUPT_ON_ACTIVITY 	    : return "CORRUPT_ON_ACTIVITY";
+		CORRUPT_STATE_ON_CHANGE     : return "CORRUPT_STATE_ON_CHANGE";
+		CORRUPT_STATE_ON_ACTIVITY	: return "CORRUPT_STATE_ON_ACTIVITY";
+		CORRUPT_ON_CHANGE    	    : return "CORRUPT_ON_CHANGE";
+	  endcase
+endfunction
+
+function string snps_upf_realtoa(real snps_lp_real);
+  snps_upf_realtoa.realtoa(snps_lp_real);
+endfunction
+
+function string snps_upf_itoa(integer snps_lp_integer);
+  snps_upf_itoa.itoa(snps_lp_integer);
+endfunction
+
+function string snps_upf_logic_to_str(logic tmp);
+case (tmp)
+  1'b0: return "St0";
+  1'b1: return "St1";
+  default: begin
+   if(tmp === 1'bx)	return "StX";
+	else return "HiZ";
+	end
+endcase
+endfunction
+
+function string snps_upf_logic_to_str_opt(logic tmp);
+case (tmp)
+  1'b0: return "St0";
+  1'b1: return "St1";
+  default: return "HiZ";
+endcase
+endfunction
+
+virtual class C#(parameter WIDTH);
+    static function string snps_upf_logic_array_to_str(logic[0:WIDTH-1] tmp);
+	string s;
+	for (int i = 0; i <= WIDTH-1; i++) begin
+	    if (tmp[i] == 1'b0)
+		s = {s, "0"};
+	    else
+		s = {s, "1"};
+	end
+	return s;
+    endfunction
+endclass
+
+function string snps_upf_float_to_str(int voltage);
+case (voltage)
+  0: return "0.0";
+  1: return "1.0";
+  default: return "0.0";
+endcase
+endfunction
+
+function string snps_upf_bit_to_str(bit tmp);
+case (tmp)
+  1'b0: return "0";
+  1'b1: return "1";
+ endcase
+endfunction
+
+  function bit is_supply_off(bit partialOnIsFullOn, state netState);
+    is_supply_off = 1'b0;
+    if (netState == OFF)
+      is_supply_off = 1'b1;
+    else if ((partialOnIsFullOn != 1'b1) && (netState == PARTIAL_ON))
+      is_supply_off = 1'b1;
+  endfunction
+
+  function bit is_supply_on(bit partialOnIsFullOn, state netState);
+    is_supply_on = 1'b0;
+    if (netState == FULL_ON)
+      is_supply_on = 1'b1;
+    else if ((partialOnIsFullOn == 1'b1) && (netState == PARTIAL_ON))
+      is_supply_on = 1'b1;
+  endfunction
+
+  function supply_net_type psw_output_supply(supply_net_type inSupply, int outputVoltage, bit isPartialOnState); 
+      psw_output_supply = inSupply;
+      if (inSupply.voltage >= outputVoltage)
+          psw_output_supply.voltage = outputVoltage;
+      if ((inSupply.state == FULL_ON) && (isPartialOnState == 1'b1))
+          psw_output_supply.state   = PARTIAL_ON;
+  endfunction
+
+  (* iso_func *) function logic iso_func(logic in, logic iso_en, logic power, logic level);
+  logic out;
+  if(power === 1'bx || power === 1'b0) begin
+      out = 1'bx;
+  end
+  else if(iso_en === 1'bx)  begin
+      out = 1'bx;
+  end
+  else if(iso_en === 1'b1) begin
+      out = level;
+  end
+  else begin
+      out = in;
+  end
+  return out;
+  endfunction
+
+  (* level_shifter_func *) function logic level_shift(logic in, logic [1:0] level_shift_to);
+    logic out;
+    if(in == 1'b1) begin
+        casez(level_shift_to)
+            2'b10:    out = 1'b0;
+            2'b11:    out = 1'bx;
+            default:  out = in ;
+        endcase
+    end
+    else begin
+        out = in;
+    end
+    return out;
+    endfunction
+
+    function logic SV_TIED_HI(supply_net_type arg);
+        SV_TIED_HI = 1'b1;
+        case (arg.state)
+           UNDETERMINED:
+              SV_TIED_HI = 1'bx;
+           PARTIAL_ON:
+              SV_TIED_HI = 1'bx;
+           FULL_ON:
+              SV_TIED_HI = 1'b1;
+           OFF:
+              SV_TIED_HI = 1'bx;
+           default:
+              SV_TIED_HI = 1'bx;
+         endcase
+    endfunction
+
+    function logic SV_TIED_LO(supply_net_type arg);
+        SV_TIED_LO = 1'b0;
+        case (arg.state)
+           UNDETERMINED:
+              SV_TIED_LO = 1'bx;
+           PARTIAL_ON:
+              SV_TIED_LO = 1'bx;
+           FULL_ON:
+              SV_TIED_LO = 1'b0;
+           OFF:
+              SV_TIED_LO = 1'bx;
+           default:
+              SV_TIED_LO = 1'bx;
+         endcase
+    endfunction
+
+    function logic UPF2SV_LOGIC(supply_net_type arg);
+        UPF2SV_LOGIC = 1'b0;
+        case (arg.state)
+           UNDETERMINED:
+              UPF2SV_LOGIC = 1'bx;
+           PARTIAL_ON:
+              UPF2SV_LOGIC = 1'bx;
+           FULL_ON:
+              UPF2SV_LOGIC = 1'b1;
+           OFF:
+              UPF2SV_LOGIC = 1'b0;
+           default:
+              UPF2SV_LOGIC = 1'bx;
+         endcase
+    endfunction
+
+    function logic UPF_GNDZERO2SV_LOGIC(supply_net_type arg);
+        UPF_GNDZERO2SV_LOGIC = 1'b0;
+        case (arg.state)
+           UNDETERMINED:
+              UPF_GNDZERO2SV_LOGIC = 1'bx;
+           PARTIAL_ON:
+              UPF_GNDZERO2SV_LOGIC = 1'bx;
+           FULL_ON:
+              UPF_GNDZERO2SV_LOGIC = 1'b0;
+           OFF:
+              UPF_GNDZERO2SV_LOGIC = 1'b1;
+           default:
+              UPF_GNDZERO2SV_LOGIC = 1'bx;
+         endcase
+    endfunction
+
+    function logic UPF2SV_LOGIC_PON2FON(supply_net_type arg);
+        UPF2SV_LOGIC_PON2FON = 1'b0;
+        case (arg.state)
+           UNDETERMINED:
+              UPF2SV_LOGIC_PON2FON = 1'bx;
+           PARTIAL_ON:
+              UPF2SV_LOGIC_PON2FON = 1'b1;
+           FULL_ON:
+              UPF2SV_LOGIC_PON2FON = 1'b1;
+           OFF:
+              UPF2SV_LOGIC_PON2FON = 1'b0;
+           default:
+              UPF2SV_LOGIC_PON2FON = 1'bx;
+         endcase
+    endfunction
+
+    function logic UPF_GNDZERO2SV_LOGIC_PON2FON(supply_net_type arg);
+        UPF_GNDZERO2SV_LOGIC_PON2FON = 1'b0;
+        case (arg.state)
+           UNDETERMINED:
+              UPF_GNDZERO2SV_LOGIC_PON2FON = 1'bx;
+           PARTIAL_ON:
+              UPF_GNDZERO2SV_LOGIC_PON2FON = 1'b0;
+           FULL_ON:
+              UPF_GNDZERO2SV_LOGIC_PON2FON = 1'b0;
+           OFF:
+              UPF_GNDZERO2SV_LOGIC_PON2FON = 1'b1;
+           default:
+              UPF_GNDZERO2SV_LOGIC_PON2FON = 1'bx;
+         endcase
+    endfunction
+
+    function logic UPF2SV_LOGIC_PON2OFF(supply_net_type arg);
+        UPF2SV_LOGIC_PON2OFF = 1'b0;
+        case (arg.state)
+           UNDETERMINED:
+              UPF2SV_LOGIC_PON2OFF = 1'bx;
+           PARTIAL_ON:
+              UPF2SV_LOGIC_PON2OFF = 1'b0;
+           FULL_ON:
+              UPF2SV_LOGIC_PON2OFF = 1'b1;
+           OFF:
+              UPF2SV_LOGIC_PON2OFF = 1'b0;
+           default:
+              UPF2SV_LOGIC_PON2OFF = 1'bx;
+         endcase
+    endfunction
+
+    function logic UPF_GNDZERO2SV_LOGIC_PON2OFF(supply_net_type arg);
+        UPF_GNDZERO2SV_LOGIC_PON2OFF = 1'b0;
+        case (arg.state)
+           UNDETERMINED:
+              UPF_GNDZERO2SV_LOGIC_PON2OFF = 1'bx;
+           PARTIAL_ON:
+              UPF_GNDZERO2SV_LOGIC_PON2OFF = 1'b1;
+           FULL_ON:
+              UPF_GNDZERO2SV_LOGIC_PON2OFF = 1'b0;
+           OFF:
+              UPF_GNDZERO2SV_LOGIC_PON2OFF = 1'b1;
+           default:
+              UPF_GNDZERO2SV_LOGIC_PON2OFF = 1'bx;
+         endcase
+    endfunction
+
+
+    function supply_net_type SV_LOGIC2UPF(logic arg);
+      SV_LOGIC2UPF = {UNDETERMINED, 32'b0};
+      case (arg)
+         1'b1:
+           SV_LOGIC2UPF.state = FULL_ON;
+         1'b0:
+           SV_LOGIC2UPF.state = OFF;
+         1'bz:
+           SV_LOGIC2UPF.state = UNDETERMINED;
+         1'bx:
+           SV_LOGIC2UPF.state = UNDETERMINED;
+      endcase
+    endfunction
+
+    function supply_net_type SV_LOGIC2UPF_GNDZERO(logic arg);
+      SV_LOGIC2UPF_GNDZERO = {UNDETERMINED, 32'b0};
+      case (arg)
+         1'b1:
+           SV_LOGIC2UPF_GNDZERO.state = OFF;
+         1'b0:
+           SV_LOGIC2UPF_GNDZERO.state = FULL_ON;
+         1'bz:
+           SV_LOGIC2UPF_GNDZERO.state = UNDETERMINED;
+         1'bx:
+           SV_LOGIC2UPF_GNDZERO.state = UNDETERMINED;
+      endcase
+    endfunction
+
+    function supply_net_type SV_LOGIC2UPF_MD(logic arg);
+      SV_LOGIC2UPF_MD = {UNDETERMINED, 32'b0};
+      case (arg)
+         1'b1:
+           SV_LOGIC2UPF_MD.state = FULL_ON;
+         1'b0:
+           SV_LOGIC2UPF_MD.state = OFF;
+         1'bz:
+           SV_LOGIC2UPF_MD.state = OFF;
+         1'bx:
+           SV_LOGIC2UPF_MD.state = UNDETERMINED;
+      endcase
+    endfunction
+
+    function supply_net_type SV_LOGIC2UPF_GNDZERO_MD(logic arg);
+      SV_LOGIC2UPF_GNDZERO_MD = {UNDETERMINED, 32'b0};
+      case (arg)
+         1'b1:
+           SV_LOGIC2UPF_GNDZERO_MD.state = OFF;
+         1'b0:
+           SV_LOGIC2UPF_GNDZERO_MD.state = FULL_ON;
+         1'bz:
+           SV_LOGIC2UPF_GNDZERO_MD.state = OFF;
+         1'bx:
+           SV_LOGIC2UPF_GNDZERO_MD.state = UNDETERMINED;
+      endcase
+    endfunction
+
+    function supply_net_type SV_LOGIC2UPF_2S(logic arg);
+      SV_LOGIC2UPF_2S = {UNDETERMINED, 32'b0};
+      case (arg)
+         1'b1:
+           SV_LOGIC2UPF_2S.state = FULL_ON;
+         1'b0:
+           SV_LOGIC2UPF_2S.state = OFF;
+         1'bz:
+           SV_LOGIC2UPF_2S.state = OFF;
+         1'bx:
+           SV_LOGIC2UPF_2S.state = OFF;
+      endcase
+    endfunction
+
+    function supply_net_type SV_LOGIC2UPF_GNDZERO_2S(logic arg);
+      SV_LOGIC2UPF_GNDZERO_2S = {UNDETERMINED, 32'b0};
+      case (arg)
+         1'b1:
+           SV_LOGIC2UPF_GNDZERO_2S.state = OFF;
+         1'b0:
+           SV_LOGIC2UPF_GNDZERO_2S.state = FULL_ON;
+         1'bz:
+           SV_LOGIC2UPF_GNDZERO_2S.state = OFF;
+         1'bx:
+           SV_LOGIC2UPF_GNDZERO_2S.state = OFF;
+      endcase
+    endfunction
+
+    typedef enum {
+       VOLTAGE_DC,
+       VOLTAGE_A,
+       VOLTAGE_B,
+       VOLTAGE_AB
+    } voltage_resolve_type;
+    
+    localparam int conservative_simstate_lookup[6][6] =
+        '{
+            '{0, 1, 2, 3, 4, 5}, 
+            '{1, 1, 1, 1, 1, 1}, 
+            '{2, 1, 2, 2, 2, 2}, 
+            '{3, 1, 2, 3, 3, 3}, 
+            '{4, 1, 2, 3, 4, 4},
+            '{5, 1, 2, 3, 4, 5}
+        };
+
+    function automatic power_state_simstate simstate_lookup(input power_state_simstate a, input power_state_simstate b);
+      int stateA = int'(a);
+      int stateB = int'(b);
+      int state_lookup = conservative_simstate_lookup[stateA][stateB];
+      simstate_lookup =  power_state_simstate'(state_lookup);
+    endfunction
+
+    task resolve_parallel_legacy(input supply_net_type a, input supply_net_type b, output supply_net_type out);
+       out = '{UNDETERMINED, 0};
+       case (a.state)
+          OFF:
+            begin
+              case (b.state)
+                OFF:
+                  out = '{OFF, 0};
+                UNDETERMINED:
+                  out = '{UNDETERMINED, 0};
+                PARTIAL_ON,
+                FULL_ON:
+                  out = '{PARTIAL_ON, b.voltage};
+              endcase
+            end
+          UNDETERMINED:
+            out = '{UNDETERMINED, 0};
+          PARTIAL_ON:
+            begin
+              case (b.state)
+                OFF:
+                  out = a;
+                UNDETERMINED:
+                  out = '{UNDETERMINED, 0};
+                PARTIAL_ON,
+                FULL_ON:
+                  begin
+                    if (a.voltage == b.voltage)
+                       out = '{PARTIAL_ON, a.voltage};
+                    else 
+                       out = '{UNDETERMINED, 0};
+                  end
+              endcase
+            end
+          FULL_ON:
+            begin
+              case (b.state)
+                OFF:
+                  out = '{PARTIAL_ON, a.voltage};
+                UNDETERMINED:
+                  out = '{UNDETERMINED, 0};
+                PARTIAL_ON:
+                  begin
+                    if (a.voltage == b.voltage)
+                       out = '{PARTIAL_ON, a.voltage};
+                    else 
+                       out = '{UNDETERMINED, 0};
+                  end
+                FULL_ON:
+                  begin
+                    if (a.voltage == b.voltage)
+                       out = '{FULL_ON, a.voltage};
+                    else 
+                       out = '{UNDETERMINED, 0};
+                  end
+              endcase
+           end
+       endcase
+    endtask
+
+    task resolve_one_hot_legacy(input supply_net_type a, input supply_net_type b, output supply_net_type out);
+     out = '{UNDETERMINED, 0};
+       case (a.state)
+          OFF:
+            begin
+              case (b.state)
+                OFF:
+                  out = '{OFF, 0};
+                UNDETERMINED:
+                  out = '{UNDETERMINED, 0};
+                PARTIAL_ON,
+                FULL_ON:
+                  out = b;
+              endcase
+            end
+          UNDETERMINED:
+            out = '{UNDETERMINED, 0};
+          PARTIAL_ON:
+            begin
+              case (b.state)
+                OFF:
+                  out = a;
+                UNDETERMINED,
+                PARTIAL_ON,
+                FULL_ON:
+                  out = '{UNDETERMINED, 0};
+              endcase
+            end
+          FULL_ON:
+            begin
+              case (b.state)
+                OFF:
+                  out = a;
+                UNDETERMINED,
+                PARTIAL_ON,
+                FULL_ON:
+                  out = '{UNDETERMINED, 0};
+              endcase
+           end
+       endcase
+    endtask
+
+    function state fullOrPartOn (state a, state b);
+      if ((a == FULL_ON) || (b == FULL_ON))
+      return FULL_ON;
+      else
+      return PARTIAL_ON;
+    endfunction
+
+    task resolve_either(input supply_net_type a, input supply_net_type b, output supply_net_type out);
+        out = '{ (a.voltage == b.voltage) ? fullOrPartOn(a.state, b.state) : UNDETERMINED, (a.voltage == b.voltage) ? a.voltage : 0 };
+    endtask
+
+    task resolve_strong(input supply_net_type a, input supply_net_type b, output supply_net_type out);
+        out = '{ fullOrPartOn(a.state, b.state), (a.voltage > b.voltage) ? a.voltage : b.voltage };
+    endtask
+    task resolve_weak(input supply_net_type a, input supply_net_type b, output supply_net_type out);
+        out = '{ fullOrPartOn(a.state, b.state), (a.voltage > b.voltage) ? b.voltage : a.voltage };
+    endtask
+
+    task resolve_undetermined(input supply_net_type inp, output supply_net_type out);
+        if (inp.state == FULL_ON)
+            out = inp;
+        else
+	out = '{UNDETERMINED, 0};
+    endtask
+
+    task resolve_net(input supply_net_type a, input supply_net_type b, output supply_net_type out, 
+        input logic  resolveType);
+        if ((a.state != UNDETERMINED) && (b.state != UNDETERMINED)) begin
+          case (a.state)
+             OFF:
+               out = b;
+             PARTIAL_ON, FULL_ON:
+                 case (b.state)
+                   OFF:
+                       out = a;
+                   PARTIAL_ON, FULL_ON:
+		     case (resolveType)
+		         1'b0:
+		         resolve_weak(a, b, out);
+		         1'b1:
+		         resolve_strong(a, b, out);
+			 default:
+		         resolve_either(a, b, out);
+		     endcase
+                 endcase
+          endcase
+        end
+    else begin
+	if (resolveType === 1'b0) begin
+	    if (a.state == OFF) 
+	    begin
+	        out = b;
+	    end
+	    else if (b.state == OFF) begin
+	        out = a;
+	    end
+	    else if (a.state == UNDETERMINED) begin
+	        out = b;
+	    end
+	    else begin
+	        out = a;
+	    end
+	end
+	else begin
+        out = '{UNDETERMINED, 0};
+	end
+    end
+    endtask
+
+    /* Following DPI calls are for Plato-LPTB */
+    import "DPI-C" function void upf_update_power_switch_state (input int hid, input int ID, input string stateName);
+    import "DPI-C" function void upf_update_pst_state (int hid, int ID, input string stateName);
+    import "DPI-C" function void upf_update_group_state (int hid, int ID, input string stateName);
+    import "DPI-C" function void upf_update_pd_state (int hid, int ID, input string stateName);
+    import "DPI-C" function void upf_update_supply_source_state (int hid, int ID, input string stateName);
+    import "DPI-C" function void upf_update_supply_set_state (int hid, int ID, input string stateName);
+    import "DPI-C" function void upf_update_psw_ctrl_port(int hid, int pswID, input string portName, input logic value);
+    import "DPI-C" function void upf_update_psw_ack_port(int hid, int pswID, input string portName, input logic value);
+    import "DPI-C" function void upf_update_retention_save_signal(int hid, int retID, input logic value);
+    import "DPI-C" function void upf_update_retention_restore_signal(int hid, int retID, input logic value);
+    import "DPI-C" function void upf_update_isolation_signal(int hid, int isoID, input signalId, input logic value);
+
+    /* Added for PGNETLIST Flow */
+    import "DPI-C" context function void upf_register_supply_pad(int ssid);
+    import "DPI-C" context function void upf_get_supply_pad_snt(output supply_net_type pad);
+     
+
+    /* Following update_* calls cannot be made this parallel, because it updates the global information
+     * UPFIR, which can be read by any of the threads. These functions also
+     * update set of design signals using IP+offset and call propagate
+     * routines. The call graph dependency cannot be decided at compiletime, so
+     * the call graph will not be correct, thus we cannot push them thread
+     * safe.*/
+    import "DPI-C" function void upf_update_retention(input string ret_full_name, 
+                                                              input integer ret_index,  
+                                                              input bit [8:0] st, 
+                                                              upf_sense save, 
+                                                              upf_sense restore);
+    import "DPI-C" function void upf_update_isolation_enable(input int isoId,
+                                                              input logic enableVal,
+                                                              input logic senseMatched);
+    import "DPI-C" function void upf_update_isolation_enable_ler(input int isoId, input bit isTime0);
+    import "DPI-C" function void upf_update_isolation_async_set_reset_ler(input int isoId);
+    import "DPI-C" function void upf_update_isolation_power_off(input int isoId);
+    import "DPI-C" function void upf_update_isolation_ground_off(input int isoId);
+    import "DPI-C" function void upf_update_isolation_pwell_off(input int isoId);
+    import "DPI-C" function void upf_update_isolation_nwell_off(input int isoId);
+    import "DPI-C" function void upf_update_isolation(input int isoId, 
+                                                              input power_state_simstate simstate,
+                                                              input supply_net_type [0:7] power,
+                                                              input supply_net_type [0:7] ground,
+                                                              input supply_net_type [0:7] pwell,
+                                                              input supply_net_type [0:7] nwell,
+                                                              input logic [0:7] isolation_signal);
+    import "DPI-C" function void upf_update_isolation_async_set_reset(input int isoId, 
+                                                              input power_state_simstate simstate,
+                                                              input supply_net_type [0:7] power,
+                                                              input supply_net_type [0:7] ground,
+                                                              input supply_net_type [0:7] pwell,
+                                                              input supply_net_type [0:7] nwell,
+                                                              input logic [0:7] isolation_signal,
+                                                              input logic isolation_async_set_reset);
+    import "DPI-C" function void upf_update_power_domain_state(input int id, 
+                                                              input power_state_simstate upf_simstate,
+                                                              input supply_net_type power,
+                                                              input supply_net_type ground);
+    import "DPI-C" function int getCurSchedRegion();
+    import "DPI-C" function void upf_update_power_domain_state_ler(input int id);
+    import "DPI-C" function void upf_update_root_supply_driver(input int id, input supply_net_type simstate);
+    import "DPI-C" function void upf_update_supply_set(input int id, 
+                                                       input power_state_simstate simstate, 
+                                                       input supply_net_type power,
+                                                       input supply_net_type ground,
+                                                       input supply_net_type nwell,
+                                                       input supply_net_type pwell
+                                                       );
+
+    /* the following cannot be made thread safe as it uses context to get
+     * current scope IP, wherever it is called from */
+    import "DPI-C" context function void UpfGetPowerDomainName(output string name);
+    /* Need to access current scope IP in order to determine the instance-level retention policy applicable */
+    import "DPI-C" context function void UpfGetRetentionPolicy(output string name,input int id);
+    import "DPI-C" context function void UpfGetFileLineNo(output string name,output int lineno,input int did);
+    import "DPI-C" context function void UpfGetParentInstanceName(output string instName);
+    //This uses: svGetCallerInfo()
+    import "DPI-C" context function void lpMsgPrint(input int msgId, input string text);
+
+
+    /*TODO: make sure the call graph analysis considers the output variables in
+     * the following DPI alls and adds appropriate edge to the call graph */
+    import "DPI-C" function void upf_initialize_design_config(output design_config_type config_type, output bit initialized);
+    (* fgp_threadsafe *)
+    import "DPI-C" function void UpfGetPowerSwitchSignalName(output string name, input int stringType, input int switchId, input int index);
+    (* fgp_threadsafe *)
+    import "DPI-C" function void upf_initialize_switch_delay(input int id, output int switchDelay, output int onDelay);
+
+    /* Just reads the global data/UPFIR and returns the values, can be made
+     * thread safe */
+    (* fgp_threadsafe *)
+    import "DPI-C" function int upf_get_power_domain_has_timing_check(input int id);
+
+
+    /* The following cannot be made thread safe because they are updating the
+     * global database UPFIR/PNM variable/values */
+    import "DPI-C" function void upf_set_supply_set_state(input int id, input string state_name);
+
+
+    import "DPI-C" function void lpMsgReportInternal(input int msgId, bit encrypted);
+    import "DPI-C" function void lpMsgReportInternal1(input int msgId, bit encrypted, input string str1);
+    import "DPI-C" function void lpMsgReportInternal2(input int msgId, bit encrypted, input string str1, input string str2);
+    import "DPI-C" function void lpMsgReportInternal3(input int msgId, bit encrypted, input string str1, input string str2, input string str3);
+    import "DPI-C" function void lpMsgReportInternal4(input int msgId, bit encrypted, input string str1, input string str2, input string str3, input string str4);
+    import "DPI-C" function void lpMsgReportInternal5(input int msgId, bit encrypted, input string str1, input string str2, input string str3, input string str4, input string str5);
+    import "DPI-C" function void lpMsgReportInternal6(input int msgId, bit encrypted, input string str1, input string str2, input string str3, input string str4, input string str5, input string str6);
+    import "DPI-C" function void lpMsgReportInternal7(input int msgId, bit encrypted, input string str1, input string str2, input string str3, input string str4, input string str5, input string str6, input string str7);
+
+    import "DPI-C" function void lpMsgReportInternal8(input int msgId, bit encrypted, input string str1, input string str2, input string str3, input string str4, input string str5, input string str6, input string str7, input string str8);
+    import "DPI-C" function void lpMsgReportInternal9(input int msgId, bit encrypted, input string str1, input string str2, input string str3, input string str4, input string str5, input string str6, input string str7, input string str8, input string str9);
+
+    typedef enum {
+        UnknownComponentE,
+        PowerDomainTypeE,
+        IsolationStrategyTypeE,
+        RetentionStrategyTypeE
+    } PnmComponentTypeE;
+
+    import "DPI-C" function void lpMsgReportInternalWrapper(input int msgId, input int modType, int id);
+    import "DPI-C" function void lpMsgReportInternalWrapper1(input int msgId, input int modType, int id, input string str1);
+    import "DPI-C" function void lpMsgReportInternalWrapper2(input int msgId, input int modType, input int id, input string str1, input string str2);
+    import "DPI-C" function void lpMsgReportInternalWrapper3(input int msgId, input int modType, int id, input string str1, input string str2, input string str3);
+
+    import "DPI-C" function void lpMsgReportInternalAssertion2(input int msgId, input string str1, input int id);
+    import "DPI-C" function void lpMsgReportInternalAssertion3(input int msgId, input string str1, input string str2, input int id);
+    import "DPI-C" function void lpMsgReportInternalAssertion5(input int msgId, input string str0, input string str1, input string str2, input string str3, input int id);
+
+    import "DPI-C" function void lpMsgReport(input int msgId);
+    import "DPI-C" function void lpMsgReport1(input int msgId, input string str1);
+    import "DPI-C" function void lpMsgReport2(input int msgId, input string str1, input string str2);
+    import "DPI-C" function void lpMsgReport3(input int msgId, input string str1, input string str2, input string str3);
+    import "DPI-C" function void lpMsgReport4(input int msgId, input string str1, input string str2, input string str3, input string str4);
+    import "DPI-C" function void lpMsgReport5(input int msgId, input string str1, input string str2, input string str3, input string str4, input string str5);
+    import "DPI-C" function void lpMsgReport6(input int msgId, input string str1, input string str2, input string str3, input string str4, input string str5, input string str6);
+    import "DPI-C" function void lpMsgReport7(input int msgId, input string str1, input string str2, input string str3, input string str4, input string str5, input string str6, input string str7);
+    import "DPI-C" function void lpMsgReport8(input int msgId, input string str1, input string str2, input string str3, input string str4, input string str5, input string str6, input string str7, input string str8);
+    import "DPI-C" function void lpMsgReport9(input int msgId, input string str1, input string str2, input string str3, input string str4, input string str5, input string str6, input string str7, input string str8, input string str9);
+    import "DPI-C" function void upf_pnm_update_phase(upfPhaseE upf_pnm_phase);
+    import "DPI-C" function void upf_pnm_final();
+    export "DPI-C" function upf_pnm_initialize;
+
+    upfPhaseE upf_pnm_phase;
+
+    function void upf_pnm_initialize(); 
+        upf_pnm_phase = UPF_BUILD;
+    endfunction
+
+    function upfPhaseE upf_advance_phase(upfPhaseE phase); 
+        upf_advance_phase = phase;
+        if (phase != UPF_RUN) begin
+          upf_advance_phase = phase.next();
+        end
+    endfunction
+
+    // Following code will be added internally using vir transformations
+    //always @(upf_phase) begin 
+    //   upf_pnm_phase <= upf_advance_phase(upf_phase);
+    //   upf_pnm_update_phase(upf_phase);
+    // end
+       
+    //always @(upf_pnm_phase)
+    //   upf_phase <= upf_pnm_phase;
+
+    // final begin
+    //   upf_pnm_final();
+
+bit __snps_debug_real_vct_func__ = 1'b0;
+task turnOnOffDebugRealVctFunc(input bit b);
+begin
+    __snps_debug_real_vct_func__ = b;
+end
+endtask
+
+function real upf2realPowerVct(input UPF::supply_net_type inp);
+begin
+	real ret = 0.0;
+	ret = ((inp.state != FULL_ON) && (inp.state != PARTIAL_ON))?
+	      0.0:
+		  (inp.voltage < 100)? 0.0 : 
+		  UPF::get_supply_voltage(inp);
+
+    if (__snps_debug_real_vct_func__)
+       $display(" upf2realPowerVct SNT %d, %d==> real %g", inp.state, inp.voltage, ret);
+    return ret;
+end
+endfunction
+
+function real upf2realGroundVct(input UPF::supply_net_type inp);
+begin
+	real ret = 0.0;
+	ret = (inp.voltage < 100)?
+            0.0 :
+		    UPF::get_supply_voltage(inp);
+
+    if (__snps_debug_real_vct_func__)
+       $display(" upf2realGroundVct SNT %d, %d==> real %g", inp.state, inp.voltage, ret);
+    return ret;
+end
+endfunction
+
+function real upf2realAlwaysOnVct(input UPF::supply_net_type inp);
+begin
+	real ret = 0.0;
+	ret = UPF::get_supply_voltage(inp);
+
+    if (__snps_debug_real_vct_func__)
+       $display(" upf2realAlwaysOnVct SNT %d, %d==> real %g", inp.state, inp.voltage, ret);
+    return ret;
+end
+endfunction
+
+function UPF::supply_net_type real2upfPowerVct(input real inp);
+begin
+	UPF::supply_net_type snt = {UPF::OFF, 32'b0};
+	real uV = 0.0;
+	uV = inp * 1000000;
+
+	if ((uV > 100.0) || (uV < -100.0)) begin
+	    snt.state = UPF::FULL_ON;
+	    snt.voltage = uV;
+	end else begin
+	    snt.state = UPF::OFF;
+	    snt.voltage = 0;
+	end
+
+	if (__snps_debug_real_vct_func__) begin
+	        $display("real2upfPowerVct: inp==> %g , uV=%g", inp, uV);
+            $display("SNT==> %d %d", snt.state, snt.voltage);
+    end
+
+	return snt;
+end
+endfunction
+
+function UPF::supply_net_type real2upfGroundVct(input real inp);
+begin
+	UPF::supply_net_type snt = {UPF::OFF, 32'b0};
+	real uV = 0.0;
+	uV = inp * 1000000;
+
+	if (uV > 100) begin
+	    snt.state = UPF::OFF;
+	    snt.voltage = uV;
+	end else begin
+	    snt.state = UPF::FULL_ON;
+	    snt.voltage = 0;
+	end
+
+	if (__snps_debug_real_vct_func__) begin
+	        $display("real2upfGroundVct: inp==> %g , uV=%g", inp, uV);
+            $display("SNT==> %d %d", snt.state, snt.voltage);
+    end
+
+	return snt;
+end
+endfunction
+
+function UPF::supply_net_type real2upfAlwaysOnVct(input real inp);
+begin
+	UPF::supply_net_type snt = {UPF::FULL_ON, 32'b0};
+	real uV = 0.0;
+	uV = inp * 1000000;
+
+	snt.voltage = uV;
+
+	if (__snps_debug_real_vct_func__) begin
+	        $display("real2upfAlwaysOnVct: inp==> %g , uV=%g", inp, uV);
+            $display("SNT==> %d %d", snt.state, snt.voltage);
+    end
+
+	return snt;
+end
+endfunction
+
+endpackage : SNPS_UPF

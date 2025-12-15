@@ -1,0 +1,9 @@
+template odd_parity(en=1, clk, exp, msg = "assertion triggered" ,severity = %severity%, category = %category% ) : {
+
+   clock clk {
+      event ova_e_oparity :
+		 if en then
+			( (count(exp) % 2) == 1);
+   }
+   assert ova_c_odd_parity : check(ova_e_oparity, msg, severity, category);
+}

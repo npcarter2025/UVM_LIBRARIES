@@ -1,0 +1,12 @@
+
+module assert_implication (clk, reset_n, antecendent_expr, consequent_expr);
+  input clk, reset_n, antecendent_expr, consequent_expr;
+  parameter severity_level = 0;
+  parameter options = 0;
+  parameter msg="VIOLATION";
+
+parameter category = 0;
+
+//ova bind assert_implication #(severity_level, options, msg, category) (clk, reset_n, antecendent_expr, consequent_expr);
+
+endmodule

@@ -1,0 +1,9 @@
+template quiescent_state(en=1, clk, exp, fstate, eos_exp, 
+                         msg = "assertion triggered", severity = %severity%, category = %category%) : {
+   bool ova_b_eos_exp : eos_exp;
+   clock clk {
+      event ova_e_quiescent : if (en) then if (ova_b_eos_exp) then
+								 (exp === fstate);
+   }
+   assert ova_c_quiescent : check( ova_e_quiescent, msg,severity, category );
+}

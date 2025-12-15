@@ -1,0 +1,50 @@
+The source code for this C function was compiled without compiler flag "-g".
+In UCLI, type "help cbug -full" for more information.
+In DVE, type "help -ucli cbug -full" for more information.
+
+Compiler flag -g
+---
+C source code can be compiled with or without the compiler flag
+"-g". If you stop in a function compiled without, then there is no
+source code to display. Instead, CBug will print a message like
+
+  CBug: (W) Function Nabc_1 is compiled without -g.
+
+and show this file here.
+
+
+When does this happen?
+---
+There are several situations when that can happen. 
+* Your source code was compiled without the "-g" flag. Recompile
+  all C/C++ source file and re-build the simulation. Use the following
+  commands:
+    - gcc -g ... file.c ...
+    - syscan ... -cflags -g ... 
+    - vcs ... -cflags -g ...
+    - scs ... -cflags -g ...
+* You stepped into a system library functions like printf. Such functions
+  are generally compiled without -g. Do not step *into* such function,
+  instead use 'next' to step *over* these functions.
+* When you stop in C file (for example due to a breakpoint) and then
+  keep doing "next" or "step" then you will eventually step out of the C
+  function and step into the VCS or SystemC kernel code. This code is
+  compiled without -g flag.
+
+
+What can I do?
+---
+If stopped in VCS or SystemC kernel, Advance simulation to a point
+where you can see source code again.  Use one of the following
+commands:
+  * continue       to continue to next breakpoint
+  * next -end      to stop at the next HDL line or C breakpoint 
+                   (whatever comes first).
+  * set a breakpoint at a known location (e.g., just after the call 
+    of the function where you just stepped in.) and continue.
+
+If the function belongs to your source code (and not the VCS or
+SystemC kernel), then recompile all your source code as described
+above.
+
+

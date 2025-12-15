@@ -1,0 +1,67 @@
+/*
+
+assert_no_overflow
+
+assert_no_overflow checker ensures that the expr, from 'max' value 
+never goes to a value that is less than or equal to 'min' and 
+greater than 'max', at every posedge of the clock, clk.
+
+SYNTAX
+
+assert_no_overflow 
+   [#(severity_level, width, min, max, options, msg, category)] 
+   inst_name (clk, reset_n, expr);
+
+ARGUMENTS
+
+severity_level: Severity of the failure, default 0.
+
+width: Width of the monitored expression, expr. Default 1.
+
+min: Minimum value limit for the expr at clock tick t+1 when 
+     expr == max at clock tick 't' (This value is excluded from the 
+     acceptable range). Default 0.
+
+max: Maximum value limit for the expr at clock tick t+1  when 
+     expr == max at clock tick 't' (This value is included in the 
+     acceptable range). Default 1.
+
+options: Currently, the only supported option is options=1, which
+         defines the assertion is an assumption for formal tools.
+
+msg: Error message that will be printed when the assertion fires.
+
+category: Checker type, default 0.
+
+clk: Sampling clock of the checker.
+
+reset_n: Signal indicating completed initialization.
+
+expr: Expression being verified at the positive edge of clk.
+
+*/
+
+unit assert_no_overflow #(parameter integer severity_level=0,
+                                         width=1,
+                                         min=0,
+                                         max={32{1'b1}},
+                                         options=0;
+                       parameter string msg="VIOLATION";
+                       parameter integer category=0)
+                      (logic clk,
+                       logic reset_n,
+                       logic [width-1:0] expr);
+
+clock posedge clk {
+
+var [width-1:0] temp_max; init temp_max = max;
+
+event assert_no_overflow_e: if (reset_n && expr == temp_max) then 
+               #1 (expr > min && expr <= temp_max);
+
+} // clock posedge clk {
+
+assert assert_no_overflow: 
+         check(assert_no_overflow_e, msg, severity_level, category);
+
+endunit

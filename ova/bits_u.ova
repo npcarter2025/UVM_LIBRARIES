@@ -1,0 +1,132 @@
+/*
+
+ ova_bits
+
+ Ensures that the value of <exp> has between <min> and <max> number of
+ bits that are asserted or deasserted as indicated by the <deasserted>
+ flag.  
+
+ To specify a single number and not a range, use <min> == <max>.
+
+ If <deasserted> evaluates true, then the check is to ensure that the
+ specified number or range of bits in <exp> are 0.  Otherwise, the check 
+ is to ensure the specified number or range of bits in <exp> are 1.
+
+ Valid values of constant parameters:
+ <min>, <max> must be non-negative integers, <min> <= <max>.
+ This unit should not be used with <exp> that is one bit wide.
+
+0,$s/clock clk_edge/clock clk_edge/g 
+ Defaults:
+ <deasserted> = 0 meaning that the test is for bits set to 1.
+ <min> = <max> = 1. 
+
+ Failure modes:
+ Upon failure, if <deasserted> = 0 then the failing
+ expression reported by the assertion ova_c_bits will be
+   (!deasserted ||  ((min <= count(~exp)) && (count(~exp) <= max)))
+
+ and if <deasserted> = 1 then the reported failing expression will be
+   (!deasserted ||  ((min <= count(~exp)) && (count(~exp) <= max)))
+
+Coverage modes :
+
+Level_1 (bit 0 set in coverage_level) :
+
+ Cover cover_bits_exp_change indicates how many times exp changed
+ value.
+
+ Cover cover_bits indicates how many times the required behavior was
+ matched on a change of exp value.
+
+Level_3 (bit 2 set in coverage_level) :
+
+ Cover cover_max_bits_asserted indicates how many times the max number
+ of bits was (de)asserted on a change of exp value.
+
+ Cover cover_min_bits_asserted indicates how many times the min number
+ of bits was (de)asserted on a change of exp value.
+
+ Covers cover_bits_asserted[i] indicate how many times bit exp[i] was
+ (de)asserted on a change of exp value.
+
+Example:
+
+The following examples ensure that state is one cold by counting the
+bits that are deasserted. Coverage Levels 1 and 3 are enabled in the
+unit instance.
+
+bind module dut : ova_bits one_cold
+  #(1, 1, 1, 8, 1, "Too many cold bits.", , ,5)
+ cold_inst_name (rst_n, clk, state);
+
+*/
+
+
+`ifdef OVA_COV_GLOBAL_ENABLE
+`else
+`define OVA_COV_GLOBAL_ENABLE 1
+`endif
+`include "bits.ova"
+
+unit ova_bits #( parameter integer min=1, max=1, deasserted=0, exp_bw=2,
+							  edge_expr = 0;
+			parameter string msg = "assertion triggered" ;
+			parameter integer severity = %severity%, 
+                        category =%category%,
+                        coverage_level=`OVA_COV_GLOBAL_ENABLE)
+			( logic en, logic clk, logic [exp_bw-1:0] exp);
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+
+
+   bits(en, clk_edge, exp, min, max, deasserted,
+                        msg,severity, category );
+
+
+`ifdef OVA_COVER_ON
+  clock clk_edge {
+    event cover_bits_exp_change :
+      en && ( exp != past(exp));
+    for( g=1; g== coverage_level[0]; g=g+1) {
+      event cover_bits : 
+        en && cover_bits_exp_change &&
+        (!deasserted ||  ((min <= count(~exp)) && (count(~exp) <= max))) &&
+        (deasserted || ((min <= count(exp)) && (count(exp) <= max)));
+    }
+    for( g=1; g== coverage_level[2]; g=g+1) {
+      for( i=0; i<exp_bw; i=i+1) { 
+        event cover_bits_asserted[i] : 
+         cover_bits_exp_change && exp[i] == 1'b0;    
+      }
+      event cover_max_bits_asserted : 
+        en && cover_bits_exp_change &&
+        (!deasserted || (count(~exp) == max)) &&
+        (deasserted || (count(exp) == max));
+      event cover_min_bits_asserted : 
+        en && cover_bits_exp_change &&
+        (!deasserted || (count(~exp) == min)) &&
+        (deasserted || (count(exp) == min));
+    }
+  }
+  for( g=1; g== coverage_level[0]; g=g+1) {
+    cover rvmSEQ__1cover_bits_exp_change :
+      ( cover_bits_exp_change , , severity, category);
+    cover rvmSEQ__1cover_bits : 
+      ( cover_bits, , severity, category);
+  }
+  for( g=1; g== coverage_level[2]; g=g+1) {
+    cover rvmLIMIT3cover_max_bits_asserted : 
+      ( cover_max_bits_asserted, , severity, category);
+    cover rvmLIMIT3cover_min_bits_asserted : 
+      ( cover_min_bits_asserted, , severity, category);
+    for( i=0; i<exp_bw; i=i+1) { 
+      cover rvmMGBIT3bits_asserted[i] :
+        ( cover_bits_asserted[i] , , severity, category); 
+    }
+  }
+`endif
+endunit
+

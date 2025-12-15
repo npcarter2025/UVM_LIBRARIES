@@ -1,0 +1,108 @@
+#include "ral_env.vrh"
+
+#ifndef RAL_TB_ENV
+#define RAL_TB_ENV tb_env
+#endif
+
+
+program reg_access
+{
+
+   rvm_log log = new("Reg Access", "Test");
+   RAL_TB_ENV env = new;
+
+   vmm_ral_block_or_sys ral_model;
+   vmm_ral_reg regs[*];
+
+   ral_model = env.ral.get_model();
+   if (ral_model == null) {
+      rvm_fatal(log, "No RAL abstraction model was specified");
+   }
+
+   env.reset_dut_t();
+   ral_model.reset();
+
+   // Iterate over all registers, checking accesses
+   ral_model.get_registers(regs);
+   foreach (regs, i) {
+      string domains[*];
+
+      // Can only deal with registers with backdoor access
+      if (regs[i].get_backdoor() == null) {
+         rvm_warning(log, psprintf("Register \"%s\" does not have a backdoor mechanism available",
+                                   regs[i].get_fullname()));
+         continue;
+      }
+
+      // Registers may be accessible from multiple physical interfaces (domains)
+      regs[i].get_domains(domains);
+
+      // Cannot test access if register contains OTHER fields
+      {
+         vmm_ral_field fields[*];
+         bit skip = 0;
+
+         regs[i].get_fields(fields);
+         
+         foreach (fields, j) {
+            foreach (domains, k) {
+               if (fields[j].get_access(domains[k]) == vmm_ral::RO) {
+                  rvm_warning(log, psprintf("Register \"%s\" has RO bits",
+                                            regs[i].get_fullname()));
+                  skip = 1;
+                  break;
+               }
+               if (fields[j].get_access(domains[k]) >= vmm_ral::OTHER) {
+                  rvm_warning(log, psprintf("Register \"%s\" has OTHER or USER bits",
+                                            regs[i].get_fullname()));
+                  skip = 1;
+                  break;
+               }
+            }
+            if (skip) break;
+         }
+         if (skip) continue;
+      }
+
+      // Access each register:
+      // - Write complement of reset value via front door
+      // - Read value via backdoor and compare against mirror
+      // - Write reset value via backdoor
+      // - Read via front door and compare against mirror
+      foreach (domains, j) {
+         vmm_rw::status_e status;
+         bit [VMM_RAL_DATA_WIDTH-1:0] v, exp;
+      
+         rvm_note(log, psprintf("Verifying access of register %s in domain \"%s\"...",
+                                regs[i].get_fullname(), domains[j]));
+
+         v = regs[i].get();
+
+         status = regs[i].write_t(~v, vmm_ral::BFM, domains[j]);
+         if (status != vmm_rw::IS_OK) {
+            rvm_error(log, psprintf("Status was %s when writing \"%s\" through domain \"%s\".",
+                                    status, regs[i].get_fullname(), domains[j]));
+         }
+
+         status = regs[i].mirror_t(vmm_ral::VERB, vmm_ral::BACKDOOR);
+         if (status != vmm_rw::IS_OK) {
+            rvm_error(log, psprintf("Status was %s when reading reset value of register \"%s\" through backdoor.",
+                                    status, regs[i].get_fullname()));
+         }
+
+         status = regs[i].write_t(v, vmm_ral::BACKDOOR, domains[j]);
+         if (status != vmm_rw::IS_OK) {
+            rvm_error(log, psprintf("Status was %s when writing \"%s\" through backdoor.",
+                                    status, regs[i].get_fullname()));
+         }
+
+         status = regs[i].mirror_t(vmm_ral::VERB, vmm_ral::BFM, domains[j]);
+         if (status != vmm_rw::IS_OK) {
+            rvm_error(log, psprintf("Status was %s when reading reset value of register \"%s\" through domain \"%s\".",
+                                    status, regs[i].get_fullname(), domains[j]));
+         }
+      }
+   }
+   
+   env.log.report();
+}

@@ -1,0 +1,56 @@
+Install notes for UVM-SystemC with VCS
+======================================
+
+To install UVM-SystemC with VCS, do the following steps:
+
+1. Set VCS:
+     set the VCS_HOME variable
+     Examples:
+       With bash:
+       % export VCS_HOME=/path/to/vcs_install
+
+       With csh:
+       % setenv VCS_HOME /path/to/vcs_install
+
+2. Setup VG GNU Package:
+     set the VG_GNU_PACKAGE variable to the right location
+     Examples:
+       With bash:
+       % export VG_GNU_PACKAGE=/path/to/vg_gnu_package_install
+
+       With csh:
+       % setenv VG_GNU_PACKAGE /path/to/vg_gnu_package_install
+
+3. Setup gcc provided by VG GNU Package:
+     Examples:
+       If you are using bash and want to use gcc 6 to compile UVM-SystemC:
+       % source $VG_GNU_PACKAGE/source_me_gcc6.sh
+
+       If you are using csh and want to use gcc 7 to compile UVM-SystemC:
+       % source $VG_GNU_PACKAGE/source_me_gcc7.csh
+
+4. Get the UVM-SystemC tarball from Accellera:
+     It can be dowloaded from:
+     https://www.accellera.org/images/downloads/drafts-review/uvm-systemc-1.0-beta2.tar.gz
+ 
+5. Untar the UVM-SystemC tarball:
+     % tar xfz uvm-systemc-1.0-beta2.tar.gz
+ 
+6. Setup UVM-SystemC compilation for VCS:
+     The 'configure' script provided with UVM-SystemC must be called with the right SystemC and compiler versions.
+     Examples:
+       To compile a 64-bit version of UVM-SystemC for SystemC 2.3.2 and gcc 7
+       % cd uvm-systemc-1.0-beta2
+       % mkdir objdir
+       % cd objdir
+       % ../configure --prefix=/path/to/UVMSystemC_install --with-systemc=$VCS_HOME/etc/systemc/accellera_install/systemc232-gcc7 LDFLAGS="-pthread"
+
+       To compile a 32-bit version of UVM-SystemC for SystemC 2.3.2 and gcc 6
+       % cd uvm-systemc-1.0-beta2
+       % mkdir objdir
+       % cd objdir
+       % ../configure --prefix=/path/to/UVMSystemC_install --with-systemc=$VCS_HOME/etc/systemc/accellera_install/systemc232-gcc6 --target=i386-pc-linux-gnu LDFLAGS="-pthread -m32" CFLAGS="-m32" CXXFLAGS="-m32"
+
+7. Compile and install:
+     % make
+     % make install

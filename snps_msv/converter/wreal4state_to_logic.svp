@@ -1,0 +1,18 @@
+module wreal4state_to_logic
+import snps_msv_nettype_pkg::*; 
+(input wreal4state inp, output  oup);
+  parameter real Hi=5.0;
+  parameter real Lo=0.0;
+  parameter real X=`wrealXState;
+  parameter real Z=`wrealZState;
+`protected
+5LI]AgTEAZA#4XL1MU.:+C&1=BcJg:5\_MbBQGK)#S5,+F)P;AF_4)(0gKU43^/6
+];E[[bO;BVVf(8c4?E7G396e/gZYXTM+J2K2;A.&K(8;0f=;#<ETM?0GSGNfP.:T
+LY1agGA4>L[4:7X@c8WJ4EC;:+26YZ[.9cC1Re^=TGLIR.D>:5K696/,+\_\>4W>
+-8I?W_K[5YCT.=-:\J(CZLfU86Dg;I&M3C\R<=@a&(1.4KJIOF83M&37&-G<[f@c
+KVbX(K0bI>93&O8&Ebc8QHTQSI33Y9O1W+HV]Q6LD,G3103bH]LYYUB#@>9UC4=f
+A7R@P<(<AU3.^;P-eSQYA^TQ6$
+`endprotected
+
+endmodule
+

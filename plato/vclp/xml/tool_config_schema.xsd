@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+
+  <xs:simpleType name="SupportedE">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="NO"/>
+      <xs:enumeration value="YES"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:complexType name="LintConstraintT">
+    <xs:attribute name="value" type="xs:string" use="required"/>
+    <xs:attribute name="disallow_for_lint" type="xs:string"/>
+    <xs:attribute name="allow_for_lint" type="xs:string"/>
+    <xs:attribute name="script_file_id" type="xs:string"/>
+    <xs:attribute name="script_line" type="xs:string"/>
+  </xs:complexType>
+
+  <xs:complexType name="OptionValueT">
+    <xs:sequence>
+      <xs:element name="default_value" minOccurs="0" maxOccurs="1" type="xs:string"/>
+      <xs:element name="one_of" minOccurs="0" maxOccurs="unbounded" type="xs:string"/>
+      <xs:element name="lint_constraint" minOccurs="0" maxOccurs="unbounded" type="LintConstraintT"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="OptionT">
+    <xs:sequence>
+      <xs:element name="value" minOccurs="0" maxOccurs="1" type="OptionValueT"/>
+    </xs:sequence>
+    <xs:attribute name="name" type="xs:string" use="required"/>
+    <xs:attribute name="is_supported" type="xs:boolean"/>
+    <xs:attribute name="not_supported_with_error_severity" type="xs:boolean"/>
+    <xs:attribute name="silent_ignore" type="xs:boolean"/>
+    <xs:attribute name="ignore" type="xs:boolean"/>
+    <xs:attribute name="supported_from" type="xs:string"/>
+    <xs:attribute name="disallow_for_lint" type="xs:string"/>
+    <xs:attribute name="allow_for_lint" type="xs:string"/>
+    <xs:attribute name="script_file_id" type="xs:string"/>
+    <xs:attribute name="script_line" type="xs:string"/>
+  </xs:complexType>
+
+  <xs:simpleType name="SeverityE">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="Info"/>
+      <xs:enumeration value="Note"/>
+      <xs:enumeration value="Warning"/>
+      <xs:enumeration value="Error"/>
+      <xs:enumeration value="Fatal"/>
+    </xs:restriction>
+  </xs:simpleType> 
+
+  <xs:complexType name="CommandT">
+    <xs:sequence>
+      <xs:element name="option" minOccurs="0" maxOccurs="unbounded" type="OptionT"/>
+    </xs:sequence>
+    <xs:attribute name="name" type="xs:string" use="required"/>
+    <xs:attribute name="is_supported" type="xs:boolean"/>
+    <xs:attribute name="silent_ignore" type="xs:boolean"/>
+    <xs:attribute name="ignore" type="xs:boolean"/>
+    <xs:attribute name="supported_from" type="xs:string"/>
+    <xs:attribute name="ignore_under_config" type="xs:string"/>
+    <xs:attribute name="disallow_for_lint" type="xs:string"/>
+    <xs:attribute name="script_file_id" type="xs:string"/>
+    <xs:attribute name="script_line" type="xs:string"/>
+    <xs:attribute name="user_severity" type="SeverityE"/>
+    <xs:attribute name="is_suppressed" type="xs:boolean"/>
+  </xs:complexType>
+
+  <xs:complexType name="ArgConditionT">
+    <xs:attribute name="name" type="xs:string" use="required"/>
+    <xs:attribute name="condition" type="xs:string"/>
+    <xs:attribute name="user_severity" type="SeverityE"/>
+    <xs:attribute name="is_suppressed" type="xs:boolean"/>
+  </xs:complexType>
+
+  <xs:complexType name="ScriptT">
+    <xs:attribute name="id" type="xs:string" use="required"/>
+    <xs:attribute name="name" type="xs:string"/>
+  </xs:complexType>
+
+  <xs:complexType name="DisallowLoadUpfVersionT">
+    <xs:attribute name="parent_version" type="xs:string" use="required"/>
+    <xs:attribute name="child_version" type="xs:string"/>
+    <xs:attribute name="script_file_id" type="xs:string"/>
+    <xs:attribute name="script_line" type="xs:string"/>
+    <xs:attribute name="severity" type="xs:string"/>
+  </xs:complexType>
+
+  <xs:complexType name="ParserT">
+    <xs:sequence>
+      <xs:element name="script" type="ScriptT" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="command" type="CommandT" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="disallow_load_upf_version" type="DisallowLoadUpfVersionT" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attribute name="language" type="xs:string" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="MsgArgT">
+    <xs:attribute name="name" type="xs:string" use="required"/>
+    <xs:attribute name="user_name" type="xs:string" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="MessageConfigT">
+    <xs:sequence>
+      <xs:element name="arg" minOccurs="0" maxOccurs="unbounded" type="MsgArgT"/>
+      <xs:element name="command" type="CommandT" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="arg_condition" type="ArgConditionT" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attribute name="msg_tag" type="xs:string" use="required"/>
+    <xs:attribute name="user_tag" type="xs:string"/>
+    <xs:attribute name="user_severity" type="SeverityE"/>
+    <xs:attribute name="disable" type="xs:boolean"/>
+    <xs:attribute name="suppressed_inside_sam_scope" type="xs:boolean"/>
+  </xs:complexType>
+
+  <xs:complexType name="MessagesConfigT">
+    <xs:sequence>
+      <xs:element name="message" minOccurs="1" maxOccurs="unbounded" type="MessageConfigT"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="ToolConfigT">
+    <xs:sequence>
+      <xs:element name="parser" type="ParserT" minOccurs="0" maxOccurs="1"/>
+      <xs:element name="messages" type="MessagesConfigT" minOccurs="0" maxOccurs="1"/>
+    </xs:sequence>
+    <xs:attribute name="toolname" type="xs:string" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="ToolProfileT">
+    <xs:sequence>
+      <xs:element name="parser" type="ParserT" minOccurs="1" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attribute name="toolname" type="xs:string" use="required"/>
+  </xs:complexType>
+
+  <xs:element name="tool_config" type="ToolConfigT"/>
+  <xs:element name="tool_profile" type="ToolProfileT"/>
+  <xs:element name="snps_lint_check" type="ToolProfileT"/>
+
+</xs:schema>

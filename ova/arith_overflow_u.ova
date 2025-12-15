@@ -1,0 +1,59 @@
+/*
+ ova_arith_overflow
+
+ Ensure that value of exp will not overflow the range of target.
+ I.e., if at least one the upper bits of <exp> that 
+ are over and above the range of <target> is 1 then this means
+ that overflow occured.
+
+ Assumptions:
+ Unsigned values only.
+ The target and exp parameters are vectors of descending range where
+ the msb is the left most bit. 
+
+ Valid values of constant parameters:
+ For the unit to have meaning, <target_bw> must have a value less
+ than <exp_bw> and both must be > 0.
+ The <exp> is assumed to have the size [exp_bw-1  :0] and <target>
+ the size of [target_bw-1 : 0].
+ 
+ Defaults:
+ target = 0 since the actual signal is not used, only its width 
+ <target_bw> it does not have to be specified in this version of 
+ the unit.
+
+ Failure modes:
+ assertion ova_c_arith_oflow will fail when the upper bits over
+ <target_bw> are not 0. The reported failing expression will be
+   (|exp[(exp_bw-1):(target_bw)] == 0)
+
+ For example:
+ arith_overflow #(8, 10)(enable, clk, 0, source_sig);
+ will report
+   (|source_sig[10:9] == 0)
+ as the failing expression which means that the reduction OR over the
+ two MSB bits over the 8:0 bits in <exp> are not all 0.
+*/
+
+`include "arith_overflow.ova"
+
+unit ova_arith_overflow #( 
+					 parameter integer target_bw = 1, exp_bw = 2,
+									   edge_expr = 0;
+					 parameter string msg = "assertion triggered" ;
+					 parameter integer severity = %severity%, category = %category% 
+					 )
+					 (  
+					 logic en, 
+					 logic clk, 
+					 logic [target_bw-1:0] target, 
+					 logic [exp_bw-1:0] exp
+					 );
+
+// determine which sampling clk_edge to use
+   edge_select(edge_expr, clk);
+
+   arith_overflow(en, clk_edge, target, target_bw, exp, exp_bw,
+                        msg,severity, category  ) ;
+
+endunit

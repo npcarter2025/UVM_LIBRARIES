@@ -1,0 +1,20 @@
+module logic_to_v_wire_sum
+import snps_msv_nettype_pkg::*; 
+(input inp, output v_wire_sum oup);
+  parameter real Hi=5.0;
+  parameter real Lo=0.0;
+  parameter real X=`wrealXState;
+  parameter real Z=`wrealZState;
+`protected
+-e2K:B()9;D?#9O:F]IUS0,K6LJ38R3SCSd^=I2KZ)@#0<TI0>X+4):X4Z/:>F7=
+f>]VS9:5SDca5O6\/O8L4W,?7TZPIFHDEM#)F@Z3=e7B#Le[=;P(7^BfE1E=B\fb
+P/Y-&d?A/+^_ARENOa/.YIF[0E2YCMcBZZKN(Ff>&aV0f?[7b8(0S\..[KBWHPT6
+UJe.1b46<0KYW>Q@Id&5Da\()aA+8?)f;=V:TQ.XVaTN)1V&SU<I@IL+)PC#GGe&
+/Z#(X:M]FHKdXG[5T-[&gIa;=H,T8#^Q&0SZ#Y<^T^XKd(K_^:O_=J;COI[]9cNJ
+Q5QVIOHCFM(K(.)JB;YVZS))6LT<=dH_fW;6RdRb884OZFaF2OD+2\<,A<aSV&85
+3#Q^5a[cBCfAe4Ydf:C0ag_QP12cAJ:ecfG4Q(g6602QCKN;-bO[K=HDQeb&bVJb
++9[T+fR11_O>Af>)HW=;A9_Q2$
+`endprotected
+
+endmodule
+

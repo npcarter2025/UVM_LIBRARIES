@@ -1,0 +1,29 @@
+#!/usr/bin/perl
+
+# Sync to VCS's import flow
+chdir("verilog/ams");
+
+# novas_constants.vams
+system("ln -s novas_constants.vams const.va");
+system("ln -s novas_constants.vams constant.va");
+system("ln -s novas_constants.vams constants.va");
+system("ln -s novas_constants.vams const.vams");
+system("ln -s novas_constants.vams constant.vams");
+system("ln -s novas_constants.vams constants.vams");
+system("ln -s novas_constants.vams constant.h");
+system("ln -s novas_constants.vams constants.h");
+
+# novas_disciplines.vams
+system("ln -s novas_disciplines.vams discipline.va");
+system("ln -s novas_disciplines.vams disciplines.va");
+system("ln -s novas_disciplines.vams discipline.vams");
+system("ln -s novas_disciplines.vams disciplines.vams");
+system("ln -s novas_disciplines.vams discipline.h");
+system("ln -s novas_disciplines.vams disciplines.h");
+system("ln -s novas_disciplines.vams standard.vams");
+system("ln -s novas_disciplines.vams standard.va");
+system("ln -s novas_disciplines.vams std.va");
+
+# novas_driver_access.vams
+system("ln -s novas_driver_access.vams driver_access.vams");
+

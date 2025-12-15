@@ -1,0 +1,10 @@
+This directory contains a modified version of the Python pretty
+printers for the GNU C++ Standard library.
+All the files are covered by the GNU General Public License.
+
+All modifications in the source code files are marked with "modified
+by Synopsys" and a date. Please contact Synopsys Inc to obtain a
+complete copy of original the source files or download them from Gnu at
+https://github.com/gcc-mirror/gcc/tree/master/libstdc%2B%2B-v3/python
+and add our modified files.
+

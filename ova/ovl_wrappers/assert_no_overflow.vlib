@@ -1,0 +1,17 @@
+module assert_no_overflow (clk, reset_n, test_expr);
+  parameter severity_level = 0;
+  parameter width=1;
+  parameter min=0;
+  parameter max= ((1<<width)-1);
+  parameter options = 0;
+  parameter msg="VIOLATION";
+  input clk, reset_n;
+  input [width-1:0] test_expr;
+
+parameter category = 0;
+
+//ova bind assert_no_overflow #(severity_level,  width, min, max, options,  msg, category) (clk, reset_n, test_expr);
+
+
+
+endmodule

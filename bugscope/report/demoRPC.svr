@@ -1,0 +1,819 @@
+#!/usr/bin/env python
+
+import xmlrpclib
+from SimpleXMLRPCServer import SimpleXMLRPCServer
+from SimpleXMLRPCServer import SimpleXMLRPCRequestHandler
+
+import time
+import subprocess
+
+class RequestHandler(SimpleXMLRPCRequestHandler):
+    def do_OPTIONS(self):
+        self.send_response(200)
+        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+        self.send_header("Access-Control-Allow-Headers", "Origin, X-Requested-With, Content-Type, Accept" )
+        self.end_headers()
+
+    def end_headers(self):
+        self.send_header('Access-Control-Allow-Origin', '*')
+        SimpleXMLRPCRequestHandler.end_headers(self)
+        
+server = SimpleXMLRPCServer(("localhost", 7890), requestHandler=RequestHandler)
+
+round_counter = 1;
+# @root>page>title is the string next to LOGO in page
+def rpc_pr_getXml_pageInfo():
+    global round_counter
+    print 'client getting page_info... round counter: ', round_counter
+    round = ("4" if round_counter < 5 else "5")
+    print 'client getting page_info... round: ', round
+    round_counter = (round_counter + 1)
+
+    return '''
+<root>
+    <page title='Progressive App Report' />
+    <round max="''' + round + '''" />
+</root>
+    '''
+# @return: module list in letf navigation
+# @root>module>param_key, only need the first parameter key of the module, for auto-open the page
+# @root>module>param_key should be global unique
+def rpc_pr_getXml_navModules():
+    global round_counter
+    return '''
+<root>
+    <module name="top" param_key="param_key0" />
+    <module name="dut" param_key="param_key1" />''' + ("" if round_counter < 6 else '''
+    <module name="reader" param_key="param_key1" />
+    <module name="writer" param_key="param_key1" />
+    ''') + '''
+</root>
+        '''
+
+# @return: parameters list of the same module
+# @root>param>key should be a global unique
+def rpc_pr_getXml_paramsOfModule(module):
+    return '''
+<root>
+    <param key='param_key0' val='null' />
+    <param key='param_key1' val='MAX=32' />
+</root>
+    '''
+
+# @return: data to render the plot of @param_key, based on lv-selected
+# @lv_selLX is boolean, true or false
+# @root>data>curr_cov_pct should be in [0,1], 'null' for no coverage data
+# @root>data>accu_cov_pct should be in [0,1], 'null' for no coverage data
+# @root>data>x_ticks can be any string
+def rpc_pr_getXml_plot(param_key, lv_selL0, lv_selL1, lv_selL2):
+    global round_counter
+    if param_key == 'param_key0':
+        return '''
+<root>
+    <param val="null" >
+        <data round="1" x_ticks="Week-1 (#Test 10)" NewProp="0"  C2NC="0"  Violated="0" 
+            curr_cov_pct="10.1" accu_cov_pct="20.12" curr_unreachable_cov="10" accu_unreachable_cov="20"/>
+
+        <data round="2" x_ticks="Week-2 (#Test 15)" NewProp="''' + ("2" if lv_selL0 else "1") +  '''" C2NC="0"   Violated="1" 
+            curr_cov_pct="0"   accu_cov_pct="30.12" curr_unreachable_cov="11" accu_unreachable_cov="20"/>
+
+        <data round="3" x_ticks="Week-3 (#Test 25)" NewProp="1" C2NC="1"   Violated="1" 
+            curr_cov_pct="20.2" accu_cov_pct="null" curr_unreachable_cov="12" accu_unreachable_cov="20"/>
+
+        <data round="4" x_ticks="Week-4 (#Test 35)" NewProp="1" C2NC="''' + ("2" if lv_selL1 else "0") +  '''"   Violated="0" 
+            curr_cov_pct="null" accu_cov_pct="60.12" curr_unreachable_cov="13" accu_unreachable_cov="20"/> ''' + ("" if round_counter < 5 else '''
+
+        <data round="5" x_ticks="Week-5 (#Test 45)" NewProp="''' + ("0" if lv_selL2 else "1") +  '''" C2NC="1"  Violated="0"  
+            curr_cov_pct="50.5" accu_cov_pct="70.12" curr_unreachable_cov="14" accu_unreachable_cov="20"/> 
+        ''') + '''
+    </param>
+</root>
+    '''
+    else:
+        return '''
+<root>
+    <param val="MAX=32" >
+        <data round="1" x_ticks="Week-1 (#Test 10)" NewProp="10''' + ("0" if lv_selL0 else "") +  '''"  C2NC="0"  Violated="0" 
+            curr_cov_pct="null" accu_cov_pct="10.12" curr_unreachable_cov="10" accu_unreachable_cov="20"/>
+
+        <data round="2" x_ticks="Week-2 (#Test 15)" NewProp="0"  C2NC="30"   Violated="5" 
+            curr_cov_pct="10.2" accu_cov_pct="20.12"  curr_unreachable_cov="11" accu_unreachable_cov="20"/>
+
+        <data round="3" x_ticks="Week-3 (#Test 25)" NewProp="15" C2NC="45"   Violated="0" 
+            curr_cov_pct="30"   accu_cov_pct="40.12"  curr_unreachable_cov="12" accu_unreachable_cov="20"/>
+        
+        <data round="4" x_ticks="Week-4 (#Test 35)" NewProp="10''' + ("0" if lv_selL1 else "") +  '''" C2NC="40"   Violated="2" 
+            curr_cov_pct="50.3" accu_cov_pct="60.12" curr_unreachable_cov="13" accu_unreachable_cov="20"/> ''' + ("" if round_counter < 5 else '''
+        
+        <data round="5" x_ticks="Week-5 (#Test 45)" NewProp="80" C2NC="10''' + ("0" if lv_selL2 else "") +  '''"   Violated="1" 
+            curr_cov_pct="null" accu_cov_pct="90.12" curr_unreachable_cov="14" accu_unreachable_cov="20"/>
+        ''') + '''
+    </param>
+</root>
+    '''
+
+# @return: data in pop-up window, prop-review-flow, based on lv-selected
+# @lv_selLX is boolean, true or false
+# @root>rounds>sel_ticks can be any string
+# @root>rtl>file is only need in latest round(classification round)
+# @root>props>prop>expr_cov, empty string means no coverage format of the prop
+# @root>props>prop>classification, can be "Assert", "Cover", "Unclassified"
+# @root>props>prop>severity, can be "High", "Low", "Ignore", "Unknown"
+# @root>props>prop>lv, can be "L0", "L1", "L2"
+def rpc_pr_getXml_plotProp(param_key, round, lv_selL0, lv_selL1, lv_selL2):
+    global round_counter
+    return '''
+<root>
+    <rounds>
+        <valid round="1" sel_ticks="Week-1" />
+        <valid round="4" sel_ticks="Week-4" />''' + ("" if round_counter < 5 else '''
+        <valid round="5" sel_ticks="Week-5" />''') + '''
+    </rounds>
+    <types>
+        <ty tag="T0"  str="manual" />
+        <ty tag="T1"  str="toggle coverage" />
+        <ty tag="T2"  str="conditional coverage" />
+        <ty tag="T3"  str="expression coverage" />
+        <ty tag="T4"  str="cross conditions in CNF formula" />
+        <ty tag="T5"  str="data coverage" />
+        <ty tag="T6"  str="constant" />
+        <ty tag="T7"  str="constrained constant lvalue" />
+        <ty tag="T8"  str="constrained constant rvalue" />
+        <ty tag="T9"  str="arith boundary" />
+        <ty tag="T10" str="coding/layout" />
+        <ty tag="T11" str="ineffective assignment" />
+        <ty tag="T12" str="value range" />
+        <ty tag="T13" str="always on edge" />
+        <ty tag="T14" str="bits count" />
+        <ty tag="T15" str="implicit functional coverage" />
+        <ty tag="T16" str="priority testing on ITE" />
+        <ty tag="T17" str="general assumption" />
+        <ty tag="T18" str="state machine" />
+        <ty tag="T19" str="counter" />
+        <ty tag="T20" str="interleave(handshake) protocol" />
+        <ty tag="T21" str="hold_until(handshake) protocol" />
+        <ty tag="T22" str="#(cycles) at 1(high) are equal" />
+    </types>
+    <module name="top" param_val="null" />
+    <rtl file="/tmp/rtl.v" />
+    <props>
+        <prop prop_key="prop_key0" expr="en0 |-> read" expr_cov="cov_en0 |-> read" classification="Cover" severity="High"
+              clock="posedge:clk" reset="high:async:rst" legend="NewProp" lv="L0" ty="T0">
+              <comment>1
+2
+3</comment>
+        </prop>
+
+        <prop prop_key="prop_key1" expr="en1 |-> read" expr_cov="" classification="Assert" severity="Low"
+              clock="posedge:clock" reset="high:async:reset" legend="C2NC" lv="L0" ty="T1">
+              <comment>4</comment>
+        </prop>
+
+        <prop prop_key="prop_key2" expr="en2 |-> read" expr_cov="cov_en2 |-> read" classification="Cover" severity="Ignore"
+              clock="posedge:clk" reset="high:async:rst" legend="NewProp" lv="L0" ty="T2">
+              <comment></comment>
+        </prop>
+
+        <prop prop_key="prop_key3" expr="en3 |-> read" expr_cov="cov_en3 |-> read" classification="Assert" severity="High"
+              clock="posedge:clk" reset="high:async:rst" legend="C2NC" lv="L0" ty="T0">
+              <comment>5</comment>
+        </prop>
+
+        <prop prop_key="prop_key4" expr="en4 |-> read" expr_cov="cov_en4 |-> read" classification="Cover" severity="Unknown"
+              clock="posedge:clk" reset="high:async:rst" legend="Violated" lv="L1" ty="T3">
+              <comment></comment>
+        </prop>
+
+        <prop prop_key="prop_key5" expr="en5 |-> read" expr_cov="cov_en5 |-> read" classification="Assert" severity="High"
+              clock="posedge:clock" reset="high:async:reset" legend="C2NC" lv="L1" ty="T3">
+              <comment>6</comment>
+        </prop>
+
+        <prop prop_key="prop_key6" expr="en6 |-> read" expr_cov="cov_en6 |-> read" classification="Cover" severity="High"
+              clock="posedge:clk" reset="high:async:rst" legend="NewProp" lv="L2" ty="T0">
+              <comment></comment>
+        </prop>
+
+        <prop prop_key="prop_key7" expr="en7 |-> read" expr_cov="cov_en7 |-> read" classification="Assert" severity="Unknown"
+              clock="posedge:clk" reset="high:async:rst" legend="C2NC" lv="L2" ty="T1">
+              <comment></comment>
+        </prop>
+
+        <prop prop_key="prop_key8" expr="en8 |-> read" expr_cov="cov_en8 |-> read" classification="Cover" severity="High"
+              clock="posedge:clk" reset="high:async:rst" legend="NewProp" lv="L0" ty="T2">
+              <comment>This
+is
+multi line
+comment</comment>
+        </prop>
+
+        <prop prop_key="prop_key9" expr="en9 |-> read" expr_cov="" classification="Assert" severity="Low"
+              clock="posedge:clock" reset="high:async:reset" legend="C2NC" lv="L0" ty="T0">
+              <comment></comment>
+        </prop>
+
+        <prop prop_key="prop_key10" expr="en10 |-> read" expr_cov="cov_en10 |-> read" classification="Assert" severity="Ignore"
+              clock="posedge:clk" reset="high:async:rst" legend="NewProp" lv="L0" ty="T0">
+              <comment></comment>
+        </prop>
+
+        <prop prop_key="prop_key11" expr="en11 |-> read" expr_cov="cov_en11 |-> read" classification="Assert" severity="Unknown"
+              clock="posedge:clk" reset="high:async:rst" legend="C2NC" lv="L0" ty="T2">
+              <comment></comment>
+        </prop>
+
+        <prop prop_key="prop_key12" expr="en12 |-> read" expr_cov="cov_en12 |-> read" classification="Cover" severity="Ignore"
+              clock="posedge:clk" reset="high:async:rst" legend="Violated" lv="L1" ty="T2">
+              <comment>single line comment</comment>
+        </prop>
+
+        <prop prop_key="prop_key13" expr="en13 |-> read" expr_cov="cov_en13 |-> read" classification="Assert" severity="High"
+              clock="posedge:clock" reset="high:async:reset" legend="C2NC" lv="L1" ty="T3">
+              <comment></comment>
+        </prop>
+
+        <prop prop_key="prop_key14" expr="en14 |-> read" expr_cov="cov_en14 |-> read" classification="Cover" severity="High"
+              clock="posedge:clk" reset="high:async:rst" legend="NewProp" lv="L2" ty="T2">
+              <comment>This
+is multi line
+comment</comment>
+        </prop>
+
+        <prop prop_key="prop_key15" expr="en15 |-> read" expr_cov="cov_en15 |-> read" classification="Assert" severity="Low"
+              clock="posedge:clk" reset="high:async:rst" legend="C2NC" lv="L2" ty="T3">
+              <comment></comment>
+        </prop>
+
+        <prop prop_key="prop_key16" expr="en16 |-> read" expr_cov="cov_en16 |-> read" classification="Cover" severity="Unknown"
+              clock="posedge:clk" reset="high:async:rst" legend="NewProp" lv="L0" ty="T0">
+              <comment></comment>
+        </prop>
+
+        <prop prop_key="prop_key17" expr="en17 |-> read" expr_cov="cov_en17 |-> read" classification="Assert" severity="High"
+              clock="posedge:clk" reset="high:async:rst" legend="C2NC" lv="L0" ty="T0">
+              <comment></comment>
+        </prop>
+
+        <prop prop_key="prop_key18" expr="en18 |-> read" expr_cov="cov_en18 |-> read" classification="Cover" severity="Ignore"
+              clock="posedge:clk" reset="high:async:rst" legend="Violated" lv="L1" ty="T1">
+              <comment></comment>
+        </prop>
+
+        <prop prop_key="prop_key19" expr="en19 |-> read" expr_cov="cov_en19 |-> read" classification="Assert" severity="High"
+              clock="posedge:clock" reset="high:async:reset" legend="C2NC" lv="L1" ty="T0">
+              <comment></comment>
+        </prop>
+
+        <prop prop_key="prop_key20" expr="en20 |-> read" expr_cov="cov_en20 |-> read" classification="Cover" severity="High"
+              clock="posedge:clk" reset="high:async:rst" legend="NewProp" lv="L2" ty="T0">
+              <comment></comment>
+        </prop>
+
+        <prop prop_key="prop_key21" expr="en21 |-> read" expr_cov="cov_en21 |-> read" classification="Assert" severity="Low"
+              clock="posedge:clk" reset="high:async:rst" legend="C2NC" lv="L2" ty="T0">
+              <comment></comment>
+        </prop>
+
+        <prop prop_key="prop_key22" expr="en22 |-> read" expr_cov="cov_en22 |-> read" classification="Assert" severity="Low"
+              clock="posedge:clk" reset="high:async:rst" legend="C2NC" lv="L2" ty="T3">
+              <comment></comment>
+        </prop>
+
+        <prop prop_key="prop_key23" expr="en23 |-> read" expr_cov="cov_en23 |-> read" classification="Cover" severity="Ignore"
+              clock="posedge:clk" reset="high:async:rst" legend="NewProp" lv="L0" ty="T3">
+              <comment></comment>
+        </prop>
+
+        <prop prop_key="prop_key24" expr="en24 |-> read" expr_cov="cov_en24 |-> read" classification="Assert" severity="High"
+              clock="posedge:clk" reset="high:async:rst" legend="C2NC" lv="L0" ty="T3">
+              <comment></comment>
+        </prop>
+
+        <prop prop_key="prop_key25" expr="en25 |-> read" expr_cov="cov_en25 |-> read" classification="Cover" severity="Ignore"
+              clock="posedge:clk" reset="high:async:rst" legend="Violated" lv="L1" ty="T1">
+              <comment></comment>
+        </prop>
+
+        <prop prop_key="prop_key26" expr="en26 |-> read" expr_cov="cov_en26 |-> read" classification="Assert" severity="High"
+              clock="posedge:clock" reset="high:async:reset" legend="C2NC" lv="L1" ty="T2">
+              <comment></comment>
+        </prop>
+
+        <prop prop_key="prop_key27" expr="en27 |-> read" expr_cov="cov_en27 |-> read" classification="Cover" severity="High"
+              clock="posedge:clk" reset="high:async:rst" legend="NewProp" lv="L2" ty="T0">
+              <comment></comment>
+        </prop>
+
+        <prop prop_key="prop_key28" expr="en28 |-> read" expr_cov="cov_en28 |-> read" classification="Assert" severity="Low"
+              clock="posedge:clk" reset="high:async:rst" legend="C2NC" lv="L2" ty="T2">
+              <comment></comment>
+        </prop>
+
+        <prop prop_key="prop_key29" expr="en29 |-> read" expr_cov="cov_en29 |-> read" classification="Assert" severity="Low"
+              clock="posedge:clk" reset="high:async:rst" legend="C2NC" lv="L2" ty="T1">
+              <comment></comment>
+        </prop>
+    </props>
+</root>
+    '''
+
+
+# @return: decription of the prop
+def rpc_pr_getXml_description(prop_key, param_key, clk, rst, round):
+    return '''
+<root>
+    <description>-
+  type: toggle coverage
+  prop: EnableCnt == 1'h1
+  loca: |
+    - /tmp/demo/BugScope-5_4_0/examples/Ethernet/RTL/eth_macstatus.v(313)
+    - /tmp/demo/BugScope-5_4_0/examples/Ethernet/RTL/eth_macstatus.v(316)
+  desc: the 1-bit variable never changed
+  trigger report:
+    snapshot:
+      ndb  : /tmp/demo/BugScope-ReferenceDesign-5_4_1/methodology/IpVeriMgmt_BugscopeProgressive/design_async_fifo/sim/vcs/sim_ndbs/11226_14feb5eef49b_1427799764.ndb
+      inst : tb.FIFO.read_if
+      vals :
+              asff_rden asff_empt 
+        1175s 1'h1      1'h1      
+    total trigger#: 77
+    witness test list: |
+      - /tmp/demo/BugScope-ReferenceDesign-5_4_1/methodology/IpVeriMgmt_BugscopeProgressive/design_async_fifo/sim/vcs/sim_ndbs/11226_14feb5eef49b_1427799764.ndb
+      - /tmp/demo/BugScope-ReferenceDesign-5_4_1/methodology/IpVeriMgmt_BugscopeProgressive/design_async_fifo/sim/vcs/sim_ndbs/14569_14feb5eef49b_1427799875.ndb
+      - /tmp/demo/BugScope-ReferenceDesign-5_4_1/methodology/IpVeriMgmt_BugscopeProgressive/design_async_fifo/sim/vcs/sim_ndbs/6162_14feb5eef49b_1427799590.ndb
+      - /tmp/demo/BugScope-ReferenceDesign-5_4_1/methodology/IpVeriMgmt_BugscopeProgressive/design_async_fifo/sim/vcs/sim_ndbs/7424_14feb5eef49b_1427799633.ndb
+      - /tmp/demo/BugScope-ReferenceDesign-5_4_1/methodology/IpVeriMgmt_BugscopeProgressive/design_async_fifo/sim/vcs/sim_ndbs/14569_14feb5eef49b_XXXXXXXXXX.ndb
+  X-value trigger report:
+    snapshot:
+      ndb  : /tmp/demo/BugScope-ReferenceDesign-5_4_1/methodology/IpVeriMgmt_BugscopeProgressive/design_async_fifo/sim/vcs/sim_ndbs/14569_14feb5eef49b_1427799875.ndb
+      inst : tb.FIFO.read_if
+      vals :
+            asff_rden asff_empt 
+        10s 1'hx      1'h1      
+    total trigger#: 9
+    witness test list: |
+      - /tmp/demo/BugScope-ReferenceDesign-5_4_1/methodology/IpVeriMgmt_BugscopeProgressive/design_async_fifo/sim/vcs/sim_ndbs/14569_14feb5eef49b_1427799875.ndb
+      - /tmp/demo/BugScope-ReferenceDesign-5_4_1/methodology/IpVeriMgmt_BugscopeProgressive/design_async_fifo/sim/vcs/sim_ndbs/14569_14feb5eef49b_XXXXXXXXXX.ndb
+</description>
+</root>
+    '''
+
+# @return: sva of the prop
+# @classification can be 'Assert', 'Cover', or 'Unclassified'
+def rpc_pr_getXml_sva(prop_key, param_key, clk, rst, round, classification):
+    return '''
+<root>
+    <sva>bind eth_macstatus
+bugscope_hookup_assert_module #(.Tp(Tp)) bugscope_hookup_assert_inst(
+    .MRxClk(MRxClk),
+    .Reset(Reset),
+    .RxStateSFD(RxStateSFD)
+);</sva>
+</root>
+    '''
+
+
+# @return: client don't care the content of returned xml
+# <root round="2">
+#     <prop severity="Low"  classification="Unclassified" prop_key="prop_key1">
+#         <comment></comment>
+#     </prop>
+#     <prop severity="High" classification="Unclassified" prop_key="prop_key3">
+#         <comment></comment>
+#     </prop>
+# </root>
+# ...
+def rpc_pr_getXml_save(xml_format_string):
+#    print xml_format_string
+#    raise ValueError("SaveError");
+    return "<root ret='success'></root>"
+
+# @return: client don't care the content of returned xml
+def rpc_pr_getXml_explictExit():
+    print "exit"
+    return "<root ret='success'></root>"
+
+# @return: client don't care the content of returned xml
+# @file is string, @line is string
+def rpc_utilOpenFile(file, line):
+    print file
+    print line
+    subprocess.Popen("gvim " + file + " +" + line, shell=True)
+    return "<root ret='success'></root>"
+
+
+
+
+# @return: data to render the plot of summary, based on lv-selected
+# @lv_selLX is boolean, true or false
+# @root>data>curr_cov_pct should be in [0,1], 'null' for no coverage data
+# @root>data>accu_cov_pct should be in [0,1], 'null' for no coverage data
+# @root>data>x_ticks can be any string
+def rpc_pr_getXml_plotSummary(lv_selL0, lv_selL1, lv_selL2):
+    global round_counter
+    return '''
+<root>
+    <data round="1" x_ticks="Week-1 (#Test 10)" NewProp="10"  C2NC="10"  Violated="0" 
+        curr_cov_pct="11.11" accu_cov_pct="15.22" curr_unreachable_cov="10" accu_unreachable_cov="20"/>
+
+    <data round="2" x_ticks="Week-2 (#Test 15)" NewProp="30''' + ("0" if lv_selL0 else "") +  '''" C2NC="10"   Violated="0" 
+        curr_cov_pct="0"   accu_cov_pct="null" curr_unreachable_cov="11" accu_unreachable_cov="20"/>
+
+    <data round="3" x_ticks="Week-3 (#Test 25)" NewProp="15" C2NC="25"   Violated="12" 
+        curr_cov_pct="33.33" accu_cov_pct="40.12" curr_unreachable_cov="12" accu_unreachable_cov="20"/>
+
+    <data round="4" x_ticks="Week-4 (#Test 35)" NewProp="20" C2NC="40''' + ("0" if lv_selL1 else "") +  '''"   Violated="3" 
+        curr_cov_pct="null" accu_cov_pct="80.88" curr_unreachable_cov="13" accu_unreachable_cov="20"/>''' + ("" if round_counter < 5 else '''
+
+    <data round="5" x_ticks="Week-5 (#Test 45)" NewProp="10''' + ("0" if lv_selL2 else "") +  '''" C2NC="20"  Violated="12"  
+        curr_cov_pct="50.00" accu_cov_pct="100" curr_unreachable_cov="14" accu_unreachable_cov="20"/>
+    ''') + '''
+</root>
+    '''
+
+
+# @return: data in pop-up window, summary, prop-review-flow, based on lv-selected
+# @lv_selLX is boolean, true or false
+# @root>modules>LEGEND: 'null' for no data
+def rpc_pr_getXml_plotSummaryPropData(round, lv_selL0, lv_selL1, lv_selL2):
+    global round_counter
+    return '''
+<root>
+    <rounds>
+        <valid round="1" sel_ticks="Week-1" />
+        <valid round="4" sel_ticks="Week-4" />''' + ("" if round_counter < 5 else '''
+        <valid round="5" sel_ticks="Week-5" />''') + '''
+    </rounds>
+    <types>
+        <ty tag="T0"  str="manual" />
+        <ty tag="T1"  str="toggle coverage" />
+        <ty tag="T2"  str="conditional coverage" />
+        <ty tag="T3"  str="expression coverage" />
+        <ty tag="T4"  str="cross conditions in CNF formula" />
+        <ty tag="T5"  str="data coverage" />
+        <ty tag="T6"  str="constant" />
+        <ty tag="T7"  str="constrained constant lvalue" />
+        <ty tag="T8"  str="constrained constant rvalue" />
+        <ty tag="T9"  str="arith boundary" />
+        <ty tag="T10" str="coding/layout" />
+        <ty tag="T11" str="ineffective assignment" />
+        <ty tag="T12" str="value range" />
+        <ty tag="T13" str="always on edge" />
+        <ty tag="T14" str="bits count" />
+        <ty tag="T15" str="implicit functional coverage" />
+        <ty tag="T16" str="priority testing on ITE" />
+        <ty tag="T17" str="general assumption" />
+        <ty tag="T18" str="state machine" />
+        <ty tag="T19" str="counter" />
+        <ty tag="T20" str="interleave(handshake) protocol" />
+        <ty tag="T21" str="hold_until(handshake) protocol" />
+        <ty tag="T22" str="#(cycles) at 1(high) are equal" />
+    </types>
+    <modules>
+        <module name="top"    param_key="param_key0" param_val="null"   NewProp="0"    C2NC="20"   Violated="12"   T0="0"    T1="2"  T2="8"    T3="null" 
+        T4="1" T5="2" T6="3" T7="4" T8="5" T9="5" T10="4" T11="3" T12="2" T13="1" T14="9" T15="8" T16="7" T17="6" T18="5" T19="4" T20="3" T21="2" T22="1" />
+        <module name="dut"    param_key="param_key1" param_val="MAX=32768" NewProp="20"   C2NC="7"    Violated="2"    T0="4"    T1="12" T2="null" T3="2"  
+        T4="1" T5="2" T6="3" T7="4" T8="5" T9="5" T10="4" T11="3" T12="2" T13="1" T14="9" T15="8" T16="7" T17="6" T18="5" T19="4" T20="3" T21="2" T22="1" />
+        <module name="write"  param_key="param_key0" param_val="null"   NewProp="null" C2NC="null" Violated="null" T0="6"    T1="0"  T2="28"   T3="5" 
+        T4="1" T5="2" T6="3" T7="4" T8="5" T9="5" T10="4" T11="3" T12="2" T13="1" T14="9" T15="8" T16="7" T17="6" T18="5" T19="4" T20="3" T21="2" T22="1" />
+        <module name="reader" param_key="param_key1" param_val="MAX=32" NewProp="40"   C2NC="2"    Violated="8"    T0="null" T1="32" T2="81"   T3="12" 
+        T4="1" T5="2" T6="3" T7="4" T8="5" T9="5" T10="4" T11="3" T12="2" T13="1" T14="9" T15="8" T16="7" T17="6" T18="5" T19="4" T20="3" T21="2" T22="1" />
+    </modules>
+</root>
+    '''
+
+
+
+# @return: data in pop-up window, current-cc-flow
+# @root>rounds>sel_ticks can be any string
+def rpc_pr_getXml_ccPropCurr(param_key, round):
+    global round_counter
+    return '''
+<root>
+    <rounds>
+        <valid round="1" sel_ticks="Week-1" />
+        <valid round="4" sel_ticks="Week-4" />''' + ("" if round_counter < 5 else '''
+        <valid round="5" sel_ticks="Week-5" />''') + '''
+    </rounds>
+    <module name="top" param_val="MAX=128" rtl_file="/tmp/rtl.v" />
+    <props>
+        <prop prop_key="prop_key0" expr="en0 |-> read" clock="posedge:clk" reset="high:async:rst" type="COVERED" location="20" />
+
+        <prop prop_key="prop_key1" expr="en1 |-> read" clock="posedge:clock" reset="high:async:reset" type="UNCOVERED" location="32" />
+
+        <prop prop_key="prop_key2" expr="en2 |-> read" clock="posedge:clk" reset="high:async:rst" type="COVERED" location="4" />
+
+        <prop prop_key="prop_key3" expr="en3 |-> read" clock="posedge:clk" reset="high:async:rst" type="UNREACHABLE" location="12" />
+
+        <prop prop_key="prop_key4" expr="en4 |-> read" clock="posedge:clk" reset="high:async:rst" type="COVERED" location="88" />
+
+        <prop prop_key="prop_key5" expr="en5 |-> read" clock="posedge:clock" reset="high:async:reset" type="UNREACHABLE" location="32" />
+
+        <prop prop_key="prop_key6" expr="en6 |-> read" clock="posedge:clk" reset="high:async:rst" type="UNCOVERED" location="42" />
+
+        <prop prop_key="prop_key7" expr="en7 |-> read" clock="posedge:clk" reset="high:async:rst" type="UNCOVERED" location="28" />
+
+        <prop prop_key="prop_key10" expr="en0 |-> read" clock="posedge:clk" reset="high:async:rst" type="COVERED" location="20" />
+
+        <prop prop_key="prop_key11" expr="en1 |-> read" clock="posedge:clock" reset="high:async:reset" type="UNCOVERED" location="32" />
+
+        <prop prop_key="prop_key12" expr="en2 |-> read" clock="posedge:clk" reset="high:async:rst" type="COVERED" location="4" />
+
+        <prop prop_key="prop_key13" expr="en3 |-> read" clock="posedge:clk" reset="high:async:rst" type="UNREACHABLE" location="12" />
+
+        <prop prop_key="prop_key14" expr="en4 |-> read" clock="posedge:clk" reset="high:async:rst" type="COVERED" location="88" />
+
+        <prop prop_key="prop_key15" expr="en5 |-> read" clock="posedge:clock" reset="high:async:reset" type="UNREACHABLE" location="32" />
+
+        <prop prop_key="prop_key16" expr="en6 |-> read" clock="posedge:clk" reset="high:async:rst" type="UNCOVERED" location="42" />
+
+        <prop prop_key="prop_key17" expr="en7 |-> read" clock="posedge:clk" reset="high:async:rst" type="UNCOVERED" location="28" />
+
+        <prop prop_key="prop_key20" expr="en0 |-> read" clock="posedge:clk" reset="high:async:rst" type="COVERED" location="20" />
+
+        <prop prop_key="prop_key21" expr="en1 |-> read" clock="posedge:clock" reset="high:async:reset" type="UNCOVERED" location="32" />
+
+        <prop prop_key="prop_key22" expr="en2 |-> read" clock="posedge:clk" reset="high:async:rst" type="COVERED" location="4" />
+
+        <prop prop_key="prop_key23" expr="en3 |-> read" clock="posedge:clk" reset="high:async:rst" type="UNREACHABLE" location="12" />
+
+        <prop prop_key="prop_key24" expr="en4 |-> read" clock="posedge:clk" reset="high:async:rst" type="COVERED" location="88" />
+
+        <prop prop_key="prop_key25" expr="en5 |-> read" clock="posedge:clock" reset="high:async:reset" type="UNREACHABLE" location="32" />
+
+        <prop prop_key="prop_key26" expr="en6 |-> read" clock="posedge:clk" reset="high:async:rst" type="UNCOVERED" location="42" />
+
+        <prop prop_key="prop_key27" expr="en7 |-> read" clock="posedge:clk" reset="high:async:rst" type="UNCOVERED" location="28" />
+    </props>
+</root>
+    '''
+
+# @return: data in pop-up window, accumulated-cc-flow
+# @root>rounds>sel_ticks can be any string
+def rpc_pr_getXml_ccPropAccu(param_key, round):
+    global round_counter
+    return '''
+<root>
+    <rounds>
+        <valid round="1" sel_ticks="Week-1" />''' + ("" if round_counter < 5 else '''
+        <valid round="5" sel_ticks="Week-5" />''') + '''
+    </rounds>
+    <module name="top" param_val="MAX=32" rtl_file="/tmp/rtl.v" />
+    <props>
+        <prop prop_key="prop_key0" expr="en0 |-> read" clock="posedge:clk" reset="high:async:rst" type="COVERED" location="2" />
+
+        <prop prop_key="prop_key1" expr="en1 |-> read" clock="posedge:clock" reset="high:async:reset" type="UNCOVERED" location="12" />
+
+        <prop prop_key="prop_key2" expr="en2 |-> read" clock="posedge:clk" reset="high:async:rst" type="COVERED" location="5" />
+
+        <prop prop_key="prop_key6" expr="en6 |-> read" clock="posedge:clk" reset="high:async:rst" type="UNCOVERED" location="44" />
+
+        <prop prop_key="prop_key7" expr="en7 |-> read" clock="posedge:clk" reset="high:async:rst" type="UNREACHABLE" location="18" />
+    </props>
+</root>
+    '''
+
+# @return: data in pop-up window, summary, cc-flow, both for "current" and "accumulated"
+# @root>rounds>sel_ticks can be any string
+# @VAR is 'null': means no data
+def rpc_pr_getXml_ccPropSummary(round):
+    global round_counter
+    return '''
+<root>
+    <rounds>
+        <valid round="1" sel_ticks="Week-1" />
+        <valid round="2" sel_ticks="Week-2" />''' + ("" if round_counter < 5 else '''
+        <valid round="5" sel_ticks="Week-5" />''') + '''
+    </rounds>
+    <modules>
+        <module name="top"    param_key="param_key0" param_val="null"      >
+            <curr percentage="10.62" COVERED="10"  UNCOVERED="20" UNREACHABLE="30" />
+            <accu percentage="20.33" COVERED="0"  UNCOVERED="10" UNREACHABLE="50" />
+        </module>
+        <module name="dut"    param_key="param_key1" param_val="MAX=32768" >
+            <curr percentage="30.12" COVERED="20"  UNCOVERED="0" UNREACHABLE="20" />
+            <accu percentage="null" COVERED="null"  UNCOVERED="null" UNREACHABLE="null" />
+        </module>
+        <module name="write"  param_key="param_key0" param_val="null"      >
+            <curr percentage="null" COVERED="null"  UNCOVERED="null" UNREACHABLE="null" />
+            <accu percentage="null" COVERED="null"  UNCOVERED="null" UNREACHABLE="null" />
+        </module>
+        <module name="reader" param_key="param_key1" param_val="MAX=32" >
+            <curr percentage="40.92" COVERED="60"  UNCOVERED="20" UNREACHABLE="0" />
+            <accu percentage="50.55" COVERED="20"  UNCOVERED="10" UNREACHABLE="10" />
+        </module>
+    </modules>
+</root>
+    '''
+
+# @return: decription of the prop for cc
+def rpc_pr_getXml_ccDescription(prop_key, param_key, clk, rst, round):
+    return '''
+<root>
+    <description>-
+  type: data/state control flow
+  prop: RxByteCnt[5:0] == CollValid |-> RxStateIdle
+  loca: 
+    - /tmp/demo/BugScope-5_4_0/examples/Ethernet/RTL/eth_macstatus.v(313)
+    - /tmp/demo/BugScope-5_4_0/examples/Ethernet/RTL/eth_macstatus.v(316)
+  desc: a |-> b means when 'a' is high(1), 'b' must be high, when 'b' is low(0), 'a' must be low
+</description>
+</root>
+    '''
+
+
+
+
+server.register_function( rpc_pr_getXml_pageInfo,            "rpc_pr_getXml_pageInfo"            )
+server.register_function( rpc_pr_getXml_navModules,          "rpc_pr_getXml_navModules"          )
+server.register_function( rpc_pr_getXml_paramsOfModule,      "rpc_pr_getXml_paramsOfModule"      )
+server.register_function( rpc_pr_getXml_plot,                "rpc_pr_getXml_plot"                )
+server.register_function( rpc_pr_getXml_plotProp,            "rpc_pr_getXml_plotProp"            )
+
+
+server.register_function( rpc_pr_getXml_description,         "rpc_pr_getXml_description"         )
+server.register_function( rpc_pr_getXml_sva,                 "rpc_pr_getXml_sva"                 )
+
+server.register_function( rpc_utilOpenFile,                  "rpc_utilOpenFile"                  )
+
+
+server.register_function( rpc_pr_getXml_plotSummary,         "rpc_pr_getXml_plotSummary"         )
+server.register_function( rpc_pr_getXml_plotSummaryPropData, "rpc_pr_getXml_plotSummaryPropData" )
+
+server.register_function( rpc_pr_getXml_ccPropCurr,          "rpc_pr_getXml_ccPropCurr"          )
+server.register_function( rpc_pr_getXml_ccPropAccu,          "rpc_pr_getXml_ccPropAccu"          )
+server.register_function( rpc_pr_getXml_ccPropSummary,       "rpc_pr_getXml_ccPropSummary"       )
+server.register_function( rpc_pr_getXml_ccDescription,       "rpc_pr_getXml_ccDescription"       )
+
+server.register_function( rpc_pr_getXml_save,                "rpc_pr_getXml_save"                )
+server.register_function( rpc_pr_getXml_explictExit,         "rpc_pr_getXml_explictExit"         )
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# @return: module complexity / average hits report
+# @root>module>complexity is int, >=0
+# @root>module>avg_hits is int, >=0
+def rpc_mc_getXml_plot():
+    return '''
+<root>
+    <module name="top"    complexity="2"  avg_hits="20" />
+    <module name="dut"    complexity="8"  avg_hits="4"  />
+    <module name="reader" complexity="5"  avg_hits="0"  />
+    <module name="writer" complexity="32" avg_hits="12" />
+</root>
+    '''
+
+# @return: data in pop-up window, for the chart 'Module Complexity / Average Hits Report'
+# @module: name of the module
+def rpc_mc_getXml_covHits(module):
+    return '''
+<root>
+    <param param_key="param_key1" param_val="MAX=1">
+        <prop prop_key="prop_key1" expr="en1 |-> read" clock="posedge:clk1" reset="high:async:rst" lv="L0" hits="12"/>
+        <prop prop_key="prop_key2" expr="en2 |-> read" clock="posedge:clk1" reset="high:async:rst" lv="L0" hits="0"/>
+        <prop prop_key="prop_key3" expr="en3 |-> read" clock="posedge:clk2" reset="high:async:rst" lv="L1" hits="232"/>
+        <prop prop_key="prop_key4" expr="en4 |-> read" clock="posedge:clk2" reset="high:async:rst" lv="L2" hits="42"/>
+        <prop prop_key="prop_key5" expr="en5 |-> read" clock="posedge:clk2" reset="high:async:rst" lv="L0" hits="52"/>
+    </param>
+    <param param_key="param_key2" param_val="MIN=0">
+        <prop prop_key="prop_key6" expr="en6 |-> read" clock="posedge:clk1" reset="high:async:rst" lv="L0" hits="222"/>
+        <prop prop_key="prop_key7" expr="en7 |-> read" clock="posedge:clk2" reset="high:async:rst" lv="L1" hits="42"/>
+        <prop prop_key="prop_key8" expr="en8 |-> read" clock="posedge:clk2" reset="high:async:rst" lv="L1" hits="82"/>
+        <prop prop_key="prop_key9" expr="en9 |-> read" clock="posedge:clk2" reset="high:async:rst" lv="L2" hits="0"/>
+        <prop prop_key="prop_keya" expr="ena |-> read" clock="posedge:clk1" reset="high:async:rst" lv="L0" hits="22"/>
+        <prop prop_key="prop_keyb" expr="enb |-> read" clock="posedge:clk2" reset="high:async:rst" lv="L1" hits="52"/>
+        <prop prop_key="prop_keyc" expr="enc |-> read" clock="posedge:clk2" reset="high:async:rst" lv="L1" hits="162"/>
+        <prop prop_key="prop_keyd" expr="end |-> read" clock="posedge:clk2" reset="high:async:rst" lv="L2" hits="72"/>
+        <prop prop_key="prop_keye" expr="ene |-> read" clock="posedge:clk1" reset="high:async:rst" lv="L0" hits="182"/>
+        <prop prop_key="prop_keyf" expr="enf |-> read" clock="posedge:clk2" reset="high:async:rst" lv="L1" hits="92"/>
+        <prop prop_key="prop_keyg" expr="eng |-> read" clock="posedge:clk2" reset="high:async:rst" lv="L1" hits="12"/>
+        <prop prop_key="prop_keyh" expr="enh |-> read" clock="posedge:clk2" reset="high:async:rst" lv="L2" hits="12"/>
+    </param>
+</root>
+    '''
+
+
+
+
+
+
+
+
+
+server.register_function( rpc_mc_getXml_plot,            "rpc_mc_getXml_plot"            )
+server.register_function( rpc_mc_getXml_covHits,         "rpc_mc_getXml_covHits"         )
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# @return: client don't care the content of returned xml
+# <root round="2">
+#     <prop prop_key="prop_key1"></prop>
+#     <prop prop_key="prop_key3"></prop>
+# </root>
+# ...
+def rpc_pr_getXml_delMA(xml_format_string):
+    print xml_format_string
+#    raise ValueError("SaveError");
+    return "<root ret='success'></root>"
+
+
+# @return: client is care of the return value, 0 means 'success' or no-0 means 'failure'
+# Currently: classification must be 'Assert', severity must be 'High', lv must be 'L0', ty must be 'manual'
+# <root round="2">
+#     <prop expr="ma |-> assert" classification="Assert" severity="High" lv="L0" ty="manual" 
+#           clock="posedge:clk" reset="high:async:rst" param_key="param_key">
+#         <comment>manual property</comment>
+#     </prop>
+# </root>
+# ...
+def rpc_pr_getXml_addMA(xml_format_string):
+    print xml_format_string
+#   raise ValueError("SaveError");
+    return "<root ret='0' msg=''></root>"
+#    return "<root ret='1' msg='expr parse error'></root>"  
+
+
+
+
+
+server.register_function( rpc_pr_getXml_delMA,            "rpc_pr_getXml_delMA"            )
+server.register_function( rpc_pr_getXml_addMA,            "rpc_pr_getXml_addMA"            )
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+print "App : Listening on port 7890..."
+server.serve_forever()
+

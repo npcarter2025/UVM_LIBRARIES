@@ -1,0 +1,8 @@
+---------------------------------------------------------------
+-- Verilog build-in library to UNIX dir mappings --
+---------------------------------------------------------------
+
+UPF           : $SYNOPSYS_SIM/$ARCH/packages/upf
+LPA           : $SYNOPSYS_SIM/$ARCH/packages/lpa
+SNPS_MSV      : $SYNOPSYS_SIM/$ARCH/packages/snps_msv_nettype_pkg
+VCS_SVA_LIB   : $SYNOPSYS_SIM/$ARCH/packages/sva

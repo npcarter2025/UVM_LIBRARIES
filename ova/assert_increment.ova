@@ -1,0 +1,68 @@
+/*
+
+assert_increment
+
+assert_increment checker continuously monitors test_expr at 
+every positive edge of the clock, clk. It verifies that test_expr 
+will never increase by anything other than the value specified 
+by value.  The test_expr can be any valid Verilog expression. 
+The check will not start until the first clock after the 
+reset_n is asserted.
+
+SYNTAX
+
+assert_increment 
+   [#(severity_level, width, value, options, msg, category)] 
+   instance_name (clk, reset_n, test_expr);
+
+ARGUMENTS
+
+severity_level: Severity of the failure, default 0. 
+
+width: Width of test_expr, default 1.
+
+value: Maximum increment value allowed for test_expr, default 1.
+
+options: Currently, the only supported option is options=1, which
+         defines the assertion is an assumption for formal tools.
+
+msg: Error message that will be printed when the assertion fires.
+
+category: Checker type, default 0.
+
+clk: Sampling clock of the checker.
+
+reset_n: Signal indicating completed initialization.
+
+test_expr: Expression being verified at the positive edge of clk.  
+
+*/
+
+unit assert_increment #(parameter integer severity_level=0, 
+                                       width=1,  
+                                       value=1,
+                                       options=0;
+                     parameter string msg="VIOLATION";
+                     parameter integer category=0)
+                    (logic clk, 
+                     logic reset_n, 
+                     logic [width-1:0] test_expr);
+
+clock posedge clk { 
+
+  var [width-1:0] temp_value = value;
+
+  bool increment_value_chk: 
+         ( ( ({1'b0,{width{1'b1}}} & ({1'b0, test_expr} - 
+                   {1'b0, past(test_expr)}) ) == {1'b0,temp_value}));
+
+  event assert_increment_e: if (reset_n && past(reset_n) && 
+          past(reset_n,2) && (past(test_expr) != test_expr) ) 
+          then (increment_value_chk);
+
+} //clock posedge clock {
+
+assert assert_increment: check(assert_increment_e, msg, severity_level, category); 
+
+endunit
+

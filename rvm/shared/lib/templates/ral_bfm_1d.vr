@@ -1,0 +1,72 @@
+//
+// Template for physical access BFM that can be used by RAL
+//
+// <XACT>       Name of physical-level transactor
+// <TR>         Name of physical-level transaction descriptor class
+// <VIF>        Name of virtual interface used by transactor
+// [filename]   XACT_ral_bfm
+//
+
+#ifndef XACT_RAL_BFM__VR
+#define XACT_RAL_BFM__VR
+
+#include "XACT.sv"
+#include "vmm_ral.sv"
+
+class XACT_ral_bfm extends vmm_rw_xactor {
+   XACT bfm;
+
+   task new(string        instance,
+            int unsigned  stream_id,
+            VIF           sigs)
+   {
+      super.new("XACT RAL BFM", instance, stream_id)
+
+      this.bfm = new(instance, stream_id, sigs);
+   }
+
+   
+   virtual task start_xactor()
+   {
+      super.start_xactor();
+      this.bfm.start_xactor();
+   }
+
+   
+   virtual task stop_xactor()
+   {
+      super.stop_xactor();
+      this.bfm.stop_xactor();
+   }
+
+   
+   virtual task reset_xactor(integer rst_type = 0)
+   {
+      super.reset_xactor(rst_type);
+      this.bfm.reset_xactor(rst_type);
+   }
+
+   
+   virtual task execute_single(vmm_rw_access tr)
+   {
+      TR cyc;
+      
+      // ToDo: Translate the generic RW into a simple RW
+      cyc = new;
+      if (tr.kind == vmm_rw::WRITE) {
+         // Write cycle
+         // ...
+      }
+      else {
+         // Read cycle
+         // ...
+      }
+
+      this.bfm.in_chan.put(cyc);
+
+      // ToDo: Send the result of read cycles back to the RAL
+      if (tr.kind == vmm_rw::READ) {
+         tr.data = ...
+      }
+   }
+}
